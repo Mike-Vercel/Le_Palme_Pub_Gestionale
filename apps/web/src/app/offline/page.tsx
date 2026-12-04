@@ -1,11 +1,11 @@
 import { WifiOff } from "lucide-react";
 import type { Metadata } from "next";
 import { Logo } from "@/components/brand/logo";
-import { RetryButton } from "@/components/shop/retry-button";
+import { RetryButton } from "@/components/ui/retry-button";
 
 export const metadata: Metadata = { title: "Sei offline", robots: { index: false, follow: false } };
 
-/** Fallback served by the service worker when there is no connection. Contains no prices. */
+/** Fallback served by the service worker when there is no connection. */
 export default function OfflinePage() {
   return (
     <main
@@ -18,7 +18,7 @@ export default function OfflinePage() {
       </span>
       <h1 className="mt-6 text-headline font-extrabold">Sei offline</h1>
       <p className="mt-2 max-w-sm text-body text-fg-muted">
-        Controlla la connessione: il carrello resta salvato su questo dispositivo e riprendi da dove eri.
+        Controlla la connessione a internet e riprova: le comande già inviate sono al sicuro.
       </p>
       <RetryButton />
     </main>

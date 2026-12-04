@@ -14,11 +14,9 @@ export function safeNext(value: string | null | undefined): string | null {
   return value;
 }
 
-/** Where each role lands after signing in when no destination was requested. */
+/** Where each role lands after signing in: the back office is the only area of the site. */
 export function homeForRole(role: Role | string | null | undefined): string {
-  if (role === "RIDER") return "/rider";
-  if (isStaffRole(role as Role)) return "/admin";
-  return "/account";
+  return isStaffRole(role as Role) ? "/admin" : "/accesso-negato";
 }
 
 interface AuthErrorLike {

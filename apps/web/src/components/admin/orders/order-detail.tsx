@@ -369,16 +369,6 @@ export function OrderDetail({
                   <Phone className="size-4" /> {order.customerPhone}
                 </a>
               ) : null}
-              {order.customerUserId ? (
-                <Link
-                  href={`/admin/clienti/${order.customerUserId}`}
-                  className="inline-block pt-1 font-semibold text-brand-ink"
-                >
-                  Scheda cliente
-                </Link>
-              ) : (
-                <p className="pt-1 text-caption text-fg-subtle">Ordine come ospite</p>
-              )}
             </div>
           </Panel>
 
@@ -509,21 +499,6 @@ export function OrderDetail({
               <p className="mt-3 text-body-sm text-danger">Motivo annullamento: {order.cancellationReason}</p>
             ) : null}
           </Panel>
-
-          {order.supportTickets.length ? (
-            <Panel title="Assistenza">
-              <ul className="space-y-1.5 text-body-sm">
-                {order.supportTickets.map((t) => (
-                  <li key={t.id}>
-                    <Link href={`/admin/assistenza/${t.id}`} className="font-semibold text-brand-ink">
-                      {t.reference}
-                    </Link>{" "}
-                    · {t.subject}
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          ) : null}
         </div>
       </div>
 

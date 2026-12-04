@@ -4,24 +4,17 @@ import { can, type Permission } from "@lepalme/domain";
 import type { Role } from "@lepalme/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Bike,
   ChartColumn,
   ChefHat,
   Clock,
-  ExternalLink,
-  Headset,
   LayoutDashboard,
   Layers,
   LogOut,
-  MapPinned,
   Menu,
   Printer,
   ReceiptText,
   ScrollText,
   Settings,
-  Sparkles,
-  TicketPercent,
-  Users,
   UtensilsCrossed,
   UserCog,
   X,
@@ -53,7 +46,7 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   permission: Permission;
-  badge?: "kitchen" | "support" | "printing";
+  badge?: "kitchen" | "printing";
 }
 
 const NAV: { title: string; items: NavItem[] }[] = [
@@ -69,14 +62,6 @@ const NAV: { title: string; items: NavItem[] }[] = [
         badge: "kitchen",
       },
       { href: "/admin/ordini", label: "Ordini", icon: ReceiptText, permission: "orders:read" },
-      { href: "/admin/rider", label: "Rider", icon: Bike, permission: "riders:assign" },
-      {
-        href: "/admin/assistenza",
-        label: "Assistenza",
-        icon: Headset,
-        permission: "support:manage",
-        badge: "support",
-      },
     ],
   },
   {
@@ -85,7 +70,6 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/admin/menu", label: "Menu", icon: UtensilsCrossed, permission: "catalog:availability" },
       { href: "/admin/combo", label: "Combo", icon: Layers, permission: "catalog:availability" },
       { href: "/admin/orari", label: "Orari e chiusure", icon: Clock, permission: "hours:edit" },
-      { href: "/admin/zone", label: "Zone di consegna", icon: MapPinned, permission: "zones:edit" },
       { href: "/admin/impostazioni", label: "Impostazioni", icon: Settings, permission: "settings:edit" },
       {
         href: "/admin/stampanti",
@@ -97,17 +81,9 @@ const NAV: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Clienti e crescita",
-    items: [
-      { href: "/admin/statistiche", label: "Statistiche", icon: ChartColumn, permission: "analytics:read" },
-      { href: "/admin/clienti", label: "Clienti", icon: Users, permission: "customers:read" },
-      { href: "/admin/coupon", label: "Coupon e offerte", icon: TicketPercent, permission: "coupons:manage" },
-      { href: "/admin/club", label: "Le Palme Club", icon: Sparkles, permission: "loyalty:manage" },
-    ],
-  },
-  {
     title: "Sistema",
     items: [
+      { href: "/admin/statistiche", label: "Statistiche", icon: ChartColumn, permission: "analytics:read" },
       { href: "/admin/team", label: "Team", icon: UserCog, permission: "staff:manage" },
       { href: "/admin/registro", label: "Registro attività", icon: ScrollText, permission: "audit:read" },
     ],
@@ -128,21 +104,12 @@ function useBadges(role: Role) {
     enabled: can(role, "orders:read"),
     refetchInterval: 30_000,
   });
-  const support = useQuery({
-    queryKey: ["admin", "support", "open-count"],
-    queryFn: () => api.admin.support.list("open"),
-    enabled: can(role, "support:manage"),
-    refetchInterval: 120_000,
-    select: (d) => d.openCount,
-  });
   useRealtime(can(role, "orders:read") ? ["kitchen"] : [], (event) => {
     if (event.type.startsWith("order.") || event.type === "delivery.assigned")
       void qc.invalidateQueries({ queryKey: ["admin", "kitchen"] });
-    if (event.type === "support.created") void qc.invalidateQueries({ queryKey: ["admin", "support"] });
   });
   return {
     kitchen: kitchen.data?.orders.filter((o) => isActionable(o, now)).length ?? 0,
-    support: support.data ?? 0,
     printing: kitchen.data?.printAlerts?.filter((a) => a.tone === "danger").length ?? 0,
   };
 }
@@ -241,13 +208,6 @@ function AccountFooter({ viewer }: { viewer: AdminViewer }) {
           <p className="truncate text-caption text-white/50">{viewer.email}</p>
         </div>
       </div>
-      {/* The shop as customers see it (the menu); "Apri il gestionale" in the profile brings you back. */}
-      <Link
-        href="/menu"
-        className="flex items-center gap-3 rounded-xl px-3 py-2 text-body-sm text-white/70 hover:bg-white/8 hover:text-white"
-      >
-        <ExternalLink className="size-4" /> Vai al sito
-      </Link>
       <button
         type="button"
         onClick={async () => {

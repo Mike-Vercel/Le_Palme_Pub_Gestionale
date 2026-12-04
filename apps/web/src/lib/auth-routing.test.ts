@@ -18,12 +18,12 @@ describe("safeNext", () => {
 });
 
 describe("homeForRole", () => {
-  it("sends each role to its own area", () => {
-    expect(homeForRole("CUSTOMER")).toBe("/account");
-    expect(homeForRole("RIDER")).toBe("/rider");
+  it("sends staff to the back office and everyone else to the access-denied page", () => {
     expect(homeForRole("STAFF")).toBe("/admin");
     expect(homeForRole("SUPER_ADMIN")).toBe("/admin");
-    expect(homeForRole(undefined)).toBe("/account");
+    expect(homeForRole("CUSTOMER")).toBe("/accesso-negato");
+    expect(homeForRole("RIDER")).toBe("/accesso-negato");
+    expect(homeForRole(undefined)).toBe("/accesso-negato");
   });
 });
 

@@ -7,7 +7,6 @@ import { ApiError } from "@/lib/api";
 import { reportNetworkFailure } from "@/lib/connectivity";
 import { useTrackNavigation } from "@/lib/nav-history";
 import { useServiceWorker } from "@/lib/service-worker";
-import { rehydrateStores, useCrossTabSync } from "@/lib/stores/hydration";
 import { Toaster } from "./ui/toaster";
 
 function makeQueryClient() {
@@ -42,7 +41,6 @@ function NavigationTracker() {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(makeQueryClient);
-  useEffect(() => rehydrateStores(), []);
   // iOS Safari ignores user-scalable=no and touch-action for page zoom: cancel its pinch gestures.
   useEffect(() => {
     const block = (e: Event) => e.preventDefault();
@@ -52,7 +50,6 @@ export function Providers({ children }: { children: ReactNode }) {
       for (const t of events) document.removeEventListener(t, block);
     };
   }, []);
-  useCrossTabSync();
   useServiceWorker();
   return (
     <QueryClientProvider client={queryClient}>

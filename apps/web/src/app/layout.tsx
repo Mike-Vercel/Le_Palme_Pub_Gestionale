@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
-import { INTRO_GATE_SCRIPT } from "@/components/intro/gate";
 import { Providers } from "@/components/providers";
 import { resolveAppUrl } from "@/lib/app-url";
 import "@/styles/globals.css";
@@ -34,7 +33,6 @@ export const metadata: Metadata = {
   description:
     "Le Palme Pub: pub e pizzeria. Gestionale delle comande per la sala, il bancone e la pizzeria.",
   applicationName: "Le Palme Pub",
-  keywords: ["Le Palme Pub", "pub", "pizzeria"],
   formatDetection: { telephone: false, address: false, email: false },
   appleWebApp: {
     capable: true,
@@ -45,13 +43,7 @@ export const metadata: Metadata = {
       media: `(device-width: ${dw}px) and (device-height: ${dh}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)`,
     })),
   },
-  openGraph: {
-    type: "website",
-    locale: "it_IT",
-    siteName: "Le Palme Pub",
-  },
-  twitter: { card: "summary_large_image" },
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
@@ -72,8 +64,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="it" className={archivo.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
-        {/* Decides before the first paint whether the opening animation plays (see MascotIntro). */}
-        <script dangerouslySetInnerHTML={{ __html: INTRO_GATE_SCRIPT }} />
         <a
           href="#contenuto"
           className="sr-only z-[100] rounded-full bg-ink-900 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"

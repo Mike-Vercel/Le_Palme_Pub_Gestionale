@@ -58,16 +58,3 @@ export async function requireStaffPage(returnTo: string, permission?: Permission
   if (!isStaffRole(viewer.role) || (permission && !can(viewer.role, permission))) redirect("/accesso-negato");
   return viewer;
 }
-
-export async function requireRiderPage(returnTo: string): Promise<Viewer> {
-  const viewer = await getViewer({ fresh: true });
-  if (!viewer) redirect(`/rider/login?next=${encodeURIComponent(returnTo)}`);
-  if (viewer.role !== "RIDER") redirect("/accesso-negato");
-  return viewer;
-}
-
-export async function requireCustomerPage(returnTo: string): Promise<Viewer> {
-  const viewer = await getViewer();
-  if (!viewer) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
-  return viewer;
-}

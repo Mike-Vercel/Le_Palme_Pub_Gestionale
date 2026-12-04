@@ -4,18 +4,19 @@ Gestionale di Le Palme Pub (pub e pizzeria). L'obiettivo è un pannello per il p
 i camerieri prendono le ordinazioni ai tavoli e la comanda esce da sola sulla stampante giusta:
 il registratore del **bancone** per le bevande, quello della **pizzeria** per le pizze.
 
-Il progetto nasce da una piattaforma esistente (sito clienti, consegne, rider, gestionale e
-stampa delle comande), già rinominata. **Ancora da sostituire:** il catalogo di partenza
-(menu, foto, orari, zone e promozione della piattaforma d'origine), i dati societari e il logo,
-che per ora è un segnaposto (palma e nome).
+È **solo il gestionale per il personale**: non c'è un sito per i clienti, né registrazione,
+consegne o rider. La radice `/` porta al gestionale, che chiede l'accesso.
+
+Il progetto nasce da una piattaforma esistente, già rinominata e ridotta al gestionale.
+**Ancora da fare:** la schermata "Nuova comanda" (tavolo o asporto con orario), il menu di
+Le Palme Pub al posto del catalogo di partenza, i dati societari e il logo vero (ora c'è un
+segnaposto: palma e nome).
 
 ## Configurazione attuale
 
-Il checkout accetta **contanti oppure carta con POS fisico alla consegna o al ritiro**.
-Il rider porta il POS al domicilio: nessun pagamento online e nessun dato della carta
-richiesto dal sito. I riferimenti a Stripe più avanti documentano esclusivamente
-l’integrazione storica, mantenuta per gli ordini precedenti; non serve configurarla
-per ricevere nuovi ordini e non va riattivata.
+Si paga **in contanti o con il POS fisico del locale**: nessun pagamento online. I riferimenti
+a Stripe più avanti documentano solo l’integrazione storica della piattaforma d’origine: non
+serve configurarla e non va riattivata.
 
 `REFERENCE/` contiene materiale sensibile locale: è esclusa da Git, Vercel, contesti
 Docker e archivi Git. Non forzarne mai l’aggiunta né caricarla sul servizio di hosting.
@@ -28,14 +29,12 @@ e la mascotte approvata. I dettagli del nuovo seed sono in [packages/db/README.m
 
 | Percorso | Per chi | Cosa |
 | --- | --- | --- |
-| `/`, `/menu`, `/cart`, `/checkout` | clienti | Ordine con consegna o ritiro, da ospite o con account. Installabile come app (PWA). |
-| `/order/[ref]` | clienti | Tracking in tempo reale, mappa del rider dopo il ritiro, assistenza, annullamento. |
-| `/account` | clienti | Ordini e riordino, indirizzi, preferiti, notifiche, privacy (export e cancellazione). |
-| `/admin` | staff e admin | Dashboard, ordini, menu, orari, zone, rider, coupon, club, clienti, statistiche, team, registro. |
-| `/admin/cucina` | cucina | Schermo cucina: suoni, tempi di preparazione, escalation degli ordini in attesa. |
-| `/rider` | rider | App rider (PWA separata): turno, consegne, navigazione, incasso contanti. |
-| `/api/v1/*` | web e app native | API versionata; il sito usa la stessa API delle future app. |
-| `/dev/outbox` | sviluppo | E-mail inviate in locale (link di verifica e reset password). Disattivata in produzione. |
+| `/login` | personale | Accesso con e-mail e password. Gli account si creano solo da Team. |
+| `/admin` | staff e admin | Dashboard, ordini, menu, combo, orari, impostazioni, stampanti, statistiche, team, registro. Installabile come app. |
+| `/admin/cucina` | sala e cucina | Ordini in tempo reale: suoni, tempi di preparazione, escalation degli ordini in attesa. |
+| `/admin/stampanti` | admin | Stampanti del bancone e della pizzeria, servizio di stampa nel locale. |
+| `/api/v1/admin/*` | gestionale | API del gestionale; `/api/v1/print-agent/sync` per il servizio di stampa. |
+| `/dev/outbox` | sviluppo | E-mail inviate in locale (inviti e reset password). Disattivata in produzione. |
 
 ## Architettura
 
@@ -91,19 +90,13 @@ Gli account iniziali vengono creati dal seed con i valori `SEED_*` del `.env`:
 | Variabili | Ruolo | Dove si entra |
 | --- | --- | --- |
 | `SEED_ADMIN_*` | Super admin | `/login`, poi `/admin` |
-| `SEED_STAFF_*` | Cucina | `/login`, poi `/admin/cucina` |
-| `SEED_RIDER_*` | Rider | `/rider/login` |
+| `SEED_STAFF_*` | Sala (staff) | `/login`, poi `/admin` |
 
 In locale nulla esce dal computer:
 
 - **Pagamenti:** `PAYMENT_PROVIDER=dev` sostituisce Stripe con un simulatore. Anche qui il
   pagamento viene confermato dal server. Il simulatore è bloccato nella produzione su Vercel.
 - **E-mail:** `EMAIL_PROVIDER=outbox` le salva nel database: si leggono su `/dev/outbox`.
-- **Accesso con Google:** senza chiavi, in sviluppo il pulsante "Continua con Google" è visibile
-  e spiega cosa configurare; in produzione compare solo se le chiavi ci sono. Per provarlo in
-  locale crea un client OAuth (vedi [Deploy](#deploy-su-vercel), punto 7) con URI di
-  reindirizzamento `http://localhost:3000/api/auth/callback/google` e imposta
-  `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` nel `.env`.
 - **Mappe:** `MAPS_PROVIDER=osm` non richiede chiavi. Le mappe vengono da OpenFreeMap e i percorsi
   da OSRM.
 - **Ricerca indirizzi:** usa un indice delle vie e dei civici dell'area di consegna, preso da
@@ -189,57 +182,39 @@ quelle `NEXT_PUBLIC_*`. In produzione servono:
 
 ## Test
 
-- **Unitari** (`npm test`, Vitest, 78 test): totali e IVA, coupon, zone di consegna, ETA, orari,
-  macchina a stati dell'ordine, ricerca e carrello, oltre a moduli e routing dell'admin.
-- **End-to-end** (`npm run test:e2e`, Playwright, 10 test). La suite compila una build di
+- **Unitari** (`npm test`, Vitest): totali e IVA, ETA, orari, macchina a stati dell'ordine,
+  stampa delle comande (documento, impaginazione, servizio locale), moduli e routing dell'admin.
+- **End-to-end** (`npm run test:e2e`, Playwright). La suite compila una build di
   produzione in `.next-e2e` e la avvia sulla porta 3100 con il database `TEST_DATABASE_URL`, il
   cui nome deve finire in `_test`. La preparazione non è distruttiva: applica le migrazioni,
   esegue il seed idempotente e apre il ristorante 24 ore su 24, così i test non dipendono
   dall'orario.
-  - progetto `api`: catalogo reale, promozione automatica, totale verificato dal server, checkout
-    idempotente con pagamento confermato dal server, privacy del tracking, annullamento con
-    rimborso, permessi per ruolo, protezione CSRF, webhook e cron non firmati rifiutati;
-  - progetto `mobile` (Pixel 7): ordine da ospite con ritiro e pagamento online gestito dalla
-    cucina in tempo reale; consegna completa (cucina → rider → tracking del cliente → consegnato
-    con incasso in contanti); registrazione, uscita, accesso dal checkout con carrello e indirizzo
-    conservati, ordine, storico e indirizzo salvato.
-
-In locale Playwright usa Chrome installato; in CI serve `npx playwright install --with-deps chromium`.
-
-L'accesso con Google non è automatizzabile (Google blocca i login automatici). Usa lo stesso
-percorso di ritorno al checkout (`/checkout?riprendi=1`) coperto dal test con e-mail. Prima del
-lancio va provato a mano: carrello da ospite, "Continua con Google", ritorno al checkout con
-carrello e indirizzo, pagamento, ordine nello storico.
+  - progetto `api`: anonimi fuori, registrazione rifiutata, nessuna API pubblica per gli ordini,
+    permessi per ruolo, protezione CSRF, webhook e cron non firmati rifiutati;
+  - stampa delle comande (`printing.spec.ts`): sospesa finché non c'è la "Nuova comanda", che
+    sostituirà il checkout clienti nel creare gli ordini di prova.
 
 ## Sicurezza e privacy
 
 - Sessioni Better Auth in cookie `httpOnly` e `secure` (prefisso `lepalme.`), salvate nel database.
-  Account disattivabili, verifica dell'e-mail, rate limiting su accesso, checkout e API sensibili.
+  Nessuna registrazione: gli account li crea l'admin da Team. Account disattivabili, rate
+  limiting sull'accesso e sulle API sensibili.
   I limiti sono per IP, letto da `x-forwarded-for`, che Vercel imposta su ogni richiesta. Fuori da
   Vercel va messo davanti un proxy che sovrascriva l'header, altrimenti un client potrebbe
   falsificarlo.
-- Ruoli `CUSTOMER`, `RIDER`, `STAFF`, `ADMIN`, `SUPER_ADMIN` con una matrice di permessi unica
+- Ruoli `STAFF`, `ADMIN`, `SUPER_ADMIN`, `DEVELOPER` con una matrice di permessi unica
   (`packages/domain/src/permissions.ts`), verificata su ogni route. Lo staff di cucina, per
   esempio, non vede le impostazioni e non può rimborsare.
 - Le scritture autenticate da cookie richiedono la stessa origine (CSRF). Header di sicurezza:
   CSP, HSTS, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
-- Il tracking pubblico usa un identificativo non indovinabile e mostra l'e-mail mascherata. La
-  posizione del rider è visibile solo tra ritiro e consegna e viene raccolta solo durante le
-  consegne attive, mai fuori turno.
-- Solo cookie tecnici, nessun tracker di analytics o marketing. I consensi marketing sono opt-in
-  e registrati con la versione dell'informativa. Il cliente può esportare i propri dati e
-  cancellare l'account da `/account/privacy`. Le sessioni di accesso conservano IP e dispositivo
-  per la sicurezza dell'account; nei registri anti-abuso l'IP è salvato solo come hash (`HASH_SALT`).
-- Conservazione: posizioni dei rider 30 giorni, notifiche ed e-mail 365 giorni, ticket chiusi 730
-  giorni (job giornaliero).
+- Il sito non si fa indicizzare (`robots.txt` blocca tutto). Solo cookie tecnici, nessun tracker.
+  Le sessioni di accesso conservano IP e dispositivo per la sicurezza dell'account; nei registri
+  anti-abuso l'IP è salvato solo come hash (`HASH_SALT`).
 - Ogni azione dello staff su ordini, catalogo e impostazioni finisce nel registro (`/admin/registro`).
 
 ## Limiti noti
 
-- **Posizione del rider dal browser.** Una web app riceve la posizione solo mentre è aperta: con
-  lo schermo bloccato o l'app in background il browser la sospende. L'app rider la invia ogni
-  10 secondi (30 con batteria bassa) mentre è aperta. Per il tracciamento in background serve
-  l'app nativa, che può usare la stessa API (`/api/v1/rider/location`).
-- **Le Palme Club.** Il programma fedeltà è completo ma spento fino al lancio: si attiva da
-  `/admin/club`. Finché è spento, il sito ne mostra solo l'anteprima.
-- **Sign in with Apple** è predisposto ma richiede un account Apple Developer e le variabili `APPLE_*`.
+- **Codice ereditato a riposo.** Il motore degli ordini (`checkout`, `quote`, `coupons` in
+  `apps/web/src/server/services`) e parte dei servizi di consegna, fedeltà e notifiche ai clienti
+  sono rimasti nel codice: la "Nuova comanda" riuserà il motore degli ordini, il resto si toglie
+  man mano che non serve più.

@@ -3,7 +3,7 @@
 import { formatEuro } from "@lepalme/domain";
 import type { DashboardDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, BellRing, Bike, ChefHat } from "lucide-react";
+import { ArrowRight, BellRing, ChefHat } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -191,29 +191,6 @@ export function Dashboard({
         </div>
 
         <div className="space-y-6">
-          <Panel
-            title="Rider"
-            actions={
-              <Link href="/admin/rider" className="text-body-sm font-semibold text-brand-ink">
-                Gestisci
-              </Link>
-            }
-          >
-            <div className="grid grid-cols-3 gap-2 text-center">
-              {[
-                ["Liberi", data.riders.available, "text-success"],
-                ["Occupati", data.riders.busy, "text-warning"],
-                ["Offline", data.riders.offline, "text-fg-subtle"],
-              ].map(([label, value, cls]) => (
-                <div key={label as string} className="rounded-xl bg-surface-2 py-3">
-                  <Bike className={cn("mx-auto size-5", cls as string)} />
-                  <p className="mt-1 text-title font-extrabold tabular-nums">{value}</p>
-                  <p className="text-caption text-fg-muted">{label}</p>
-                </div>
-              ))}
-            </div>
-          </Panel>
-
           <Panel title="Oggi in breve">
             <dl className="space-y-2 text-body-sm">
               <div className="flex justify-between">

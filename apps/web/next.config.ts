@@ -51,14 +51,8 @@ const nextConfig: NextConfig = {
   // Compile and runtime errors are still shown.
   devIndicators: false,
   poweredByHeader: false,
-  // Social preview images read the bundled menu photos from disk.
   outputFileTracingExcludes: {
     "/*": ["../../[Rr][Ee][Ff][Ee][Rr][Ee][Nn][Cc][Ee]/**/*"],
-  },
-  outputFileTracingIncludes: {
-    // Keys are route globs (picomatch): match the generated image routes.
-    "/opengraph-image*": ["./public/menu/**/*"],
-    "/product/*/opengraph-image*": ["./public/menu/**/*"],
   },
   transpilePackages: [
     "@lepalme/api-client",
@@ -79,14 +73,6 @@ const nextConfig: NextConfig = {
     // Inline the critical CSS of the static shell for faster first paint on mobile networks.
     inlineCss: true,
   },
-  async redirects() {
-    // The landing moved from /scopri to the home page.
-    return [
-      { source: "/scopri", destination: "/", permanent: true },
-      // The storefront's own home page is gone: the landing is the home, the app starts at the menu.
-      { source: "/home", destination: "/", permanent: true },
-    ];
-  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
@@ -100,10 +86,6 @@ const nextConfig: NextConfig = {
       {
         source: "/menu/:file*",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
-      },
-      {
-        source: "/.well-known/:file*",
-        headers: [{ key: "Content-Type", value: "application/json" }],
       },
     ];
   },
