@@ -1,15 +1,33 @@
-import { TreePalm } from "lucide-react";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 
 /*
- * Provisional Le Palme Pub mark: a palm and the name set in the site font.
- * Replace with the real logo files once the restaurant supplies them.
+ * The Le Palme Pub logo, painted in the text colour: black on the light pages, white in the dark
+ * menus. The PNGs in public/brand are masks made from the restaurant's logo by
+ * scripts/generate-brand-assets.mjs (which prints the aspect ratios used here).
  */
 
 export const BRAND_NAME = "Le Palme Pub";
-export const BRAND_TAGLINE = "Pub · Pizzeria";
 
-/** Palm + wordmark (headers, login, sidebar). */
+function mask(src: string, aspectRatio: string, position = "left center"): CSSProperties {
+  const image = `url(${src})`;
+  return {
+    aspectRatio,
+    maskImage: image,
+    WebkitMaskImage: image,
+    maskSize: "contain",
+    WebkitMaskSize: "contain",
+    maskRepeat: "no-repeat",
+    WebkitMaskRepeat: "no-repeat",
+    maskPosition: position,
+    WebkitMaskPosition: position,
+  };
+}
+
+/** Painted with the text colour; in forced-colors mode, with the system text colour. */
+const PAINT = "shrink-0 bg-current forced-color-adjust-none forced-colors:bg-[CanvasText]";
+
+/** The logo: palms and "Le Palme pub"; `withTagline` adds the "GESTIONALE" line under it. */
 export function Logo({
   className,
   withTagline = false,
@@ -18,37 +36,22 @@ export function Logo({
   className?: string;
   withTagline?: boolean;
   title?: string;
-  sealClassName?: string;
 }) {
   return (
     <span
       role="img"
       aria-label={title}
-      className={cn("inline-flex h-12 max-w-full items-center gap-2", className)}
-    >
-      <TreePalm aria-hidden className="h-[70%] w-auto shrink-0 text-emerald-600" strokeWidth={2.2} />
-      <span aria-hidden className="flex min-w-0 flex-col justify-center leading-none">
-        <span className="truncate font-display text-[1.15em] font-black tracking-tight uppercase">
-          {BRAND_NAME}
-        </span>
-        {withTagline ? (
-          <span className="mt-0.5 truncate text-[0.62em] font-semibold tracking-[.14em] uppercase opacity-60">
-            {BRAND_TAGLINE}
-          </span>
-        ) : null}
-      </span>
-    </span>
+      className={cn("inline-block h-12 max-w-full", PAINT, className)}
+      style={
+        withTagline ? mask("/brand/logo.png", "1113 / 530") : mask("/brand/logo-wordmark.png", "1113 / 432")
+      }
+    />
   );
 }
 
-/** The palm alone (compact sidebar, loading screens). */
+/** The two palms alone (collapsed sidebar, loading screen). */
 export function Mascot({ className }: { className?: string; priority?: boolean }) {
   return (
-    <TreePalm aria-hidden strokeWidth={2.2} className={cn("block h-10 w-auto text-emerald-600", className)} />
+    <span aria-hidden className={cn("block h-10", PAINT, className)} style={mask("/brand/logo-palms.png", "335 / 351", "center")} />
   );
-}
-
-/** Small mark (app icon, compact headers). */
-export function Seal({ className }: { className?: string }) {
-  return <TreePalm aria-hidden strokeWidth={2.4} className={cn("block h-6 w-auto", className)} />;
 }

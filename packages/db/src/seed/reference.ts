@@ -1,8 +1,8 @@
 import { BUSINESS_DETAILS } from "@lepalme/types";
 /**
  * Reference data and restaurant configuration. Identity, address and contacts are Le Palme Pub's;
- * hours, zones and promotions still come from the starting catalog snapshot until the restaurant's
- * own data replaces it. Idempotent: existing rows edited from the admin are never overwritten.
+ * opening hours still come from the starting catalog snapshot until the pub's own replace them.
+ * Idempotent: existing rows edited from the admin are never overwritten.
  */
 import type { Database } from "../client";
 import type { NormalizedCatalog } from "../catalog-source/types";
@@ -106,55 +106,5 @@ export async function seedReference(db: Database, catalog: NormalizedCatalog): P
     ];
     await db.openingHour.createMany({ data: rows });
   }
-
-  for (const z of catalog.deliveryZones) {
-    const where = {
-      sourceProvider_sourceId: { sourceProvider: catalog.source.provider, sourceId: z.sourceId },
-    };
-    if (await db.deliveryZone.findUnique({ where })) continue;
-    await db.deliveryZone.create({
-      data: {
-        name: z.name,
-        type: z.type,
-        isActive: z.isActive,
-        priority: z.priority,
-        deliveryFeeCents: z.deliveryFeeCents,
-        minimumOrderCents: z.minimumOrderCents,
-        freeDeliveryThresholdCents: z.freeDeliveryThresholdCents,
-        polygon: z.polygon ?? undefined,
-        centerLat: z.center?.lat ?? null,
-        centerLng: z.center?.lng ?? null,
-        radiusMeters: z.radiusMeters,
-        color: ["#D82A1E", "#E8A317", "#1F6FB2"][z.priority - 1] ?? null,
-        sourceProvider: catalog.source.provider,
-        sourceId: z.sourceId,
-      },
-    });
-  }
-
-  for (const p of catalog.promotions) {
-    const where = {
-      sourceProvider_sourceId: { sourceProvider: catalog.source.provider, sourceId: p.sourceId },
-    };
-    if (await db.coupon.findUnique({ where })) continue;
-    await db.coupon.create({
-      data: {
-        // Automatic promotion: applied at checkout without a code, as on the previous platform.
-        code: p.autoApply ? null : p.sourceCode,
-        name: p.name,
-        description: "Su tutto il menu, per una spesa superiore a € 30.",
-        type: p.type,
-        percentBps: p.percentBps,
-        amountCents: p.amountCents,
-        minSubtotalCents: p.minSubtotalCents,
-        isActive: p.isActive,
-        autoApply: p.autoApply,
-        isPublic: true,
-        perCustomerLimit: p.perCustomerLimit,
-        fulfillmentTypes: [],
-        sourceProvider: catalog.source.provider,
-        sourceId: p.sourceId,
-      },
-    });
-  }
+  // No delivery zones or automatic promotions: Le Palme Pub takes orders at the table and for takeaway.
 }

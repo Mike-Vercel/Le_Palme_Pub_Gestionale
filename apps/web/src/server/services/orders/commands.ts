@@ -89,8 +89,9 @@ async function executeCommand(orderId: string, command: OrderCommand, ctx: Comma
 
   const result = await db.$transaction(async (tx) => {
     const order = await lockOrder(tx, orderId);
-    // Scheduled orders can be accepted only from 30 minutes before they must be ready.
-    if (command.type === "CONFIRM" && !isAcceptableNow(order, now)) {
+    // Scheduled orders can be accepted only from 30 minutes before they must be ready. A takeaway
+    // taken by the staff for later prints at once: the pizzeria plans it from the comanda.
+    if (command.type === "CONFIRM" && order.source !== "staff" && !isAcceptableNow(order, now)) {
       const from = acceptableFrom(order)!;
       const time = new Intl.DateTimeFormat("it-IT", {
         hour: "2-digit",
@@ -176,6 +177,12 @@ async function executeCommand(orderId: string, command: OrderCommand, ctx: Comma
     if (command.type === "CONFIRM") printAgents = await queueAcceptedOrder(tx, order.id);
     if ((command.type === "CANCEL" || command.type === "REJECT") && order.confirmedAt)
       printAgents = await queueCancelledOrder(tx, order.id);
+    // A cancelled comanda of an open table: the coperto moves to the next one; nothing left, the
+    // table is free again.
+    if ((command.type === "CANCEL" || command.type === "REJECT") && order.tabId) {
+      const { afterTabOrderCancelled } = await import("./tabs");
+      await afterTabOrderCancelled(tx, order.tabId);
+    }
 
     await tx.orderStatusHistory.create({
       data: {
@@ -254,6 +261,10 @@ async function executeCommand(orderId: string, command: OrderCommand, ctx: Comma
     if (command.type === "CANCEL" || command.type === "REJECT") {
       const { handleOrderCancelled } = await import("../payments");
       await handleOrderCancelled(order.id);
+      if (order.tabId) {
+        const { tabUpdated } = await import("./tabs");
+        await tabUpdated(order.tabId);
+      }
     }
   });
 
@@ -309,13 +320,21 @@ async function leaveWithInHouseRider(orderId: string, ctx: CommandContext) {
 
 async function afterReceived(orderId: string) {
   await publishCreated(orderId);
+  const timing = await db.order.findUnique({
+    where: { id: orderId },
+    select: {
+      isScheduled: true,
+      scheduledFor: true,
+      fulfillmentType: true,
+      routeDurationSeconds: true,
+      source: true,
+    },
+  });
+  // Taken by the staff: accepted right away by whoever took it, nobody to alert or notify.
+  if (timing?.source === "staff") return;
   await notifyCustomer(orderId, "ORDER_RECEIVED");
   // Scheduled orders alert the kitchen (and may be auto-accepted) only when their acceptance window
   // opens, 30 minutes before they must be ready: see openScheduledOrders (operations).
-  const timing = await db.order.findUnique({
-    where: { id: orderId },
-    select: { isScheduled: true, scheduledFor: true, fulfillmentType: true, routeDurationSeconds: true },
-  });
   if (timing && !isAcceptableNow(timing, new Date())) return;
   await notifyStaff(orderId, "NEW_ORDER");
   const config = await getRestaurantConfig();
@@ -367,7 +386,11 @@ async function afterDelivered(orderId: string) {
  * An accepted order still open many hours later (served, but never marked): closed as delivered or
  * picked up, recorded as "chiuso automaticamente". No message to the customer and no review e-mail.
  */
-export async function closeExpiredOrder(orderId: string, now = new Date()) {
+export async function closeExpiredOrder(
+  orderId: string,
+  now = new Date(),
+  note = "Chiuso automaticamente: ancora aperto 12 ore dopo l'ordine",
+) {
   const order = await db.$transaction(async (tx) => {
     const current = await lockOrder(tx, orderId);
     if (!current.confirmedAt || current.deliveredAt || current.cancelledAt || current.refundedAt) return null;
@@ -395,7 +418,7 @@ export async function closeExpiredOrder(orderId: string, now = new Date()) {
         command: "AUTO_CLOSE",
         actorType: "system",
         actorUserId: null,
-        note: "Chiuso automaticamente: ancora aperto 12 ore dopo l'ordine",
+        note,
       },
     });
     if (current.delivery?.riderId) await syncRiderAvailability(tx, current.delivery.riderId);

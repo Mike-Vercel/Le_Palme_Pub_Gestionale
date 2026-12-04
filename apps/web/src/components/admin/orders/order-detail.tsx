@@ -234,12 +234,18 @@ export function OrderDetail({
                         <span className="font-normal text-fg-muted"> · {l.variantName}</span>
                       ) : null}
                     </p>
-                    {l.modifiers.map((m, i) => (
-                      <p key={i} className="text-body-sm text-fg-muted">
-                        + {m.quantity > 1 ? `${m.quantity}× ` : ""}
-                        {m.name} {m.unitPriceCents ? `(${formatEuro(m.unitPriceCents)})` : ""}
-                      </p>
-                    ))}
+                    {l.modifiers.map((m, i) =>
+                      m.removed ? (
+                        <p key={i} className="text-body-sm font-semibold text-danger">
+                          Senza {m.name.toLowerCase()}
+                        </p>
+                      ) : (
+                        <p key={i} className="text-body-sm text-fg-muted">
+                          + {m.quantity > 1 ? `${m.quantity}× ` : ""}
+                          {m.name} {m.unitPriceCents ? `(${formatEuro(m.unitPriceCents)})` : ""}
+                        </p>
+                      ),
+                    )}
                     {l.notes ? <p className="text-body-sm font-semibold text-warning">“{l.notes}”</p> : null}
                   </div>
                   <div className="text-right text-body-sm tabular-nums">
@@ -277,7 +283,12 @@ export function OrderDetail({
                       ] as [string, string][])
                     : []),
                   ...(order.totals.serviceFeeCents
-                    ? ([["Servizio", formatEuro(order.totals.serviceFeeCents)]] as [string, string][])
+                    ? ([
+                        [
+                          order.fulfillmentType === "DINE_IN" ? "Coperto" : "Servizio",
+                          formatEuro(order.totals.serviceFeeCents),
+                        ],
+                      ] as [string, string][])
                     : []),
                   ...(order.totals.tipCents
                     ? ([["Mancia rider (fuori IVA)", formatEuro(order.totals.tipCents)]] as [

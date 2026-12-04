@@ -118,6 +118,9 @@ export function apiRoute<P = Record<string, never>>(
       if (auth !== "public") {
         if (!viewer) throw new AppError("UNAUTHENTICATED");
         if (auth !== "user" && !can(viewer.role, auth)) throw new AppError("FORBIDDEN");
+        // A temporary password opens only the "choose your password" step ("user" routes).
+        if (auth !== "user" && viewer.mustChangePassword)
+          throw new AppError("FORBIDDEN", "Prima di continuare scegli una nuova password.");
       }
 
       if (options.rateLimit) {

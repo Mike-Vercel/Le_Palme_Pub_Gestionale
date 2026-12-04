@@ -173,7 +173,7 @@ export function PrinterDialog({
         ? (form.categoryIds ?? []).filter((c) => c !== id)
         : [...(form.categoryIds ?? []), id],
     );
-  const toggleFulfillment = (type: "DELIVERY" | "PICKUP") => {
+  const toggleFulfillment = (type: "DELIVERY" | "PICKUP" | "DINE_IN") => {
     const current = form.fulfillmentTypes ?? [];
     set("fulfillmentTypes", current.includes(type) ? current.filter((t) => t !== type) : [...current, type]);
   };
@@ -461,21 +461,21 @@ export function PrinterDialog({
             <p className="mb-2 text-caption font-medium text-fg-muted">
               Ordini{" "}
               <span className="font-normal">
-                · {form.fulfillmentTypes?.length === 1 ? "solo quelli scelti" : "consegna e ritiro"}
+                · {form.fulfillmentTypes?.length ? "solo quelli scelti" : "tutti"}
               </span>
             </p>
             <div className="flex gap-2">
               <Chip
-                selected={form.fulfillmentTypes?.includes("DELIVERY")}
-                onClick={() => toggleFulfillment("DELIVERY")}
+                selected={form.fulfillmentTypes?.includes("DINE_IN")}
+                onClick={() => toggleFulfillment("DINE_IN")}
               >
-                Consegna
+                Al tavolo
               </Chip>
               <Chip
                 selected={form.fulfillmentTypes?.includes("PICKUP")}
                 onClick={() => toggleFulfillment("PICKUP")}
               >
-                Ritiro
+                Asporto
               </Chip>
             </div>
           </div>

@@ -84,8 +84,16 @@ export function useOrderCommand() {
  * faster once an order passes the escalation threshold.
  */
 /** Orders that can be accepted right now: ASAP orders, and scheduled ones once their window opens. */
+/**
+ * Waiting to be accepted. A comanda taken by the staff is accepted by whoever took it: it passes
+ * through "received" only for an instant and must never ring like an order from outside.
+ */
 export function isActionable(o: KitchenOrderDTO, now: number): boolean {
-  return o.status === "RECEIVED" && (!o.acceptFrom || new Date(o.acceptFrom).getTime() <= now);
+  return (
+    o.status === "RECEIVED" &&
+    o.takenBy === null &&
+    (!o.acceptFrom || new Date(o.acceptFrom).getTime() <= now)
+  );
 }
 
 /**

@@ -349,10 +349,20 @@ export function OrderTicket({
                         </span>
                       ) : null}
                     </span>
-                    {item.modifiers.length ? (
+                    {item.modifiers.some((m) => m.removed) ? (
+                      <span className="block text-body-sm font-bold text-danger">
+                        Senza{" "}
+                        {item.modifiers
+                          .filter((m) => m.removed)
+                          .map((m) => m.name.toLowerCase())
+                          .join(", ")}
+                      </span>
+                    ) : null}
+                    {item.modifiers.some((m) => !m.removed) ? (
                       <span className="block text-body-sm text-fg-muted">
                         +{" "}
                         {item.modifiers
+                          .filter((m) => !m.removed)
                           .map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ""}${m.name}`)
                           .join(", ")}
                       </span>

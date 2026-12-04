@@ -19,6 +19,8 @@ export const ROLES = values(Role);
 export const FulfillmentType = {
   DELIVERY: "DELIVERY",
   PICKUP: "PICKUP",
+  /** At a table of the pub, taken by a waiter. */
+  DINE_IN: "DINE_IN",
 } as const;
 export type FulfillmentType = (typeof FulfillmentType)[keyof typeof FulfillmentType];
 export const FULFILLMENT_TYPES = values(FulfillmentType);
@@ -284,6 +286,8 @@ export const PrintJobKind = {
   ORDER_AUTO: "ORDER_AUTO",
   ORDER_REPRINT: "ORDER_REPRINT",
   ORDER_CANCELLED: "ORDER_CANCELLED",
+  TAB_MOVED: "TAB_MOVED",
+  DAY_CLOSE: "DAY_CLOSE",
   TEST: "TEST",
 } as const;
 export type PrintJobKind = (typeof PrintJobKind)[keyof typeof PrintJobKind];

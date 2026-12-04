@@ -56,6 +56,7 @@ function toDraft(s: AdminSettingsResponse) {
     tipsEnabled: s.tipsEnabled,
     tipOptions: s.tipOptionsCents.map((c) => centsToInput(c)).join(" · "),
     serviceFee: centsToInput(s.serviceFeeCents),
+    coverCharge: centsToInput(s.coverChargeCents),
     phoneRequiredForDelivery: s.phoneRequiredForDelivery,
     phoneRequiredForPickup: s.phoneRequiredForPickup,
     newOrderSoundEnabled: s.newOrderSoundEnabled,
@@ -118,6 +119,7 @@ function toInput(d: Draft): SettingsInput {
       .filter(Boolean)
       .map((v) => parseEuroToCents(v) ?? -1),
     serviceFeeCents: parseEuroToCents(String(d.serviceFee)) ?? 0,
+    coverChargeCents: parseEuroToCents(String(d.coverCharge)) ?? 0,
     phoneRequiredForDelivery: d.phoneRequiredForDelivery === true,
     phoneRequiredForPickup: d.phoneRequiredForPickup === true,
     newOrderSoundEnabled: d.newOrderSoundEnabled === true,
@@ -318,6 +320,10 @@ export function SettingsEditor({ initial }: { initial: AdminSettingsResponse }) 
             {toggle("tipsEnabled", "Mance per i rider", "Interamente ai rider, separate dall'incasso.")}
             <div className="grid gap-4 sm:grid-cols-2">
               {text("tipOptions", "Mance proposte (€)", { hint: "Es. 1,00 · 2,00 · 3,00" })}
+              {text("coverCharge", "Coperto a persona (€)", {
+                inputMode: "decimal",
+                hint: "Sulle comande al tavolo, per ogni coperto. 0,00 per non applicarlo.",
+              })}
               {text("serviceFee", "Costo di servizio (€)", {
                 inputMode: "decimal",
                 hint: "0,00 per non applicarlo.",

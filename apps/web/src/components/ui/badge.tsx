@@ -37,10 +37,12 @@ export function Badge({
 
 export interface ChipProps extends ComponentProps<"button"> {
   selected?: boolean;
+  /** Colour when selected: the brand red, or black (the comanda screen keeps red for "occupato"). */
+  tone?: "brand" | "ink";
 }
 
 /** Filter chip (search filters, quick replies). */
-export function Chip({ className, selected, ...props }: ChipProps) {
+export function Chip({ className, selected, tone = "brand", ...props }: ChipProps) {
   return (
     <button
       type="button"
@@ -48,7 +50,9 @@ export function Chip({ className, selected, ...props }: ChipProps) {
       className={cn(
         "inline-flex h-9 shrink-0 tap items-center gap-1.5 rounded-full px-4 text-body-sm font-semibold transition-colors",
         selected
-          ? "bg-brand text-on-brand shadow-cta"
+          ? tone === "ink"
+            ? "bg-ink-900 text-white shadow-sm dark:bg-white dark:text-ink-900"
+            : "bg-brand text-on-brand shadow-cta"
           : "bg-surface text-fg ring-1 ring-line hover:bg-surface-2",
         className,
       )}

@@ -39,6 +39,10 @@ function createAuth() {
       requireEmailVerification: false,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 3600,
+      // A password chosen from the e-mail link replaces the temporary one given by the admin.
+      onPasswordReset: async ({ user }) => {
+        await getDb().user.update({ where: { id: user.id }, data: { mustChangePassword: false } });
+      },
       sendResetPassword: async ({ user, url }) => {
         // A team account that never signed in is receiving its invitation, not a reset.
         const u = await getDb().user.findUnique({
@@ -71,6 +75,7 @@ function createAuth() {
       additionalFields: {
         role: { type: "string", required: false, defaultValue: "CUSTOMER", input: false },
         phone: { type: "string", required: false, input: false },
+        mustChangePassword: { type: "boolean", required: false, defaultValue: false, input: false },
       },
     },
 

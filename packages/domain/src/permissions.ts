@@ -24,6 +24,8 @@ export type Permission =
   | "audit:read"
   | "printing:manage"
   | "tables:manage"
+  /** "Chiusura di giornata": the end-of-day report. */
+  | "day:close"
   | "rider:self";
 
 // DEVELOPER (who builds the site) can do everything the owner can.
@@ -51,6 +53,7 @@ const MATRIX: Record<Permission, readonly Role[]> = {
   "audit:read": ADMIN_AND_UP,
   "printing:manage": ADMIN_AND_UP,
   "tables:manage": ADMIN_AND_UP,
+  "day:close": ADMIN_AND_UP,
   "rider:self": ["RIDER"],
 };
 

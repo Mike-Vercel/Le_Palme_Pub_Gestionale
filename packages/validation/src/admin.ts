@@ -4,6 +4,7 @@ import {
   email,
   fulfillmentType,
   hhmm,
+  orderFulfillmentType,
   isoDateTime,
   latLng,
   optionalText,
@@ -62,7 +63,7 @@ export const refundRequest = z.object({
 
 export const adminOrdersQuery = z.object({
   status: z.string().max(200).optional(),
-  fulfillmentType: fulfillmentType.optional(),
+  fulfillmentType: orderFulfillmentType.optional(),
   q: z.string().trim().max(80).optional(),
   from: isoDateTime.optional(),
   to: isoDateTime.optional(),
@@ -87,6 +88,10 @@ export const categoryInput = z
     /** Orderable only in this daily window (e.g. dinner only); both null = all day. */
     availableFrom: timeOfDay,
     availableUntil: timeOfDay,
+    /** Heading on the printed comanda: categories with the same one print together. */
+    ticketSection: optionalText(30),
+    /** Off for drinks: a comanda added to a takeaway with only these does not print. */
+    needsPreparation: z.boolean().default(true),
   })
   .refine((c) => (c.availableFrom === null) === (c.availableUntil === null), {
     message: "Indica sia l'orario di inizio sia quello di fine.",
@@ -232,6 +237,8 @@ export const settingsInput = z.object({
   tipsEnabled: z.boolean(),
   tipOptionsCents: z.array(cents.max(5_000)).max(5),
   serviceFeeCents: cents.max(1_000),
+  /** Coperto per guest on table orders. */
+  coverChargeCents: cents.max(1_000),
   phoneRequiredForDelivery: z.boolean(),
   phoneRequiredForPickup: z.boolean(),
   newOrderSoundEnabled: z.boolean(),
@@ -263,7 +270,7 @@ export const closureInput = z
     startsAt: isoDateTime,
     endsAt: isoDateTime,
     reason: optionalText(140),
-    appliesTo: z.array(fulfillmentType).max(2).default([]),
+    appliesTo: z.array(orderFulfillmentType).max(3).default([]),
     isHoliday: z.boolean().default(false),
   })
   .refine((c) => new Date(c.endsAt) > new Date(c.startsAt), {
@@ -300,6 +307,128 @@ export const diningTableInput = z.object({
   seats: z.number().int().min(1).max(40, { error: "Al massimo 40 posti." }).nullable().default(null),
   isActive: z.boolean().default(true),
 });
+
+/**
+ * A dish as the waiter takes it: size, how many, what to add or leave out, a note. Without a product
+ * it is a line written by hand ("Scrivi qui": something not on the menu): its name, its price and
+ * the menu section it goes with (printers and heading; null = the till only).
+ */
+export const staffOrderLine = z
+  .object({
+    productId: uuid.nullable().default(null),
+    variantId: uuid.nullable().default(null),
+    /**
+     * Price of one, before the extras: the menu's when null. The waiter corrects a wrong price; a line
+     * written by hand always has one.
+     */
+    priceCents: cents.max(100_000).nullable().default(null),
+    name: z.string().trim().max(80, { error: "Al massimo 80 caratteri." }).nullable().default(null),
+    categoryId: uuid.nullable().default(null),
+    quantity: z.number().int().min(1).max(99, { error: "Al massimo 99 per riga." }),
+    /** Added ingredients ("doppia mozzarella"), priced by whoever takes the order. */
+    extras: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1, { error: "Scrivi cosa aggiungere." }).max(60),
+          priceCents: cents.max(10_000),
+          quantity: z.number().int().min(1).max(5).default(1),
+        }),
+      )
+      .max(15)
+      .default([]),
+    /** Ingredients left out ("senza cipolla"). */
+    removed: z.array(z.string().trim().min(1).max(60)).max(15).default([]),
+    notes: optionalText(200),
+  })
+  .superRefine((line, ctx) => {
+    if (line.productId) return;
+    if (!line.name) ctx.addIssue({ code: "custom", path: ["name"], message: "Scrivi cosa hanno ordinato." });
+    if (line.priceCents === null)
+      ctx.addIssue({ code: "custom", path: ["priceCents"], message: "Scrivi il prezzo." });
+    if (line.variantId)
+      ctx.addIssue({
+        code: "custom",
+        path: ["variantId"],
+        message: "Una riga scritta a mano non ha formati.",
+      });
+  });
+
+/**
+ * A comanda taken from the phone: at a table or for takeaway. At a table already open it is added
+ * to its tab; `tabId` adds it to an open takeaway (or any open tab).
+ */
+export const staffOrderInput = z
+  .object({
+    /** One per comanda on the phone: a double tap or a retry never sends it twice. */
+    idempotencyKey: z.string().min(8).max(100),
+    mode: z.enum(["TABLE", "TAKEAWAY"]),
+    tableId: uuid.nullable().default(null),
+    /** Added to this open tab (an addition to a takeaway); the mode and table are the tab's. */
+    tabId: uuid.nullable().default(null),
+    /** Guests at the table; null = unchanged (an addition to a table already open). */
+    covers: z.number().int().min(0).max(99, { error: "Al massimo 99 coperti." }).nullable().default(null),
+    customerName: optionalText(80),
+    customerPhone: phone.nullable().default(null),
+    /** Takeaway: when the customer comes back for it (null = as soon as it is ready). */
+    pickupAt: isoDateTime.nullable().default(null),
+    notes: optionalText(500),
+    lines: z.array(staffOrderLine).min(1, { error: "La comanda è vuota." }).max(100),
+  })
+  .superRefine((v, ctx) => {
+    // Takeaway: the name is optional (we choose whether to ask it).
+    if (v.mode === "TABLE" && !v.tableId && !v.tabId)
+      ctx.addIssue({ code: "custom", path: ["tableId"], message: "Scegli il tavolo." });
+  });
+export type StaffOrderInput = z.infer<typeof staffOrderInput>;
+
+/**
+ * "Aggiungi al menu" while taking a comanda: something asked for that the menu did not have yet.
+ * Name, price and section; the rest (photo, description, allergens) from Menu later.
+ */
+export const staffMenuProductInput = z.object({
+  name: z.string().trim().min(2, { error: "Scrivi il nome." }).max(80, { error: "Al massimo 80 caratteri." }),
+  priceCents: cents.max(100_000, { error: "Prezzo troppo alto." }),
+  categoryId: uuid,
+});
+
+/** Customers who move: a takeaway that sits down, a table that takes it away, a change of table. */
+export const tabMoveInput = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("TABLE"),
+    tableId: uuid,
+    covers: z.number().int().min(0).max(99, { error: "Al massimo 99 coperti." }).optional(),
+  }),
+  z.object({
+    mode: z.literal("TAKEAWAY"),
+    customerName: optionalText(80),
+  }),
+]);
+
+export const tabCoversInput = z.object({
+  covers: z.number().int().min(0).max(99, { error: "Al massimo 99 coperti." }),
+});
+
+export const tabUpdateInput = z.object({
+  customerName: optionalText(80),
+});
+
+/** Paid: cash, card (POS) or both (the cash part given, the rest on the card). */
+export const tabCloseInput = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("CASH") }),
+  z.object({ method: z.literal("CARD") }),
+  z.object({
+    method: z.literal("SPLIT"),
+    cashCents: z.number().int().min(1, { error: "Scrivi quanto in contanti." }).max(10_000_000),
+  }),
+]);
+export type TabCloseInput = z.infer<typeof tabCloseInput>;
+
+/** "Chiusura di giornata". `force`: close even with tables still open (they go to the next day). */
+export const dayCloseInput = z.object({
+  force: z.boolean().default(false),
+  print: z.boolean().default(true),
+});
+export type StaffOrderLineInput = z.input<typeof staffOrderLine>;
 
 export const deliveryZoneInput = z
   .object({
@@ -345,13 +474,26 @@ export const riderInput = z.object({
   password: z.string().min(10, { error: "Almeno 10 caratteri." }).max(128).optional(),
 });
 
+/** New team member: gets a temporary password, shown once to the admin, to change at first sign-in. */
 export const staffInput = z.object({
   name: personName,
   email,
   role: z.enum(["STAFF", "ADMIN", "SUPER_ADMIN"]),
-  /** Omitted = the person receives an invitation to choose it. */
-  password: z.string().min(10, { error: "Almeno 10 caratteri." }).max(128).optional(),
 });
+
+/** Changing one's own password (the temporary one first). */
+export const passwordChangeInput = z
+  .object({
+    currentPassword: z.string().min(1, { error: "Inserisci la password attuale." }).max(128),
+    newPassword: z
+      .string()
+      .min(10, { error: "Almeno 10 caratteri." })
+      .max(128, { error: "Massimo 128 caratteri." }),
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    error: "Scegli una password diversa da quella attuale.",
+    path: ["newPassword"],
+  });
 
 export const staffUpdateInput = z
   .object({
@@ -517,7 +659,7 @@ export const printerInput = z
     // Off by default: a cancelled order prints nothing (no wasted paper).
     printCancellations: z.boolean().default(false),
     categoryIds: z.array(uuid).max(100).default([]),
-    fulfillmentTypes: z.array(fulfillmentType).max(2).default([]),
+    fulfillmentTypes: z.array(orderFulfillmentType).max(3).default([]),
     statusCheck: z.boolean().default(true),
     isEnabled: z.boolean().default(true),
   })

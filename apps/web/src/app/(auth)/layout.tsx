@@ -13,15 +13,15 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           style={{ background: "radial-gradient(60% 50% at 60% 55%, rgba(16,122,80,.35), transparent 70%)" }}
           aria-hidden
         />
-        <Logo withTagline className="relative z-10 h-14 text-white" />
+        <Logo withTagline className="relative z-10 h-28 text-white" />
         <p className="text-title-lg relative z-10 max-w-sm font-bold text-balance">
           Gestionale delle comande. <span className="text-emerald-300">Sala, bancone e pizzeria.</span>
         </p>
       </aside>
 
       <div className="flex min-h-dvh flex-col bg-canvas">
-        <header className="flex h-16 items-center justify-center px-4 pt-safe lg:hidden">
-          <Logo className="h-6 text-fg" />
+        <header className="flex items-center justify-center px-4 pt-[calc(var(--safe-top)+28px)] pb-2 lg:hidden">
+          <Logo withTagline className="h-24 text-fg" />
         </header>
         <main
           id="contenuto"

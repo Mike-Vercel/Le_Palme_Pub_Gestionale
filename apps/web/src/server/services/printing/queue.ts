@@ -18,25 +18,63 @@ const WAKE_MS = 15 * 60_000;
 interface OrderShape {
   fulfillmentType: FulfillmentType;
   categoryIds: Set<string>;
+  /**
+   * A comanda added later to a takeaway with nothing to prepare (drinks handed over at the
+   * counter): it is not printed. A pizza more is.
+   */
+  nothingToPrepare: boolean;
 }
 
 async function orderShape(tx: Tx, orderId: string): Promise<OrderShape | null> {
   const order = await tx.order.findUnique({
     where: { id: orderId },
-    select: { fulfillmentType: true, items: { select: { product: { select: { categoryId: true } } } } },
+    select: {
+      fulfillmentType: true,
+      tabSequence: true,
+      items: {
+        select: {
+          categoryId: true,
+          category: { select: { needsPreparation: true } },
+          product: { select: { categoryId: true, category: { select: { needsPreparation: true } } } },
+        },
+      },
+    },
   });
   if (!order) return null;
+  const takeawayAddition = order.fulfillmentType === "PICKUP" && (order.tabSequence ?? 1) > 1;
   return {
     fulfillmentType: order.fulfillmentType,
-    categoryIds: new Set(order.items.flatMap((i) => (i.product?.categoryId ? [i.product.categoryId] : []))),
+    // A line written by hand goes with its own section (none: the till only).
+    categoryIds: new Set(
+      order.items.flatMap((i) => {
+        const id = i.product?.categoryId ?? i.categoryId;
+        return id ? [id] : [];
+      }),
+    ),
+    nothingToPrepare:
+      takeawayAddition &&
+      !order.items.some((i) => (i.product?.category ?? i.category)?.needsPreparation ?? true),
   };
 }
 
+type PrinterRouting = {
+  categoryIds: string[];
+  fulfillmentTypes: FulfillmentType[];
+};
+
+const routingSelect = {
+  id: true,
+  agentId: true,
+  copies: true,
+  categoryIds: true,
+  fulfillmentTypes: true,
+} satisfies Prisma.PrinterSelect;
+
 /** The printer makes something of this order (category and order type filters). */
-function takesOrder(
-  printer: { categoryIds: string[]; fulfillmentTypes: FulfillmentType[] },
-  order: OrderShape,
-): boolean {
+export function takesOrder(
+  printer: PrinterRouting,
+  order: Pick<OrderShape, "fulfillmentType" | "categoryIds">,
+) {
   if (printer.fulfillmentTypes.length > 0 && !printer.fulfillmentTypes.includes(order.fulfillmentType))
     return false;
   return printer.categoryIds.length === 0 || printer.categoryIds.some((c) => order.categoryIds.has(c));
@@ -50,11 +88,13 @@ function takesOrder(
 export async function queueAcceptedOrder(tx: Tx, orderId: string): Promise<string[]> {
   const printers = await tx.printer.findMany({
     where: { isEnabled: true, autoPrint: true, agentId: { not: null } },
-    select: { id: true, agentId: true, copies: true, categoryIds: true, fulfillmentTypes: true },
+    select: routingSelect,
   });
   if (printers.length === 0) return [];
   const order = await orderShape(tx, orderId);
-  if (!order) return [];
+  // At a table every comanda prints; of a takeaway the additions only when there is something to
+  // prepare (a pizza more, not a drink).
+  if (!order || order.nothingToPrepare) return [];
   const targets = printers.filter((p) => takesOrder(p, order));
   if (targets.length === 0) return [];
   await tx.printJob.createMany({
@@ -103,6 +143,42 @@ export async function queueCancelledOrder(tx: Tx, orderId: string): Promise<stri
 }
 
 /**
+ * The customers moved (takeaway → table, table → takeaway, another table): the stations that already
+ * printed comande of the tab get a "SPOSTATO" ticket saying where the dishes go now. Comande still
+ * waiting to print come out with the new destination anyway.
+ */
+export async function queueTabMoved(tx: Tx, tabId: string, from: string): Promise<string[]> {
+  const orders = await tx.order.findMany({
+    where: { tabId, cancelledAt: null },
+    orderBy: { tabSequence: "desc" },
+    select: { id: true },
+  });
+  if (orders.length === 0) return [];
+  const printed = await tx.printJob.findMany({
+    where: {
+      orderId: { in: orders.map((o) => o.id) },
+      kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] },
+      status: { in: ["PRINTED", "PRINTING"] },
+      printer: { isEnabled: true, agentId: { not: null } },
+    },
+    distinct: ["printerId"],
+    select: { printerId: true, printer: { select: { agentId: true } } },
+  });
+  if (printed.length === 0) return [];
+  await tx.printJob.createMany({
+    data: printed.map((j) => ({
+      printerId: j.printerId,
+      // The latest comanda of the tab carries the new destination and the order numbers.
+      orderId: orders[0]!.id,
+      kind: "TAB_MOVED" as const,
+      dedupeKey: `moved:${tabId}:${j.printerId}:${crypto.randomUUID()}`,
+      detail: from,
+    })),
+  });
+  return [...new Set(printed.map((j) => j.printer.agentId!))];
+}
+
+/**
  * Prints an order again: on one printer, or on the printers that printed it (or would have),
  * falling back to every active printer when none did.
  */
@@ -117,14 +193,11 @@ export async function queueReprint(
       where: printerId
         ? { id: printerId, ...active }
         : { ...active, jobs: { some: { orderId, kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] } } } },
-      select: { id: true, agentId: true, copies: true, categoryIds: true, fulfillmentTypes: true },
+      select: routingSelect,
     });
     if (!printerId && printers.length === 0) {
       const order = await orderShape(tx, orderId);
-      const all = await tx.printer.findMany({
-        where: active,
-        select: { id: true, agentId: true, copies: true, categoryIds: true, fulfillmentTypes: true },
-      });
+      const all = await tx.printer.findMany({ where: active, select: routingSelect });
       printers = order ? all.filter((p) => takesOrder(p, order)) : [];
       if (printers.length === 0) printers = all;
     }
@@ -163,7 +236,72 @@ export async function queueTest(printerId: string, agentId: string, requestedByI
   return job;
 }
 
+/**
+ * The end-of-day report goes to the till: the printers that print prices (the bancone), or the
+ * first active printer when none does. Returns the print computers to wake.
+ */
+export async function queueDayClose(
+  tx: Tx,
+  dayCloseId: string,
+  requestedById: string | null,
+  copy = false,
+): Promise<string[]> {
+  const active = await tx.printer.findMany({
+    where: { isEnabled: true, agentId: { not: null } },
+    orderBy: { position: "asc" },
+    select: { id: true, agentId: true, showPrices: true },
+  });
+  const till = active.filter((p) => p.showPrices);
+  const targets = till.length ? till : active.slice(0, 1);
+  if (targets.length === 0) return [];
+  await tx.printJob.createMany({
+    data: targets.map((p) => ({
+      printerId: p.id,
+      kind: "DAY_CLOSE" as const,
+      detail: copy ? `${dayCloseId}:copia` : dayCloseId,
+      dedupeKey: copy
+        ? `dayclose:${dayCloseId}:${p.id}:${crypto.randomUUID()}`
+        : `dayclose:${dayCloseId}:${p.id}`,
+      requestedById,
+    })),
+    skipDuplicates: true,
+  });
+  const agentIds = [...new Set(targets.map((p) => p.agentId!))];
+  await tx.printAgent.updateMany({
+    where: { id: { in: agentIds } },
+    data: { wakeUntil: new Date(Date.now() + WAKE_MS) },
+  });
+  return agentIds;
+}
+
 /** Wakes the print computers waiting for tickets (instant print while the restaurant is open). */
+/** Staff using the gestionale keep the print computers fully awake this long after the last use. */
+const IN_USE_WAKE_MS = 20 * 60_000;
+/** At most one write per server instance in this time (the app checks in every minute or so). */
+const IN_USE_REFRESH_MS = 2 * 60_000;
+let inUseRefreshedAt = 0;
+
+/**
+ * Someone has the gestionale open: the print computers stay fully awake (tickets print at once)
+ * whatever the opening hours say, the pub working late included. Without anyone in the app they
+ * fall back to checking every minute.
+ */
+export async function keepPrintersAwake(now = Date.now()): Promise<void> {
+  if (now - inUseRefreshedAt < IN_USE_REFRESH_MS) return;
+  inUseRefreshedAt = now;
+  try {
+    await db.printAgent.updateMany({
+      where: {
+        OR: [{ wakeUntil: null }, { wakeUntil: { lt: new Date(now + IN_USE_WAKE_MS - IN_USE_REFRESH_MS) } }],
+      },
+      data: { wakeUntil: new Date(now + IN_USE_WAKE_MS) },
+    });
+  } catch (error) {
+    inUseRefreshedAt = 0;
+    logger.warn("keep printers awake failed", { error });
+  }
+}
+
 export async function nudgeAgents(agentIds: string[], orderId: string | null = null): Promise<void> {
   try {
     for (const agentId of agentIds) await publish([`print:${agentId}`], { type: "print.queued", agentId });

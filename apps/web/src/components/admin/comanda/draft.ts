@@ -1,0 +1,324 @@
+import type { StaffMenuDTO, StaffMenuProductDTO } from "@lepalme/types";
+
+/**
+ * The comanda being taken on the phone: plain data, kept in the browser until it is sent, so a
+ * reload or a locked screen does not lose it.
+ */
+
+export interface DraftExtra {
+  name: string;
+  priceCents: number;
+  quantity: number;
+}
+
+export interface DraftLine {
+  key: string;
+  /** Null: a line written by hand ("Scrivi qui"), something not on the menu. */
+  productId: string | null;
+  variantId: string | null;
+  quantity: number;
+  /** Ingredients left out. */
+  removed: string[];
+  /** Ingredients added or doubled, with their price. */
+  extras: DraftExtra[];
+  notes: string;
+  /**
+   * Price of one before the extras, typed by the waiter: null = the menu's. A line written by hand
+   * always has it. (Optional: comande saved before it existed.)
+   */
+  priceCents?: number | null;
+  /** Line written by hand: what it is. */
+  name?: string;
+  /** Line written by hand: the menu section it goes with (printers, heading); null = the till only. */
+  categoryId?: string | null;
+}
+
+export interface Draft {
+  mode: "TABLE" | "TAKEAWAY";
+  roomId: string | null;
+  tableId: string | null;
+  /** Takeaway: added to this open takeaway (null = a new one). */
+  tabId: string | null;
+  covers: number;
+  /**
+   * The waiter changed the guests. Until then a table already open keeps its own number (another
+   * waiter may have changed it in the meantime).
+   */
+  coversTouched: boolean;
+  customerName: string;
+  customerPhone: string;
+  /** "HH:MM", empty = as soon as it is ready. */
+  pickupTime: string;
+  notes: string;
+  lines: DraftLine[];
+  /**
+   * One per comanda, given at the first change: sending it twice (double tap, retry after a lost
+   * answer) creates one order.
+   */
+  idempotencyKey: string;
+}
+
+/** Price of an added ingredient until the waiter changes it. */
+export const DEFAULT_EXTRA_CENTS = 100;
+export const MAX_QUANTITY = 99;
+
+const newKey = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+export function emptyDraft(menu: StaffMenuDTO, keep?: Pick<Draft, "mode" | "roomId">): Draft {
+  return {
+    mode: keep?.mode ?? "TABLE",
+    roomId: keep?.roomId ?? menu.rooms[0]?.id ?? null,
+    tableId: null,
+    tabId: null,
+    covers: 0,
+    coversTouched: false,
+    customerName: "",
+    customerPhone: "",
+    pickupTime: "",
+    notes: "",
+    lines: [],
+    idempotencyKey: "",
+  };
+}
+
+export function withKey(draft: Draft): Draft {
+  return draft.idempotencyKey ? draft : { ...draft, idempotencyKey: `cmd_${newKey()}` };
+}
+
+/** A heading of the printed comanda ("PIZZE"): where a line written by hand can go. */
+export interface Section {
+  label: string;
+  /** The first menu section with this heading: the line goes with it. */
+  categoryId: string;
+  categoryIds: string[];
+}
+
+/** "APERITIVI E COCKTAIL" → "Aperitivi e cocktail"; a name already in mixed case stays. */
+function readable(heading: string): string {
+  const text = heading.trim();
+  if (text !== text.toUpperCase()) return text;
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/** The menu's headings in menu order, each once. */
+export function sectionsOf(menu: StaffMenuDTO): Section[] {
+  const byHeading = new Map<string, Section>();
+  for (const c of menu.categories) {
+    const heading = (c.ticketSection ?? c.name).trim();
+    const key = heading.toUpperCase();
+    const section = byHeading.get(key);
+    if (section) section.categoryIds.push(c.id);
+    else byHeading.set(key, { label: readable(heading), categoryId: c.id, categoryIds: [c.id] });
+  }
+  return [...byHeading.values()];
+}
+
+export type ProductIndex = Map<string, StaffMenuProductDTO>;
+
+export function indexProducts(menu: StaffMenuDTO): ProductIndex {
+  return new Map(menu.categories.flatMap((c) => c.products.map((p) => [p.id, p] as const)));
+}
+
+export function productOf(products: ProductIndex, line: Pick<DraftLine, "productId">) {
+  return line.productId ? products.get(line.productId) : undefined;
+}
+
+export function variantOf(product: StaffMenuProductDTO, variantId: string | null) {
+  return product.variants.find((v) => v.id === variantId) ?? null;
+}
+
+/** Price of one before the extras: the one typed by the waiter, else the menu's. */
+export function baseCents(line: DraftLine, product: StaffMenuProductDTO | undefined): number {
+  if (line.priceCents != null) return line.priceCents;
+  if (!product) return 0;
+  return variantOf(product, line.variantId)?.priceCents ?? product.priceCents;
+}
+
+/** The menu's price of one (size included), before any correction. */
+export function menuCents(line: DraftLine, product: StaffMenuProductDTO | undefined): number | null {
+  if (!product) return null;
+  return variantOf(product, line.variantId)?.priceCents ?? product.priceCents;
+}
+
+export function unitCents(line: DraftLine, product: StaffMenuProductDTO | undefined): number {
+  if (!product && line.productId) return 0;
+  return baseCents(line, product) + line.extras.reduce((s, e) => s + e.priceCents * e.quantity, 0);
+}
+
+/** What the line is called on the comanda. */
+export function lineName(line: DraftLine, product: StaffMenuProductDTO | undefined): string {
+  return product?.name ?? line.name ?? "";
+}
+
+export function isPlain(line: DraftLine): boolean {
+  return (
+    line.removed.length === 0 && line.extras.length === 0 && !line.notes.trim() && line.priceCents == null
+  );
+}
+
+/** One more of a dish: the same plain line grows, otherwise a new line. Returns the line's key. */
+export function addProduct(
+  draft: Draft,
+  product: StaffMenuProductDTO,
+  variantId: string | null,
+): { draft: Draft; key: string } {
+  const same = draft.lines.find(
+    (l) => l.productId === product.id && l.variantId === variantId && isPlain(l) && l.quantity < MAX_QUANTITY,
+  );
+  if (same)
+    return {
+      draft: {
+        ...draft,
+        lines: draft.lines.map((l) => (l.key === same.key ? { ...l, quantity: l.quantity + 1 } : l)),
+      },
+      key: same.key,
+    };
+  const line: DraftLine = {
+    key: newKey(),
+    productId: product.id,
+    variantId,
+    quantity: 1,
+    removed: [],
+    extras: [],
+    notes: "",
+  };
+  return { draft: { ...draft, lines: [...draft.lines, line] }, key: line.key };
+}
+
+/** "Scrivi qui": something not on the menu, written by hand. Returns the line's key. */
+export function addFreeLine(
+  draft: Draft,
+  free: { name: string; priceCents: number; quantity: number; categoryId: string | null; notes?: string },
+): { draft: Draft; key: string } {
+  const line: DraftLine = {
+    key: newKey(),
+    productId: null,
+    variantId: null,
+    quantity: Math.min(MAX_QUANTITY, Math.max(1, free.quantity)),
+    removed: [],
+    extras: [],
+    notes: free.notes ?? "",
+    priceCents: free.priceCents,
+    name: free.name.trim(),
+    categoryId: free.categoryId,
+  };
+  return { draft: { ...draft, lines: [...draft.lines, line] }, key: line.key };
+}
+
+export function duplicateLine(draft: Draft, key: string): Draft {
+  const index = draft.lines.findIndex((l) => l.key === key);
+  if (index < 0) return draft;
+  const copy = { ...draft.lines[index]!, key: newKey(), quantity: 1 };
+  return { ...draft, lines: [...draft.lines.slice(0, index + 1), copy, ...draft.lines.slice(index + 1)] };
+}
+
+/** "1,50" / "1.5" / "2" → cents; null when it is not an amount. */
+export function parseEuro(text: string): number | null {
+  const clean = text.trim().replace("€", "").replace(",", ".").trim();
+  if (!clean) return 0;
+  if (!/^\d{1,3}(\.\d{0,2})?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100);
+}
+
+export function euroInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+/** "21:30" today (tomorrow when that time has already passed by more than an hour) as ISO. */
+export function pickupIso(hhmm: string, now = new Date()): string | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  if (!m) return null;
+  const at = new Date(now);
+  at.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (at.getTime() < now.getTime() - 60 * 60_000) at.setDate(at.getDate() + 1);
+  return at.toISOString();
+}
+
+/**
+ * What this comanda costs. `chargedCovers`: guests already paid for on the table's first comanda
+ * (an addition charges only the difference).
+ */
+export function totals(draft: Draft, products: ProductIndex, coverChargeCents: number, chargedCovers = 0) {
+  const itemsCents = draft.lines.reduce((s, l) => s + unitCents(l, productOf(products, l)) * l.quantity, 0);
+  const coversCents = draft.mode === "TABLE" ? (draft.covers - chargedCovers) * coverChargeCents : 0;
+  const count = draft.lines.reduce((n, l) => n + l.quantity, 0);
+  return { itemsCents, coversCents, totalCents: itemsCents + coversCents, count };
+}
+
+/* The comanda is kept in the browser (localStorage) until it is sent: a reload or a locked phone does
+   not lose it. Read through useSyncExternalStore, like the kitchen board's preferences. */
+
+const STORAGE_KEY = "lepalme:comanda";
+const listeners = new Set<() => void>();
+/** Fallback when the browser refuses storage (private mode, full). */
+let memory: string | null = null;
+
+export function subscribeDraft(listener: () => void): () => void {
+  listeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function readDraftRaw(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY) ?? memory;
+  } catch {
+    return memory;
+  }
+}
+
+export function writeDraft(draft: Draft): void {
+  memory = JSON.stringify(draft);
+  try {
+    localStorage.setItem(STORAGE_KEY, memory);
+  } catch {
+    // Kept in memory only.
+  }
+  for (const listener of listeners) listener();
+}
+
+let cache: { raw: string | null; menu: StaffMenuDTO; draft: Draft } | null = null;
+
+/** The saved comanda checked against the current menu (same object while nothing changes). */
+export function draftFrom(raw: string | null, menu: StaffMenuDTO): Draft {
+  if (cache && cache.raw === raw && cache.menu === menu) return cache.draft;
+  const draft = parseDraft(raw, menu) ?? emptyDraft(menu);
+  cache = { raw, menu, draft };
+  return draft;
+}
+
+function parseDraft(raw: string | null, menu: StaffMenuDTO): Draft | null {
+  if (!raw) return null;
+  try {
+    const saved = JSON.parse(raw) as Draft;
+    if (!saved || !Array.isArray(saved.lines) || typeof saved.idempotencyKey !== "string") return null;
+    const products = indexProducts(menu);
+    const categories = new Set(menu.categories.map((c) => c.id));
+    const tables = new Set(menu.rooms.flatMap((r) => r.tables.map((t) => t.id)));
+    return {
+      ...emptyDraft(menu),
+      ...saved,
+      roomId: menu.rooms.some((r) => r.id === saved.roomId) ? saved.roomId : (menu.rooms[0]?.id ?? null),
+      tableId: saved.tableId && tables.has(saved.tableId) ? saved.tableId : null,
+      // Dishes removed from the menu in the meantime are dropped; lines written by hand stay (a
+      // section gone from the menu leaves them to the till).
+      lines: saved.lines.flatMap((l) => {
+        if (l.productId) return products.has(l.productId) ? [l] : [];
+        if (!l.name?.trim() || typeof l.priceCents !== "number") return [];
+        return [{ ...l, categoryId: l.categoryId && categories.has(l.categoryId) ? l.categoryId : null }];
+      }),
+    };
+  } catch {
+    return null;
+  }
+}

@@ -8,11 +8,15 @@ import {
   ChartColumn,
   ChefHat,
   Clock,
+  KeyRound,
   LayoutDashboard,
   Layers,
   LogOut,
-  Menu,
+  Moon,
+  MoreHorizontal,
+  NotebookPen,
   Printer,
+  Receipt,
   ReceiptText,
   ScrollText,
   Settings,
@@ -47,13 +51,21 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   permission: Permission;
-  badge?: "kitchen" | "printing";
+  badge?: "kitchen" | "printing" | "tabs";
 }
 
 const NAV: { title: string; items: NavItem[] }[] = [
   {
     title: "Servizio",
     items: [
+      { href: "/admin/comanda", label: "Nuova comanda", icon: NotebookPen, permission: "orders:manage" },
+      {
+        href: "/admin/conti",
+        label: "Conti aperti",
+        icon: Receipt,
+        permission: "orders:manage",
+        badge: "tabs",
+      },
       { href: "/admin", label: "Dashboard", icon: LayoutDashboard, permission: "orders:read" },
       {
         href: "/admin/cucina",
@@ -63,6 +75,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
         badge: "kitchen",
       },
       { href: "/admin/ordini", label: "Ordini", icon: ReceiptText, permission: "orders:read" },
+      { href: "/admin/chiusura", label: "Chiusura", icon: Moon, permission: "day:close" },
     ],
   },
   {
@@ -106,31 +119,47 @@ function useBadges(role: Role) {
     enabled: can(role, "orders:read"),
     refetchInterval: 30_000,
   });
+  // Open bills: the same list the comanda screen and "Conti aperti" use.
+  const tabs = useQuery({
+    queryKey: ["admin", "tabs"],
+    queryFn: ({ signal }) => api.admin.tabs.list(signal).then((r) => r.tabs),
+    enabled: can(role, "orders:manage"),
+    refetchInterval: 60_000,
+  });
   useRealtime(can(role, "orders:read") ? ["kitchen"] : [], (event) => {
     if (event.type.startsWith("order.") || event.type === "delivery.assigned")
       void qc.invalidateQueries({ queryKey: ["admin", "kitchen"] });
+    if (event.type === "tabs.updated")
+      void qc.invalidateQueries({ queryKey: ["admin", "tabs"], exact: true });
   });
   return {
     kitchen: kitchen.data?.orders.filter((o) => isActionable(o, now)).length ?? 0,
     printing: kitchen.data?.printAlerts?.filter((a) => a.tone === "danger").length ?? 0,
+    tabs: tabs.data?.length ?? 0,
   };
 }
+
+/** On phones these two are in the bottom bar; "Altro" lists the rest. */
+const BOTTOM_TABS = ["/admin/comanda", "/admin/conti"];
 
 function NavList({
   role,
   onNavigate,
   rail = false,
+  exclude = [],
 }: {
   role: Role;
   onNavigate?: () => void;
   rail?: boolean;
+  /** Pages already reachable otherwise (the phone's bottom bar). */
+  exclude?: string[];
 }) {
   const pathname = usePathname();
   const badges = useBadges(role);
   return (
     <nav aria-label="Gestionale" className={rail ? "space-y-3" : "space-y-6"}>
       {NAV.map((group) => {
-        const items = group.items.filter((i) => can(role, i.permission));
+        const items = group.items.filter((i) => can(role, i.permission) && !exclude.includes(i.href));
         if (!items.length) return null;
         return (
           <div key={group.title}>
@@ -210,6 +239,12 @@ function AccountFooter({ viewer }: { viewer: AdminViewer }) {
           <p className="truncate text-caption text-white/50">{viewer.email}</p>
         </div>
       </div>
+      <Link
+        href="/cambia-password?next=%2Fadmin"
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-body-sm text-white/70 hover:bg-white/8 hover:text-white"
+      >
+        <KeyRound className="size-4" /> Cambia password
+      </Link>
       <button
         type="button"
         onClick={async () => {
@@ -225,7 +260,76 @@ function AccountFooter({ viewer }: { viewer: AdminViewer }) {
   );
 }
 
-/** Staff area frame: dark sidebar on desktop, drawer on tablets and phones. */
+/**
+ * Phones and tablets: the bottom bar with the two pages used during service and "Altro" for the
+ * rest, at the thumb.
+ */
+function BottomBar({ role, onMore, moreOpen }: { role: Role; onMore: () => void; moreOpen: boolean }) {
+  const pathname = usePathname();
+  const tabs = useQuery({
+    queryKey: ["admin", "tabs"],
+    queryFn: ({ signal }) => api.admin.tabs.list(signal).then((r) => r.tabs),
+    enabled: can(role, "orders:manage"),
+    refetchInterval: 60_000,
+  });
+  const items = NAV.flatMap((g) => g.items).filter(
+    (i) => BOTTOM_TABS.includes(i.href) && can(role, i.permission),
+  );
+  const onTab = items.some((i) => pathname.startsWith(i.href));
+  const cell =
+    "relative flex h-16 w-full tap flex-col items-center justify-center gap-1 text-caption font-semibold transition-colors";
+  return (
+    <nav
+      aria-label="Navigazione"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 pb-safe backdrop-blur-md lg:hidden"
+    >
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
+        {items.map(({ href, label, icon: Icon, badge }) => {
+          const active = pathname.startsWith(href);
+          const count = badge === "tabs" ? (tabs.data?.length ?? 0) : 0;
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(cell, active ? "text-fg" : "text-fg-muted")}
+              >
+                {active ? (
+                  <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-fg" aria-hidden />
+                ) : null}
+                <span className="relative">
+                  <Icon className="size-5.5" strokeWidth={active ? 2.4 : 2} />
+                  {count > 0 ? (
+                    <span className="absolute -top-1.5 -right-3 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                      {count}
+                    </span>
+                  ) : null}
+                </span>
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+        <li>
+          <button
+            type="button"
+            onClick={onMore}
+            aria-expanded={moreOpen}
+            className={cn(cell, !onTab || moreOpen ? "text-fg" : "text-fg-muted")}
+          >
+            {!onTab && !moreOpen ? (
+              <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-fg" aria-hidden />
+            ) : null}
+            <MoreHorizontal className="size-5.5" />
+            Altro
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+/** Staff area frame: dark sidebar on desktop; on tablets and phones a bottom bar and "Altro". */
 export function AdminShell({ viewer, children }: { viewer: AdminViewer; children: ReactNode }) {
   // New-order alerts reach every staff device already allowed to notify (e.g. the owner's phone,
   // allowed earlier as a customer), without asking again.
@@ -242,7 +346,8 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
   return (
     <div
       className={cn(
-        "min-h-dvh bg-canvas motion-reduce:transition-none lg:grid lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out",
+        // --admin-nav: height of the phone's bottom bar, for what sits above it (the comanda's button).
+        "min-h-dvh bg-canvas [--admin-nav:calc(64px+var(--safe-bottom))] motion-reduce:transition-none lg:grid lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out lg:[--admin-nav:0px]",
         rail ? "lg:grid-cols-[72px_minmax(0,1fr)]" : "lg:grid-cols-[256px_minmax(0,1fr)]",
       )}
     >
@@ -255,21 +360,18 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
           rail && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         )}
       >
-        <Link href="/admin" className="relative block h-10 shrink-0" aria-label="Gestionale Le Palme">
+        <Link href="/admin" className="relative block h-14 shrink-0" aria-label="Gestionale Le Palme">
           <span
             className={cn(
-              "absolute inset-y-0 left-3 flex flex-col justify-center whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none",
+              "absolute inset-y-0 left-3 flex items-center transition-opacity duration-200 motion-reduce:transition-none",
               rail && "opacity-0",
             )}
           >
-            <Logo className="h-5 text-white" />
-            <span className="mt-1.5 block text-micro font-semibold tracking-[0.2em] text-white/40 uppercase">
-              Gestionale
-            </span>
+            <Logo withTagline className="h-14 text-white" />
           </span>
           <Mascot
             className={cn(
-              "absolute top-0 left-1.5 h-10 transition-opacity duration-300 motion-reduce:transition-none",
+              "absolute top-2 left-1.5 h-10 text-white transition-opacity duration-300 motion-reduce:transition-none",
               rail ? "opacity-100" : "opacity-0",
             )}
           />
@@ -290,16 +392,8 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-canvas/90 px-4 pt-safe backdrop-blur-md lg:hidden">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Apri il menu"
-          className="-ml-1 grid size-11 tap place-items-center rounded-full"
-        >
-          <Menu className="size-5.5" />
-        </button>
-        <Link href="/admin" className="py-3.5" aria-label="Gestionale Le Palme">
-          <Logo className="h-4 text-fg" />
+        <Link href="/admin" className="py-2" aria-label="Gestionale Le Palme">
+          <Logo className="block h-9 text-fg" />
         </Link>
       </header>
 
@@ -318,10 +412,10 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
           />
           <div
             data-theme="dark"
-            className="absolute inset-y-0 left-0 flex w-[min(300px,86vw)] flex-col gap-6 overflow-y-auto bg-ink-950 px-3 pt-[calc(var(--safe-top)+16px)] pb-[calc(var(--safe-bottom)+16px)] shadow-sheet"
+            className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] animate-sheet-up flex-col gap-6 overflow-y-auto rounded-t-3xl bg-ink-950 px-3 pt-5 pb-[calc(var(--safe-bottom)+16px)] shadow-sheet"
           >
             <div className="flex items-center justify-between px-3">
-              <Logo className="h-4.5 text-white" />
+              <Logo withTagline className="h-12 text-white" />
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -332,16 +426,17 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
               </button>
             </div>
             <div className="flex-1">
-              <NavList role={viewer.role} onNavigate={() => setOpen(false)} />
+              <NavList role={viewer.role} onNavigate={() => setOpen(false)} exclude={BOTTOM_TABS} />
             </div>
             <AccountFooter viewer={viewer} />
           </div>
         </div>
       ) : null}
 
-      <main id="contenuto" className="min-w-0">
+      <main id="contenuto" className="min-w-0 pb-[var(--admin-nav)]">
         {children}
       </main>
+      <BottomBar role={viewer.role} onMore={() => setOpen(!open)} moreOpen={open} />
       {/* The kitchen rings on its own; every other page gets the same alarm and a banner. */}
       <GlobalOrderAlert active={can(viewer.role, "orders:manage") && !pathname.startsWith("/admin/cucina")} />
       {/* "Controllo stampanti…" once per app launch, during service hours. */}

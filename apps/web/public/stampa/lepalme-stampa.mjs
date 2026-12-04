@@ -1393,6 +1393,34 @@ async function installWindows(dir, script) {
   }
   const started = await run("schtasks", ["/Run", "/TN", TASK_NAME]);
   if (!started.ok) throw new Error(`Avvio non riuscito: ${started.stderr.trim()}`);
+  // The computer is only the bridge to the printers (the staff works from phones), switched off at
+  // night and on again before service:
+  // - plugged in, it never goes to sleep, or the comande would wait until someone wakes it (the
+  //   screen may still turn off);
+  // - "Avvio rapido" (Fast Startup) is turned off: with it, switching off is really a hibernation
+  //   and the next switch-on is not a boot, so the start-at-boot of the service would not fire.
+  const awake = await Promise.all([
+    run("powercfg", ["/change", "standby-timeout-ac", "0"]),
+    run("powercfg", ["/change", "hibernate-timeout-ac", "0"]),
+    run("reg", [
+      "add",
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+      "/v",
+      "HiberbootEnabled",
+      "/t",
+      "REG_DWORD",
+      "/d",
+      "0",
+      "/f",
+    ]),
+  ]);
+  if (awake.every((r) => r.ok))
+    log("INFO", "Sospensione e avvio rapido disattivati: il servizio parte a ogni accensione.");
+  else
+    log(
+      "WARN",
+      "Non sono riuscito a disattivare sospensione e avvio rapido: impostali da Impostazioni → Alimentazione.",
+    );
 }
 
 async function installLinux(dir, script) {

@@ -79,6 +79,7 @@ export async function getSettings(): Promise<SettingsForm> {
     tipsEnabled: c.tipsEnabled,
     tipOptionsCents: c.tipOptionsCents,
     serviceFeeCents: c.serviceFeeCents,
+    coverChargeCents: c.coverChargeCents,
     phoneRequiredForDelivery: c.phoneRequiredForDelivery,
     phoneRequiredForPickup: c.phoneRequiredForPickup,
     newOrderSoundEnabled: c.newOrderSoundEnabled,

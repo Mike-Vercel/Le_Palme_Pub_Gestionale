@@ -653,7 +653,9 @@ export type RealtimeEvent =
   /** A printer or a print job changed (kitchen/back office refresh their printer state). */
   | { type: "print.updated"; printerId: string | null; orderId: string | null }
   /** Server-side only: tickets are waiting for this print computer. */
-  | { type: "print.queued"; agentId: string };
+  | { type: "print.queued"; agentId: string }
+  /** A table or takeaway was opened, got a comanda, moved or was closed. */
+  | { type: "tabs.updated"; tabId: string };
 
 export type RealtimeEventType = RealtimeEvent["type"];
 

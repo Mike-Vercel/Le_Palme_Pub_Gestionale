@@ -19,6 +19,7 @@ export function Segmented<T extends string>({
   onChange,
   className,
   size = "md",
+  tone = "brand",
   ariaLabel,
 }: {
   options: SegmentOption<T>[];
@@ -26,6 +27,8 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
   className?: string;
   size?: "sm" | "md";
+  /** Colour of the chosen segment: the brand red or black. */
+  tone?: "brand" | "ink";
   ariaLabel: string;
 }) {
   const id = useId();
@@ -56,14 +59,21 @@ export function Segmented<T extends string>({
             className={cn(
               "relative z-0 flex items-center justify-center gap-1.5 rounded-full font-semibold transition-colors disabled:opacity-40",
               size === "sm" ? "h-8 px-3 text-caption" : "h-10 px-4 text-body-sm",
-              active ? "text-on-brand" : "text-fg-muted hover:text-fg",
+              active
+                ? tone === "ink"
+                  ? "text-white dark:text-ink-900"
+                  : "text-on-brand"
+                : "text-fg-muted hover:text-fg",
             )}
           >
             {active ? (
               <motion.span
                 layoutId={`seg-${id}`}
                 transition={spring.snappy}
-                className="absolute inset-0 -z-10 rounded-full bg-brand shadow-cta"
+                className={cn(
+                  "absolute inset-0 -z-10 rounded-full",
+                  tone === "ink" ? "bg-ink-900 shadow-sm dark:bg-white" : "bg-brand shadow-cta",
+                )}
               />
             ) : null}
             {o.label}

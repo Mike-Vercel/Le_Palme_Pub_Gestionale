@@ -10,6 +10,8 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-brand text-on-brand shadow-cta hover:bg-red-600 active:bg-red-700",
+        /** Go: send the comanda. */
+        success: "bg-jade-600 text-white shadow-sm hover:bg-jade-700 active:bg-jade-700",
         dark: "bg-ink-900 text-white hover:bg-ink-800 dark:bg-white dark:text-ink-900 dark:hover:bg-cream-100",
         secondary: "bg-surface text-fg shadow-sm ring-1 ring-line hover:bg-surface-2",
         outline: "bg-transparent text-fg ring-1 ring-line-strong ring-inset hover:bg-surface",

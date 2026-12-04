@@ -62,7 +62,8 @@ export interface KitchenItemDTO {
   variantName: string | null;
   quantity: number;
   notes: string | null;
-  modifiers: { name: string; quantity: number }[];
+  /** `removed`: an ingredient left out ("senza cipolla"). */
+  modifiers: { name: string; quantity: number; removed: boolean }[];
   allergens: Allergen[];
   /** Current catalog data of the product (null if it was deleted after the order). */
   product: {
@@ -106,6 +107,8 @@ export interface KitchenOrderDTO {
   deliveryStatus: DeliveryStatus | null;
   /** Nobody accepted it within the configured threshold. */
   escalated: boolean;
+  /** Comanda taken by the staff (who took it): accepted on the spot, never "to accept". */
+  takenBy: string | null;
   commands: StaffOrderCommand[];
 }
 
@@ -196,7 +199,7 @@ export interface AdminOrderDetailDTO extends KitchenOrderDTO {
     unitPriceCents: Cents;
     lineTotalCents: Cents;
     vatRateBps: number;
-    modifiers: { name: string; quantity: number; unitPriceCents: Cents }[];
+    modifiers: { name: string; quantity: number; unitPriceCents: Cents; removed: boolean }[];
   })[];
   totals: {
     subtotalCents: Cents;
@@ -333,6 +336,10 @@ export interface AdminCategoryDTO {
   productIds: string[];
   availableFrom: string | null;
   availableUntil: string | null;
+  /** Heading on the printed comanda ("ANTIPASTI"); null = the category's name. */
+  ticketSection: string | null;
+  /** Pizzas, panini… (not drinks): a comanda added to a takeaway prints only with these. */
+  needsPreparation: boolean;
 }
 
 export interface AdminModifierGroupDTO {
@@ -438,8 +445,17 @@ export interface AdminStaffDTO {
   email: string;
   role: Role;
   disabled: boolean;
+  /** Still on the temporary password given by an admin. */
+  mustChangePassword: boolean;
   createdAt: ISODateString;
   lastSessionAt: ISODateString | null;
+}
+
+/** The team after a change that gave someone a temporary password (shown once, never stored). */
+export interface AdminStaffPasswordDTO {
+  staff: AdminStaffDTO[];
+  email: string;
+  temporaryPassword: string;
 }
 
 export interface AdminCouponDTO {
@@ -695,4 +711,186 @@ export interface DiningRoomDTO {
   id: string;
   name: string;
   tables: DiningTableDTO[];
+}
+
+/** A dish on the "Nuova comanda" screen. */
+export interface StaffMenuProductDTO {
+  id: string;
+  name: string;
+  description: string | null;
+  /** Price of the default variant when there are sizes. */
+  priceCents: Cents;
+  variants: { id: string; name: string; priceCents: Cents; isAvailable: boolean }[];
+  /** What can be left out or doubled ("Pomodoro", "Mozzarella fior di latte"…). */
+  ingredients: string[];
+  /**
+   * Choices with their price, from the back office's "Opzioni" ("Ripieno": funghi, cotto, crudo…):
+   * a dish made to order is composed with them.
+   */
+  options: StaffMenuOptionGroupDTO[];
+  tags: ProductTag[];
+  /** Sold out: shown, not orderable. */
+  isAvailable: boolean;
+}
+
+export interface StaffMenuOptionGroupDTO {
+  id: string;
+  name: string;
+  /** At least this many must be chosen (1: the dish is composed with them, its editor opens at once). */
+  minSelect: number;
+  /** How many can be chosen at most (0 = no limit). */
+  maxSelect: number;
+  options: { id: string; name: string; priceCents: Cents; isAvailable: boolean }[];
+}
+
+/** Everything the phone needs to take a comanda. */
+export interface StaffMenuDTO {
+  categories: {
+    id: string;
+    name: string;
+    /** Heading on the printed comanda ("PIZZE"): a line written by hand goes with one. */
+    ticketSection: string | null;
+    products: StaffMenuProductDTO[];
+  }[];
+  rooms: DiningRoomDTO[];
+  coverChargeCents: Cents;
+  /** Tables and takeaways open now: a new comanda for them is an addition. */
+  openTabs: OpenTabDTO[];
+}
+
+export type TabKind = "TABLE" | "TAKEAWAY";
+
+/** A table (or a takeaway) open in the pub, with its comande so far. */
+export interface OpenTabDTO {
+  id: string;
+  kind: TabKind;
+  tableId: string | null;
+  /** "Sala 1 · Tavolo 5", "Asporto · Rossi", "Asporto LP1012". */
+  label: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  pickupAt: ISODateString | null;
+  covers: number;
+  openedAt: ISODateString;
+  openedByName: string | null;
+  /** Comande sent (cancelled ones excluded). */
+  comande: number;
+  /** What the customers spend so far: dishes and coperto. */
+  totalCents: Cents;
+  lastOrderAt: ISODateString | null;
+}
+
+export interface TabOrderDTO {
+  id: string;
+  number: string;
+  /** 1 = the first comanda, then the additions. */
+  sequence: number;
+  placedAt: ISODateString;
+  takenByName: string | null;
+  status: OrderStatus;
+  cancelled: boolean;
+  notes: string | null;
+  subtotalCents: Cents;
+  serviceFeeCents: Cents;
+  totalCents: Cents;
+  items: {
+    id: string;
+    quantity: number;
+    name: string;
+    variant: string | null;
+    modifiers: { name: string; quantity: number; removed: boolean }[];
+    notes: string | null;
+    lineTotalCents: Cents;
+  }[];
+}
+
+export interface TabDetailDTO extends OpenTabDTO {
+  closedAt: ISODateString | null;
+  closedByName: string | null;
+  /** How the bill was paid (set when the tab is closed). */
+  paidCashCents: Cents | null;
+  paidCardCents: Cents | null;
+  coverChargeCents: Cents;
+  orders: TabOrderDTO[];
+}
+
+export interface StaffOrderResultDTO {
+  orderId: string;
+  number: string;
+  totalCents: Cents;
+  /** Printers the comanda was sent to (0 = no printer set up for it). */
+  printers: number;
+  tabId: string | null;
+  /** Table or takeaway, as the tab is now. */
+  tabKind: TabKind | null;
+  /** 1 = a new table/takeaway, 2+ = an addition. */
+  sequence: number;
+  /** Where it went: "Sala 1 · Tavolo 5", "Asporto · Rossi". */
+  label: string;
+}
+
+/* ------------------------------------------------------------------ end of day ("chiusura") */
+
+export interface DayCloseProductDTO {
+  /** "Margherita", "Patatine fritte (Cestino)". */
+  name: string;
+  quantity: number;
+  totalCents: Cents;
+}
+
+/** One heading of the comanda (PIZZE, BIRRE…) with what was sold of it. */
+export interface DayCloseSectionDTO {
+  name: string;
+  quantity: number;
+  totalCents: Cents;
+  products: DayCloseProductDTO[];
+}
+
+/** What the pub did from one closure to the next. */
+export interface DayCloseReportDTO {
+  from: ISODateString;
+  to: ISODateString;
+  /** Comande sent (cancelled ones excluded): first comande and additions. */
+  comande: number;
+  /** Tables served and takeaways (each counted once, however many additions). */
+  tables: number;
+  takeaways: number;
+  covers: number;
+  /** Everything sold: dishes, drinks and coperto. */
+  salesCents: Cents;
+  coversCents: Cents;
+  items: number;
+  sections: DayCloseSectionDTO[];
+  cancelled: { comande: number; totalCents: Cents };
+  /** Bills closed in the period with their payment. */
+  payments: { bills: number; cashCents: Cents; cardCents: Cents; totalCents: Cents };
+  /** Bills closed without a payment (forgotten and closed by the automatic closure at 06:00). */
+  unrecorded: { count: number; totalCents: Cents; labels: string[] };
+  /** Tables and takeaways still open at the time. */
+  stillOpen: { count: number; totalCents: Cents; labels: string[] };
+}
+
+export interface DayCloseSummaryDTO {
+  id: string;
+  number: number;
+  from: ISODateString;
+  closedAt: ISODateString;
+  closedByName: string | null;
+  /** Nobody closed the day: closed at 06:00 by the app. */
+  automatic: boolean;
+  comande: number;
+  salesCents: Cents;
+  paidCents: Cents;
+}
+
+export interface DayCloseDTO extends DayCloseSummaryDTO {
+  report: DayCloseReportDTO;
+}
+
+/** The "Chiusura" screen: the day so far and the closures already done. */
+export interface DayCloseScreenDTO {
+  current: DayCloseReportDTO;
+  /** The previous closure (the start of today's report). */
+  last: DayCloseSummaryDTO | null;
+  history: DayCloseSummaryDTO[];
 }

@@ -20,3 +20,4 @@ export * from "./support";
 export * from "./scheduling";
 export * from "./category-hours";
 export * from "./tables";
+export * from "./day-close";

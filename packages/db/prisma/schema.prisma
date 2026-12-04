@@ -31,6 +31,8 @@ enum Role {
 enum FulfillmentType {
   DELIVERY
   PICKUP
+  /// At a table of the pub, taken by a waiter.
+  DINE_IN
 }
 
 enum OrderStatus {
@@ -274,6 +276,11 @@ enum PrintJobKind {
   ORDER_REPRINT
   /// The order was cancelled after its ticket had been printed.
   ORDER_CANCELLED
+  /// The customers moved (takeaway → table, table → table, table → takeaway): the stations that
+  /// already printed their comande learn where the dishes go now.
+  TAB_MOVED
+  /// End-of-day report ("chiusura"), printed at the till.
+  DAY_CLOSE
   TEST
 }
 
@@ -288,19 +295,21 @@ enum PrintJobStatus {
 /* ============================================================== identity (Better Auth) */
 
 model User {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
-  role          Role      @default(CUSTOMER)
-  phone         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  name               String
+  email              String    @unique
+  emailVerified      Boolean   @default(false)
+  image              String?
+  role               Role      @default(CUSTOMER)
+  phone              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
   /// Set when the account was deleted on request: personal data is anonymized, orders are kept for accounting.
-  deletedAt     DateTime?
+  deletedAt          DateTime?
   /// Staff/rider accounts disabled by an administrator cannot sign in.
-  disabledAt    DateTime?
+  disabledAt         DateTime?
+  /// Signed in with a temporary password given by an administrator: must choose a new one first.
+  mustChangePassword Boolean   @default(false)
 
   sessions          Session[]
   accounts          Account[]
@@ -447,12 +456,20 @@ model Category {
   /// only; null = all day. A window may cross midnight (from > until).
   availableFrom  String?
   availableUntil String?
+  /// Heading of this section on the printed comanda ("ANTIPASTI", "PIZZE"): categories with the
+  /// same heading print together. Null = the category's name.
+  ticketSection  String?
+  /// Made in the kitchen or at the pizzeria (pizzas, panini…), not just handed over (drinks): a
+  /// comanda added to a takeaway prints only if it has something to prepare.
+  needsPreparation Boolean     @default(true)
   /// Optional explicit cover; defaults to the first product photo.
   coverImageId   String?       @db.Uuid
   coverImage     ProductImage? @relation("CategoryCover", fields: [coverImageId], references: [id], onDelete: SetNull)
   sourceProvider String?
   sourceId       String?
   products       Product[]
+  /// Lines written by hand in a comanda ("Scrivi qui") that go with this section.
+  orderItems     OrderItem[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -696,22 +713,22 @@ model Order {
   customerEmail String?
   customerPhone String?
 
-  addressStreet       String?
-  addressStreetNumber String?
-  addressPostalCode   String?
-  addressCity         String?
-  addressProvince     String?
-  addressFormatted    String?
-  addressLat          Float?
-  addressLng          Float?
-  staircase           String?
-  floor               String?
-  apartment           String?
-  intercom            String?
-  riderNotes          String?
-  deliveryZoneId      String?       @db.Uuid
-  deliveryZone        DeliveryZone? @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
-  routeDistanceMeters Int?
+  addressStreet        String?
+  addressStreetNumber  String?
+  addressPostalCode    String?
+  addressCity          String?
+  addressProvince      String?
+  addressFormatted     String?
+  addressLat           Float?
+  addressLng           Float?
+  staircase            String?
+  floor                String?
+  apartment            String?
+  intercom             String?
+  riderNotes           String?
+  deliveryZoneId       String?       @db.Uuid
+  deliveryZone         DeliveryZone? @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
+  routeDistanceMeters  Int?
   routeDurationSeconds Int?
 
   isScheduled  Boolean   @default(false)
@@ -719,6 +736,21 @@ model Order {
   prepMinutes  Int?
   kitchenNotes String?
   ageVerified  Boolean   @default(false)
+
+  /// Table service: the table (null after it is removed) and its name when the order was taken.
+  tableId     String?      @db.Uuid
+  table       DiningTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  tableName   String?
+  /// Guests at the table (coperti), charged per head.
+  covers      Int?
+  /// Staff member who took the order (waiter, owner), kept by name for the comanda.
+  takenById   String?      @db.Uuid
+  takenByName String?
+  /// The open table (or takeaway) this comanda belongs to, and its place in it: 1 = the first
+  /// comanda, 2 = the first addition...
+  tabId       String?      @db.Uuid
+  tab         Tab?         @relation(fields: [tabId], references: [id], onDelete: SetNull)
+  tabSequence Int?
 
   subtotalCents    Int
   discountCents    Int     @default(0)
@@ -758,11 +790,11 @@ model Order {
   etaUpdatedAt DateTime?
 
   /// One order per checkout attempt: protects against double taps, refreshes and retries.
-  idempotencyKey      String  @unique
-  loyaltyPointsEarned Int     @default(0)
+  idempotencyKey      String    @unique
+  loyaltyPointsEarned Int       @default(0)
   claimedAt           DateTime?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   items               OrderItem[]
   payments            Payment[]
@@ -781,6 +813,8 @@ model Order {
   @@index([userId, placedAt])
   @@index([customerEmail])
   @@index([placedAt])
+  @@index([tableId, placedAt])
+  @@index([tabId])
   @@map("orders")
 }
 
@@ -792,6 +826,10 @@ model OrderItem {
   product               Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
   variantId             String?             @db.Uuid
   variant               ProductVariant?     @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  /// A line written by hand (no product): the menu section it goes with, which decides the
+  /// printers and the heading on the ticket. Null for menu dishes (their product says it).
+  categoryId            String?             @db.Uuid
+  category              Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   name                  String
   nameZh                String?
   posCode               String?
@@ -1284,23 +1322,25 @@ model RestaurantSettings {
   maxTravelSeconds            Int?
   customerCancelWindowMinutes Int       @default(30)
 
-  onlinePaymentsEnabled  Boolean @default(false)
-  cashOnDeliveryEnabled  Boolean @default(true)
-  cashOnPickupEnabled    Boolean @default(true)
-  tipsEnabled            Boolean @default(true)
-  tipOptionsCents        Int[]   @default([100, 200, 300])
-  serviceFeeCents        Int     @default(0)
-  serviceFeeVatRateBps   Int     @default(2200)
-  deliveryFeeVatRateBps  Int     @default(1000)
+  onlinePaymentsEnabled    Boolean @default(false)
+  cashOnDeliveryEnabled    Boolean @default(true)
+  cashOnPickupEnabled      Boolean @default(true)
+  tipsEnabled              Boolean @default(true)
+  tipOptionsCents          Int[]   @default([100, 200, 300])
+  serviceFeeCents          Int     @default(0)
+  serviceFeeVatRateBps     Int     @default(2200)
+  /// Coperto: charged per guest on table orders.
+  coverChargeCents         Int     @default(150)
+  deliveryFeeVatRateBps    Int     @default(1000)
   phoneRequiredForDelivery Boolean @default(true)
   phoneRequiredForPickup   Boolean @default(false)
 
-  newOrderSoundEnabled Boolean @default(true)
-  newOrderSound        String  @default("ringtone")
+  newOrderSoundEnabled Boolean  @default(true)
+  newOrderSound        String   @default("ringtone")
   /// Partial EtaSettings overrides (kitchen capacity, dispatch times…).
-  etaSettings          Json    @default("{}")
+  etaSettings          Json     @default("{}")
   /// LoyaltyConfig — the Le Palme Club stays disabled until launch.
-  loyalty              Json    @default("{}")
+  loyalty              Json     @default("{}")
   updatedAt            DateTime @updatedAt
 
   @@map("restaurant_settings")
@@ -1361,10 +1401,71 @@ model DiningTable {
   position  Int        @default(0)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+  orders    Order[]
+  tabs      Tab[]
 
   @@unique([roomId, label])
   @@index([roomId, position])
   @@map("dining_tables")
+}
+
+enum TabKind {
+  TABLE
+  TAKEAWAY
+}
+
+/// A table (or a takeaway) open in the pub: all its comande, from the first to the last addition,
+/// until it is paid and closed. One open tab per table.
+model Tab {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  /// Changes when the customers move (a takeaway that sits down, a table that takes it away).
+  kind          TabKind
+  tableId       String?      @db.Uuid
+  table         DiningTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  /// "Sala 1 · Tavolo 5", kept when the table is renamed or removed.
+  tableName     String?
+  /// Takeaway: the name (or surname) we call, optional.
+  customerName  String?
+  customerPhone String?
+  /// Takeaway: when the customer comes back for it (null = as soon as it is ready).
+  pickupAt      DateTime?
+  /// Guests at the table (coperti): charged once per tab, on its first comanda.
+  covers        Int          @default(0)
+  openedAt      DateTime     @default(now())
+  openedById    String?      @db.Uuid
+  openedByName  String?
+  /// Paid and closed: the table is free again.
+  closedAt      DateTime?
+  closedById    String?      @db.Uuid
+  closedByName  String?
+  /// How the bill was paid when the tab was closed (cash, card or both).
+  paidCashCents Int?
+  paidCardCents Int?
+  orders        Order[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([closedAt, openedAt])
+  @@index([tableId, closedAt])
+  @@map("tabs")
+}
+
+/// "Chiusura di giornata": the end-of-service report, from the previous closure to this one
+/// (comande, guests, every product sold, the money collected), kept as it was at closing.
+model DayClose {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  /// 1, 2, 3… in order.
+  number       Int      @unique
+  /// Start of the period: the previous closure (or the first comanda).
+  fromAt       DateTime
+  closedAt     DateTime @default(now())
+  closedById   String?  @db.Uuid
+  closedByName String?
+  report       Json
+  createdAt    DateTime @default(now())
+
+  @@index([closedAt])
+  @@map("day_closes")
 }
 
 /* ============================================================== support & audit */
@@ -1512,7 +1613,7 @@ model Printer {
   printCancellations Boolean           @default(true)
   /// Only these menu categories (empty = whole order).
   categoryIds        String[]          @db.Uuid
-  /// Only these order types (empty = delivery and pickup).
+  /// Only these order types (empty = all).
   fulfillmentTypes   FulfillmentType[]
   /// Ask the printer for paper/cover state (ESC/POS printers that support it).
   statusCheck        Boolean           @default(true)
@@ -1554,6 +1655,8 @@ model PrintJob {
   /// Printed, with a remark (e.g. paper nearly finished).
   warning       String?
   requestedById String?        @db.Uuid
+  /// TAB_MOVED: where the customers were before the move ("ASPORTO · Rossi").
+  detail        String?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 

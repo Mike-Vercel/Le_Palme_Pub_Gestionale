@@ -1,4 +1,5 @@
 import "server-only";
+import { REMOVED_GROUP } from "../orders/staff-extras";
 import {
   acceptableFrom,
   availableCommands,
@@ -95,7 +96,11 @@ function itemsOf(o: AdminOrderRow): KitchenItemDTO[] {
     variantName: i.variantName,
     quantity: i.quantity,
     notes: i.notes,
-    modifiers: i.modifiers.map((m) => ({ name: m.name, quantity: m.quantity })),
+    modifiers: i.modifiers.map((m) => ({
+      name: m.name,
+      quantity: m.quantity,
+      removed: m.groupName === REMOVED_GROUP,
+    })),
     allergens: i.allergens,
     product: productOf(i),
   }));
@@ -151,8 +156,10 @@ export function toKitchenOrder(
     deliveryStatus: o.delivery?.status ?? null,
     escalated:
       o.status === "RECEIVED" &&
+      !o.takenById &&
       !!waitingSince &&
       ctx.now.getTime() - waitingSince.getTime() > ctx.escalationMinutes * 60_000,
+    takenBy: o.takenById ? (o.takenByName ?? "") : null,
     commands: staffCommands(o),
   };
 }
@@ -344,6 +351,7 @@ export async function getAdminOrder(orderId: string, now = new Date()): Promise<
         name: m.name,
         quantity: m.quantity,
         unitPriceCents: m.unitPriceCents,
+        removed: m.groupName === REMOVED_GROUP,
       })),
     })),
     totals: {

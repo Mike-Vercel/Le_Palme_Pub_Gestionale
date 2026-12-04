@@ -15,7 +15,7 @@ import { db, type Prisma } from "../../db";
 import { AppError, notFound } from "../../errors";
 import { currentConsents } from "../consents";
 import { adminOrderInclude, REAL_ORDER, toAdminListItem } from "./orders";
-import { createTeamAccount, sendTeamInvite, setAccountDisabled } from "./people";
+import { createTeamAccount, newTemporaryPassword, setAccountDisabled, setTemporaryPassword } from "./people";
 
 /* ---------------------------------------------------------------- customers */
 
@@ -143,6 +143,7 @@ export async function listStaff(): Promise<AdminStaffDTO[]> {
       email: true,
       role: true,
       disabledAt: true,
+      mustChangePassword: true,
       createdAt: true,
       sessions: { orderBy: { updatedAt: "desc" }, take: 1, select: { updatedAt: true } },
     },
@@ -155,15 +156,30 @@ export async function listStaff(): Promise<AdminStaffDTO[]> {
     email: u.email,
     role: u.role,
     disabled: !!u.disabledAt,
+    mustChangePassword: u.mustChangePassword,
     createdAt: u.createdAt.toISOString(),
     lastSessionAt: u.sessions[0]?.updatedAt.toISOString() ?? null,
   }));
 }
 
-export async function createStaff(input: z.output<typeof staffInput>, actor: Viewer): Promise<void> {
-  const { invited } = await db.$transaction(async (tx) => {
+/**
+ * A new team member with a temporary password: the admin hands it over (it is returned once and
+ * never stored in clear), the person chooses their own at the first sign-in.
+ */
+export async function createStaff(
+  input: z.output<typeof staffInput>,
+  actor: Viewer,
+): Promise<{ temporaryPassword: string }> {
+  const temporaryPassword = newTemporaryPassword();
+  await db.$transaction(async (tx) => {
     const account = await createTeamAccount(
-      { name: input.name, email: input.email, role: input.role, password: input.password },
+      {
+        name: input.name,
+        email: input.email,
+        role: input.role,
+        password: temporaryPassword,
+        mustChangePassword: true,
+      },
       tx,
     );
     await audit(
@@ -176,9 +192,40 @@ export async function createStaff(input: z.output<typeof staffInput>, actor: Vie
       },
       tx,
     );
-    return account;
   });
-  if (invited) await sendTeamInvite(input.email);
+  return { temporaryPassword };
+}
+
+/** Forgotten password: a new temporary one, the person is signed out everywhere. */
+export async function resetStaffPassword(
+  userId: string,
+  actor: Viewer,
+): Promise<{ email: string; temporaryPassword: string }> {
+  if (userId === actor.userId)
+    throw new AppError("FORBIDDEN", "La tua password la cambi da “Cambia password”, non da qui.");
+  const temporaryPassword = newTemporaryPassword();
+  const email = await db.$transaction(async (tx) => {
+    const user = await tx.user.findFirst({
+      where: { id: userId, role: { in: TEAM_ROLES }, deletedAt: null },
+      select: { email: true, role: true },
+    });
+    if (!user) throw notFound("Account");
+    if (user.role === "DEVELOPER")
+      throw new AppError("FORBIDDEN", "La password dello sviluppatore non si cambia dal gestionale.");
+    await setTemporaryPassword(userId, temporaryPassword, tx);
+    await audit(
+      {
+        actor,
+        action: "staff.password_reset",
+        entityType: "User",
+        entityId: userId,
+        after: { email: user.email },
+      },
+      tx,
+    );
+    return user.email;
+  });
+  return { email, temporaryPassword };
 }
 
 /** Role changes and deactivation. Nobody can lock themselves out or remove the last owner. */

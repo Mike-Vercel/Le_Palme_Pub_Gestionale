@@ -66,6 +66,8 @@ export interface RestaurantConfig {
   tipOptionsCents: number[];
   serviceFeeCents: number;
   serviceFeeVatRateBps: number;
+  /** Coperto per guest on table orders. */
+  coverChargeCents: number;
   deliveryFeeVatRateBps: number;
   phoneRequiredForDelivery: boolean;
   phoneRequiredForPickup: boolean;
@@ -158,6 +160,7 @@ export async function loadRestaurantConfig(): Promise<RestaurantConfig> {
     tipOptionsCents: s.tipOptionsCents,
     serviceFeeCents: s.serviceFeeCents,
     serviceFeeVatRateBps: s.serviceFeeVatRateBps,
+    coverChargeCents: s.coverChargeCents,
     deliveryFeeVatRateBps: s.deliveryFeeVatRateBps,
     phoneRequiredForDelivery: s.phoneRequiredForDelivery,
     phoneRequiredForPickup: s.phoneRequiredForPickup,

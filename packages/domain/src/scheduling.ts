@@ -11,7 +11,7 @@ const DEFAULT_RIDE_SECONDS = 600;
 export function scheduledReadyAt(o: {
   isScheduled: boolean;
   scheduledFor: Date | null;
-  fulfillmentType: "DELIVERY" | "PICKUP";
+  fulfillmentType: "DELIVERY" | "PICKUP" | "DINE_IN";
   routeDurationSeconds: number | null;
 }): Date | null {
   if (!o.isScheduled || !o.scheduledFor) return null;

@@ -12,7 +12,7 @@ export default function OfflinePage() {
       id="contenuto"
       className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-6 text-center"
     >
-      <Logo className="h-7 text-fg" />
+      <Logo className="h-12 text-fg" />
       <span className="mt-10 grid size-20 place-items-center rounded-full bg-surface ring-1 ring-line">
         <WifiOff className="size-9 text-fg-muted" />
       </span>

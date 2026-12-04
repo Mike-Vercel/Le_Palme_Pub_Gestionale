@@ -52,7 +52,10 @@ export const hhmm = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/, { error: "Orario non valido (HH:mm)." });
 
+/** What a customer can choose (delivery or pickup). */
 export const fulfillmentType = z.enum(["DELIVERY", "PICKUP"]);
+/** Every kind of order, table service included (filters, printers, closures). */
+export const orderFulfillmentType = z.enum(["DELIVERY", "PICKUP", "DINE_IN"]);
 
 export const addressFields = z.object({
   street: z.string().trim().min(2).max(120),

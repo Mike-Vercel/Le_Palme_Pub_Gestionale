@@ -1,7 +1,7 @@
 /**
- * Seeds a fresh database: restaurant settings, opening hours, delivery zones, promotions and the
- * catalog with photos. The catalog is still the starting snapshot (data/brenvo/catalog.json) until
- * Le Palme Pub's own menu replaces it.
+ * Seeds the database: restaurant settings, opening hours, allergens, Le Palme Pub's menu
+ * (data/lepalme/menu.json) and the bootstrap accounts. Safe to run on every deploy: it only adds
+ * what is missing and never overwrites what the back office changed.
  *
  *   npm run db:seed
  */
@@ -15,17 +15,18 @@ if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 const { getDb } = await import("../client");
 const { seedReference } = await import("./reference");
-const { importCatalog, loadCatalog } = await import("./import-catalog");
+const { loadCatalog } = await import("./import-catalog");
+const { seedLePalmeMenu } = await import("./lepalme-menu");
 const { seedAccounts } = await import("./accounts");
 
 const db = getDb();
 try {
   const catalog = loadCatalog();
   await seedReference(db, catalog);
-  const report = await importCatalog(db, catalog);
+  const report = await seedLePalmeMenu(db);
   const accounts = await seedAccounts(db);
-  console.log("[seed] reference data ready (settings, hours, zones, promotions, allergens)");
-  console.log("[seed] catalog", JSON.stringify(report));
+  console.log("[seed] reference data ready (settings, hours, allergens)");
+  console.log("[seed] Le Palme menu", JSON.stringify(report));
   console.log(
     accounts.length ? `[seed] accounts created: ${accounts.join(", ")}` : "[seed] no new bootstrap accounts",
   );

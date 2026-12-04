@@ -60,12 +60,18 @@ export function ItemDialog({ item, onClose }: { item: KitchenItemDTO | null; onC
             {item.variantName || item.modifiers.length ? (
               <div className="rounded-2xl bg-surface-2 p-4 text-body">
                 {item.variantName ? <p className="font-semibold">{item.variantName}</p> : null}
-                {item.modifiers.map((m) => (
-                  <p key={m.name}>
-                    + {m.quantity > 1 ? `${m.quantity}× ` : ""}
-                    {m.name}
-                  </p>
-                ))}
+                {item.modifiers.map((m) =>
+                  m.removed ? (
+                    <p key={`-${m.name}`} className="font-bold text-danger">
+                      Senza {m.name.toLowerCase()}
+                    </p>
+                  ) : (
+                    <p key={m.name}>
+                      + {m.quantity > 1 ? `${m.quantity}× ` : ""}
+                      {m.name}
+                    </p>
+                  ),
+                )}
               </div>
             ) : null}
 

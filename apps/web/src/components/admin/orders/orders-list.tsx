@@ -29,7 +29,7 @@ export function OrdersList({
   timeZone: string;
 }) {
   const [status, setStatus] = useState<string>("");
-  const [type, setType] = useState<"" | "DELIVERY" | "PICKUP">("");
+  const [type, setType] = useState<"" | "DINE_IN" | "PICKUP">("");
   const [q, setQ] = useState("");
   const query = useDeferredValue(q.trim());
   const pristine = !status && !type && !query;
@@ -76,11 +76,11 @@ export function OrdersList({
               {f.label}
             </Chip>
           ))}
-          <Chip selected={type === "DELIVERY"} onClick={() => setType(type === "DELIVERY" ? "" : "DELIVERY")}>
-            Consegne
+          <Chip selected={type === "DINE_IN"} onClick={() => setType(type === "DINE_IN" ? "" : "DINE_IN")}>
+            Tavoli
           </Chip>
           <Chip selected={type === "PICKUP"} onClick={() => setType(type === "PICKUP" ? "" : "PICKUP")}>
-            Ritiri
+            Asporto
           </Chip>
         </div>
       </div>

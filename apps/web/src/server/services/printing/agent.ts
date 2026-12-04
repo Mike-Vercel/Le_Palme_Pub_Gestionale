@@ -71,8 +71,12 @@ const MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 const LEASE_MS = 90_000;
 /** Longest wait for new tickets in one request (well under the function time limit). */
 const LONG_POLL_MS = 25_000;
-/** While closed, the print service checks for tickets this often. */
-export const STANDBY_MS = 15 * 60_000;
+/**
+ * While nobody is using the gestionale, the print service checks for tickets this often (a short
+ * request each time). A comanda sent then prints within this delay; staff with the app open keep
+ * it fully awake instead (see keepPrintersAwake).
+ */
+export const STANDBY_MS = 60_000;
 /** Fully awake from this long before opening to this long after closing. */
 const LIVE_BEFORE_OPEN_MS = 60 * 60_000;
 const LIVE_AFTER_CLOSE_MS = 45 * 60_000;
@@ -81,6 +85,17 @@ const LIVE_AFTER_START_MS = 30 * 60_000;
 /** Order tickets not printed within this time are given up (the kitchen has moved on). */
 const ORDER_TICKET_MAX_AGE_MS = 3 * 60 * 60_000;
 const TEST_TICKET_MAX_AGE_MS = 30 * 60_000;
+/**
+ * The day-close report waits for the print computer to be switched on again: the automatic closure
+ * runs at 6:00, when the till computer is usually off.
+ */
+const DAY_CLOSE_TICKET_MAX_AGE_MS = 24 * 60 * 60_000;
+
+function ticketMaxAge(kind: string): number {
+  if (kind === "TEST") return TEST_TICKET_MAX_AGE_MS;
+  if (kind === "DAY_CLOSE") return DAY_CLOSE_TICKET_MAX_AGE_MS;
+  return ORDER_TICKET_MAX_AGE_MS;
+}
 /** Answering within this time = online. */
 export const ONLINE_WINDOW_MS = LONG_POLL_MS + 65_000;
 
@@ -262,8 +277,7 @@ async function applyResults(agentId: string, results: SyncInput["results"], now:
       continue;
     }
     if (job.status === "CANCELLED" || job.status === "FAILED") continue;
-    const maxAge = job.kind === "TEST" ? TEST_TICKET_MAX_AGE_MS : ORDER_TICKET_MAX_AGE_MS;
-    const giveUp = !r.retryable || now.getTime() - job.createdAt.getTime() > maxAge;
+    const giveUp = !r.retryable || now.getTime() - job.createdAt.getTime() > ticketMaxAge(job.kind);
     await db.printJob.update({
       where: { id: job.id },
       data: giveUp
@@ -366,25 +380,31 @@ async function applyStatuses(
 
 /** Gives up tickets that waited too long (computer off for hours): they show as "not printed". */
 export async function expireStaleJobs(now = new Date()): Promise<number> {
-  const orderCutoff = new Date(now.getTime() - ORDER_TICKET_MAX_AGE_MS);
-  const testCutoff = new Date(now.getTime() - TEST_TICKET_MAX_AGE_MS);
+  const cutoff = (kind: string) => new Date(now.getTime() - ticketMaxAge(kind));
   const stale = {
     OR: [{ status: "PENDING" as const }, { status: "PRINTING" as const, leaseUntil: { lt: now } }],
   };
-  const [orders, tests] = await db.$transaction([
+  const [orders, tests, closes] = await db.$transaction([
     db.printJob.updateMany({
-      where: { ...stale, kind: { not: "TEST" }, createdAt: { lt: orderCutoff } },
+      where: { ...stale, kind: { notIn: ["TEST", "DAY_CLOSE"] }, createdAt: { lt: cutoff("ORDER_AUTO") } },
       data: {
         status: "FAILED",
         lastError: "Non stampata entro 3 ore: il computer di stampa era spento o scollegato.",
       },
     }),
     db.printJob.updateMany({
-      where: { ...stale, kind: "TEST", createdAt: { lt: testCutoff } },
+      where: { ...stale, kind: "TEST", createdAt: { lt: cutoff("TEST") } },
       data: { status: "FAILED", lastError: "Prova non stampata entro 30 minuti." },
     }),
+    db.printJob.updateMany({
+      where: { ...stale, kind: "DAY_CLOSE", createdAt: { lt: cutoff("DAY_CLOSE") } },
+      data: {
+        status: "FAILED",
+        lastError: "Resoconto non stampato entro 24 ore: ristampalo da Chiusura.",
+      },
+    }),
   ]);
-  return orders.count + tests.count;
+  return orders.count + tests.count + closes.count;
 }
 
 /** Hands out the waiting tickets of this print computer (or those whose lease expired). */
@@ -401,7 +421,15 @@ async function claimJobs(agentId: string, printers: Printer[], now: Date) {
     where: claimable,
     orderBy: { createdAt: "asc" },
     take: 10,
-    select: { id: true, printerId: true, orderId: true, kind: true, copies: true, attempts: true },
+    select: {
+      id: true,
+      printerId: true,
+      orderId: true,
+      kind: true,
+      copies: true,
+      attempts: true,
+      detail: true,
+    },
   });
   const jobs: { id: string; printerId: string; kind: string; orderId: string | null; data: string }[] = [];
   for (const c of candidates) {

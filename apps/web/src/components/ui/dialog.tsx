@@ -26,7 +26,8 @@ export function Dialog({
   size?: "sm" | "md" | "lg" | "xl";
   hideHeader?: boolean;
 }) {
-  const width = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[size];
+  // On a phone the sheet always spans the screen; the width applies from the sm breakpoint.
+  const width = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" }[size];
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>

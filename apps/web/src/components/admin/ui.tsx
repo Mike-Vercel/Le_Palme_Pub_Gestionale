@@ -2,7 +2,7 @@
 
 import { ORDER_STATUS_LABELS, formatEuro } from "@lepalme/domain";
 import type { CollectionState, FulfillmentType, OrderStatus } from "@lepalme/types";
-import { Bike, Store } from "lucide-react";
+import { Bike, Store, UtensilsCrossed } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,7 +128,9 @@ export function OrderStatusBadge({
       ? "Da accettare"
       : status === "DELIVERED" && fulfillmentType === "PICKUP"
         ? "Ritirato"
-        : ORDER_STATUS_LABELS[status];
+        : status === "DELIVERED" && fulfillmentType === "DINE_IN"
+          ? "Servito"
+          : ORDER_STATUS_LABELS[status];
   return (
     <Badge
       tone={STATUS_TONE[status] ?? "neutral"}
@@ -141,13 +143,19 @@ export function OrderStatusBadge({
 }
 
 export function FulfillmentBadge({ type }: { type: FulfillmentType }) {
+  if (type === "DINE_IN")
+    return (
+      <Badge tone="outline" size="md">
+        <UtensilsCrossed /> Tavolo
+      </Badge>
+    );
   return type === "DELIVERY" ? (
     <Badge tone="outline" size="md">
       <Bike /> Consegna
     </Badge>
   ) : (
     <Badge tone="outline" size="md">
-      <Store /> Ritiro
+      <Store /> Asporto
     </Badge>
   );
 }

@@ -26,10 +26,17 @@ import type {
   AdminProductDTO,
   AdminRiderDTO,
   AdminStaffDTO,
+  AdminStaffPasswordDTO,
   AdminSupportTicketDTO,
   AdminZoneDTO,
   AnalyticsDTO,
   DiningRoomDTO,
+  StaffMenuDTO,
+  StaffOrderResultDTO,
+  OpenTabDTO,
+  TabDetailDTO,
+  DayCloseDTO,
+  DayCloseScreenDTO,
   AuditEntryDTO,
   AvailabilityPatchDTO,
   DashboardDTO,
@@ -70,6 +77,13 @@ import type {
   couponInput,
   deliveryZoneInput,
   diningRoomInput,
+  staffMenuProductInput,
+  staffOrderInput,
+  tabCoversInput,
+  tabMoveInput,
+  tabUpdateInput,
+  tabCloseInput,
+  dayCloseInput,
   diningTableAddInput,
   diningTableInput,
   loyaltyAdjustInput,
@@ -86,6 +100,7 @@ import type {
   settingsInput,
   staffInput,
   staffUpdateInput,
+  passwordChangeInput,
   supportReplyInput,
   cartQuoteRequest,
   checkoutRequest,
@@ -271,6 +286,9 @@ export function createApiClient(options: ApiClientOptions) {
     },
     me: {
       get: () => request<MeDTO>("GET", "/me"),
+      /** The signed-in person's own password (the temporary one at the first sign-in). */
+      changePassword: (input: z.input<typeof passwordChangeInput>) =>
+        request<{ ok: true }>("POST", "/me/password", input),
       update: (input: z.input<typeof updateProfile>) => request<MeDTO>("PATCH", "/me", input),
       consents: (input: z.input<typeof updateConsents>) => request<MeDTO>("PUT", "/me/consents", input),
       orders: (cursor?: string, status?: "active" | "history" | "all") =>
@@ -341,7 +359,7 @@ export function createApiClient(options: ApiClientOptions) {
         list: (
           query: {
             status?: string;
-            fulfillmentType?: "DELIVERY" | "PICKUP";
+            fulfillmentType?: "DELIVERY" | "PICKUP" | "DINE_IN";
             q?: string;
             from?: string;
             to?: string;
@@ -351,6 +369,19 @@ export function createApiClient(options: ApiClientOptions) {
         ) => request<Paginated<AdminOrderListItemDTO>>("GET", `/admin/orders${qs(query)}`),
         get: (id: string, signal?: AbortSignal) =>
           request<AdminOrderDetailDTO>("GET", `/admin/orders/${id}`, undefined, { signal }),
+        /** Menu, rooms and coperto for "Nuova comanda". */
+        menu: (signal?: AbortSignal) =>
+          request<StaffMenuDTO>("GET", "/admin/orders/menu", undefined, { signal }),
+        /** "Aggiungi al menu" from the comanda: a product the menu did not have yet. */
+        addToMenu: (input: z.input<typeof staffMenuProductInput>) =>
+          request<{ categoryId: string; product: StaffMenuDTO["categories"][number]["products"][number] }>(
+            "POST",
+            "/admin/orders/menu",
+            input,
+          ),
+        /** A comanda taken by the staff: accepted and printed at once. */
+        create: (input: z.input<typeof staffOrderInput>) =>
+          request<StaffOrderResultDTO>("POST", "/admin/orders", input),
         command: (id: string, input: z.input<typeof orderCommandRequest>) =>
           request<AdminOrderDetailDTO>("POST", `/admin/orders/${id}/commands`, input),
         refund: (id: string, input: z.input<typeof refundRequest>) =>
@@ -363,6 +394,32 @@ export function createApiClient(options: ApiClientOptions) {
         /** Print the order again (one printer, or all of its printers). */
         print: (id: string, printerId: string | null = null) =>
           request<{ printers: number }>("POST", `/admin/orders/${id}/print`, { printerId }),
+      },
+      /** Open tables and takeaways ("conti"): additions, moves, coperti, closing. */
+      tabs: {
+        list: (signal?: AbortSignal) =>
+          request<{ tabs: OpenTabDTO[] }>("GET", "/admin/tabs", undefined, { signal }),
+        get: (id: string, signal?: AbortSignal) =>
+          request<TabDetailDTO>("GET", `/admin/tabs/${id}`, undefined, { signal }),
+        rename: (id: string, input: z.input<typeof tabUpdateInput>) =>
+          request<TabDetailDTO>("PATCH", `/admin/tabs/${id}`, input),
+        covers: (id: string, input: z.input<typeof tabCoversInput>) =>
+          request<TabDetailDTO>("POST", `/admin/tabs/${id}/covers`, input),
+        move: (id: string, input: z.input<typeof tabMoveInput>) =>
+          request<TabDetailDTO>("POST", `/admin/tabs/${id}/move`, input),
+        close: (id: string, input: z.input<typeof tabCloseInput>) =>
+          request<TabDetailDTO>("POST", `/admin/tabs/${id}/close`, input),
+        reopen: (id: string) => request<TabDetailDTO>("POST", `/admin/tabs/${id}/reopen`, {}),
+      },
+      /** "Chiusura di giornata": the day so far, closing it, past closures. */
+      dayClose: {
+        screen: (signal?: AbortSignal) =>
+          request<DayCloseScreenDTO>("GET", "/admin/day-close", undefined, { signal }),
+        get: (id: string, signal?: AbortSignal) =>
+          request<DayCloseDTO>("GET", `/admin/day-close/${id}`, undefined, { signal }),
+        close: (input: z.input<typeof dayCloseInput>) =>
+          request<{ close: DayCloseDTO; printers: number }>("POST", "/admin/day-close", input),
+        print: (id: string) => request<{ printers: number }>("POST", `/admin/day-close/${id}/print`, {}),
       },
       /** Restaurant printers and the computers that drive them. */
       printing: {
@@ -513,9 +570,12 @@ export function createApiClient(options: ApiClientOptions) {
       staff: {
         list: () => request<{ staff: AdminStaffDTO[] }>("GET", "/admin/staff"),
         create: (input: z.input<typeof staffInput>) =>
-          request<{ staff: AdminStaffDTO[] }>("POST", "/admin/staff", input),
+          request<AdminStaffPasswordDTO>("POST", "/admin/staff", input),
         update: (id: string, input: z.input<typeof staffUpdateInput>) =>
           request<{ staff: AdminStaffDTO[] }>("PATCH", `/admin/staff/${id}`, input),
+        /** A new temporary password (forgotten password): signs the person out everywhere. */
+        resetPassword: (id: string) =>
+          request<AdminStaffPasswordDTO>("POST", `/admin/staff/${id}/password`, {}),
       },
       audit: (cursor?: string, entityType?: string, entityId?: string) =>
         request<Paginated<AuditEntryDTO>>("GET", `/admin/audit${qs({ cursor, entityType, entityId })}`),

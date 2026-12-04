@@ -3,6 +3,8 @@ import {
   CODE_PAGES,
   cancellationTicket,
   columnsFor,
+  dayCloseTicket,
+  movedTicket,
   orderTicket,
   printerModel,
   renderEscPos,
@@ -10,11 +12,13 @@ import {
   renderText,
   testTicket,
   type CodePage,
+  type DayCloseTicketReport,
   type TicketDocument,
   type TicketOrder,
 } from "@lepalme/printing";
 import type { Printer, PrintJobKind, Prisma } from "@lepalme/db";
 import { db } from "../../db";
+import { REMOVED_GROUP } from "../orders/staff-extras";
 import { getRestaurantConfig } from "../restaurant";
 
 /** Paper and character settings of a printer (model defaults unless overridden). */
@@ -39,7 +43,28 @@ export function connectionLabel(p: Pick<Printer, "transport" | "host" | "port" |
 const orderInclude = {
   items: {
     orderBy: { position: "asc" },
-    include: { modifiers: true, product: { select: { categoryId: true } } },
+    include: {
+      modifiers: true,
+      product: {
+        select: {
+          categoryId: true,
+          category: { select: { name: true, position: true, ticketSection: true } },
+        },
+      },
+      // A line written by hand goes with a section of its own.
+      category: { select: { name: true, position: true, ticketSection: true } },
+    },
+  },
+  tab: {
+    select: {
+      kind: true,
+      customerName: true,
+      orders: {
+        where: { cancelledAt: null },
+        orderBy: { tabSequence: "asc" },
+        select: { displayNumber: true, tabSequence: true, totalCents: true },
+      },
+    },
   },
   statusHistory: {
     where: { command: { in: ["REJECT", "CANCEL"] } },
@@ -68,35 +93,55 @@ function toTicketOrder(o: LoadedOrder): TicketOrder {
   return {
     number: o.displayNumber,
     fulfillment: o.fulfillmentType,
+    staff: o.source === "staff",
+    tableName: o.tableName,
+    covers: o.covers,
+    takenBy: o.takenByName,
+    sequence: o.tabSequence,
+    // What the table has spent up to this comanda (a reprint of an early one shows less).
+    tabTotalCents:
+      o.tab && o.tab.orders.length > 1
+        ? o.tab.orders
+            .filter((t) => (t.tabSequence ?? 0) <= (o.tabSequence ?? 0))
+            .reduce((sum, t) => sum + t.totalCents, 0)
+        : null,
     placedAt: o.placedAt,
     confirmedAt: o.confirmedAt,
-    // Scheduled orders show their scheduled time instead.
+    // Scheduled orders show their scheduled time instead; a table is served as soon as it is ready.
     readyBy:
-      o.confirmedAt && o.prepMinutes && !o.isScheduled
+      o.confirmedAt && o.prepMinutes && !o.isScheduled && o.fulfillmentType !== "DINE_IN"
         ? new Date(o.confirmedAt.getTime() + o.prepMinutes * 60_000)
         : null,
     scheduledFor: o.isScheduled ? o.scheduledFor : null,
-    customerName: o.customerName,
+    // A takeaway may have no name: the tab knows (the order keeps "Asporto" for the lists).
+    customerName: o.tab?.kind === "TAKEAWAY" ? (o.tab.customerName ?? "") : o.customerName,
     customerPhone: o.customerPhone,
     address,
     addressDetails: details.length ? details.join(" · ") : null,
     riderNotes: o.riderNotes,
     kitchenNotes: o.kitchenNotes,
-    items: o.items.map((i) => ({
-      quantity: i.quantity,
-      name: i.name,
-      code: i.posCode,
-      variant: i.variantName,
-      modifiers: i.modifiers.map((m) => ({
-        name: m.name,
-        quantity: m.quantity,
-        unitPriceCents: m.unitPriceCents,
-      })),
-      notes: i.notes,
-      unitPriceCents: i.unitPriceCents,
-      lineTotalCents: i.lineTotalCents,
-      categoryId: i.product?.categoryId ?? null,
-    })),
+    items: o.items.map((i) => {
+      const category = i.product?.category ?? i.category;
+      return {
+        quantity: i.quantity,
+        name: i.name,
+        code: i.posCode,
+        variant: i.variantName,
+        modifiers: i.modifiers.map((m) => ({
+          name: m.name,
+          quantity: m.quantity,
+          unitPriceCents: m.unitPriceCents,
+          removed: m.groupName === REMOVED_GROUP,
+        })),
+        notes: i.notes,
+        unitPriceCents: i.unitPriceCents,
+        lineTotalCents: i.lineTotalCents,
+        categoryId: i.product?.categoryId ?? i.categoryId,
+        section: category
+          ? { name: category.ticketSection?.trim() || category.name, position: category.position }
+          : null,
+      };
+    }),
     paymentMethod: o.paymentMethod,
     toCollectCents: o.paymentMethod === "ONLINE" ? null : o.totalCents,
     subtotalCents: o.subtotalCents,
@@ -111,7 +156,7 @@ function toTicketOrder(o: LoadedOrder): TicketOrder {
 
 /** The ticket a job prints on its printer; null when the printer has nothing of the order. */
 export async function ticketFor(
-  job: { kind: PrintJobKind; orderId: string | null },
+  job: { kind: PrintJobKind; orderId: string | null; detail?: string | null },
   printer: Printer,
   now = new Date(),
 ): Promise<TicketDocument | null> {
@@ -129,6 +174,21 @@ export async function ticketFor(
       printedAt: now,
     });
   }
+  if (job.kind === "DAY_CLOSE") {
+    const [id, copy] = (job.detail ?? "").split(":");
+    const close = id ? await db.dayClose.findUnique({ where: { id } }) : null;
+    if (!close) return null;
+    return dayCloseTicket(
+      close.report as unknown as DayCloseTicketReport,
+      {
+        number: close.number,
+        closedByName: close.closedByName,
+        automatic: !close.closedById,
+        reprint: copy === "copia",
+      },
+      { restaurantName: config.name, timeZone: config.timezone, printedAt: now },
+    );
+  }
   if (!job.orderId) return null;
   const order = await loadOrder(job.orderId);
   if (!order) return null;
@@ -145,12 +205,16 @@ export async function ticketFor(
   if (job.kind === "ORDER_CANCELLED") {
     return cancellationTicket(ticket, ctx, order.cancellationReason ?? order.statusHistory[0]?.note ?? null);
   }
+  if (job.kind === "TAB_MOVED") {
+    const numbers = order.tab?.orders.map((t) => t.displayNumber) ?? [order.displayNumber];
+    return movedTicket(ticket, numbers, job.detail ?? "?", ctx);
+  }
   return orderTicket(ticket, ctx);
 }
 
 /** Printer bytes (base64) for a job, or null when there is nothing to print on that printer. */
 export async function renderJob(
-  job: { kind: PrintJobKind; orderId: string | null; copies: number },
+  job: { kind: PrintJobKind; orderId: string | null; copies: number; detail?: string | null },
   printer: Printer,
 ): Promise<string | null> {
   const doc = await ticketFor(job, printer);

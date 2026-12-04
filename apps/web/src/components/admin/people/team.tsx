@@ -1,9 +1,9 @@
 "use client";
 
-import type { AdminStaffDTO, AuditEntryDTO, Paginated, Role } from "@lepalme/types";
+import type { AdminStaffDTO, AdminStaffPasswordDTO, AuditEntryDTO, Paginated, Role } from "@lepalme/types";
 import { staffInput } from "@lepalme/validation";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Plus, UserCog } from "lucide-react";
+import { Check, ChevronDown, Copy, KeyRound, Plus, UserCog } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,12 +32,51 @@ export const ROLE_HINT: Record<"STAFF" | "ADMIN" | "SUPER_ADMIN", string> = {
     "Tutto, compresa la gestione del team: come il proprietario. Può anche consegnare (Consegno io).",
 };
 
+/** The temporary password, shown once: the admin reads it out or sends it to the person. */
+function TemporaryPassword({ result, onClose }: { result: AdminStaffPasswordDTO; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="space-y-4 px-6 pb-4">
+      <p className="text-body-sm text-fg-muted">
+        Dai a <strong className="text-fg">{result.email}</strong> questa password temporanea. Al primo accesso
+        il gestionale chiederà di sceglierne una nuova.
+      </p>
+      <div className="flex items-center gap-2 rounded-2xl bg-surface-2 p-2 pl-4 ring-1 ring-line">
+        <code className="min-w-0 flex-1 truncate font-mono text-title font-bold tracking-wide select-all">
+          {result.temporaryPassword}
+        </code>
+        <Button
+          variant="secondary"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(result.temporaryPassword);
+              setCopied(true);
+            } catch {
+              toast.error("Copia non riuscita: selezionala e copiala a mano.");
+            }
+          }}
+        >
+          {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? "Copiata" : "Copia"}
+        </Button>
+      </div>
+      <p className="text-caption text-fg-subtle">
+        Non viene salvata da nessuna parte: chiusa questa finestra non si può più rivedere (se si perde,
+        generane una nuova).
+      </p>
+      <Button block size="lg" onClick={onClose}>
+        Fatto
+      </Button>
+    </div>
+  );
+}
+
 function NewMember({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"STAFF" | "ADMIN" | "SUPER_ADMIN">("STAFF");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [created, setCreated] = useState<AdminStaffPasswordDTO | null>(null);
   const create = useMutation({
     mutationFn: () => {
       const parsed = staffInput.safeParse({ name, email, role });
@@ -45,14 +84,12 @@ function NewMember({ open, onClose }: { open: boolean; onClose: () => void }) {
         setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
         throw new Error("validation");
       }
+      setErrors({});
       return api.admin.staff.create(parsed.data);
     },
     onSuccess: (data) => {
-      qc.setQueryData(["admin", "staff"], data);
-      toast.success("Invito inviato", {
-        description: `${email} riceverà il link per scegliere la password.`,
-      });
-      onClose();
+      qc.setQueryData(["admin", "staff"], { staff: data.staff });
+      setCreated(data);
     },
     onError: (e) => e instanceof ApiError && toast.error(e.message),
   });
@@ -60,35 +97,95 @@ function NewMember({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      title="Nuovo membro del team"
+      title={created ? "Account creato" : "Nuovo account"}
       size="sm"
       footer={
-        <div className="flex justify-end">
-          <Button loading={create.isPending} onClick={() => create.mutate()}>
-            Invia invito
-          </Button>
-        </div>
+        created ? null : (
+          <div className="flex justify-end">
+            <Button loading={create.isPending} onClick={() => create.mutate()}>
+              Crea account
+            </Button>
+          </div>
+        )
       }
     >
-      <div className="space-y-4 px-6 pb-4">
-        <Field label="Nome e cognome" error={errors.name}>
-          {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
-        <Field label="E-mail di lavoro" error={errors.email}>
-          {(p) => <Input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
-        </Field>
-        <Segmented
-          ariaLabel="Ruolo"
-          value={role}
-          onChange={setRole}
-          options={[
-            { value: "STAFF", label: "Staff" },
-            { value: "ADMIN", label: "Amministratore" },
-            { value: "SUPER_ADMIN", label: "Titolare" },
-          ]}
-        />
-        <p className="text-caption text-fg-muted">{ROLE_HINT[role]}</p>
-      </div>
+      {created ? (
+        <TemporaryPassword result={created} onClose={onClose} />
+      ) : (
+        <div className="space-y-4 px-6 pb-4">
+          <Field label="Nome e cognome" error={errors.name}>
+            {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
+          </Field>
+          <Field label="E-mail" error={errors.email} hint="Serve per entrare nel gestionale.">
+            {(p) => (
+              <Input
+                {...p}
+                type="email"
+                autoComplete="off"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            )}
+          </Field>
+          <Segmented
+            ariaLabel="Ruolo"
+            value={role}
+            onChange={setRole}
+            options={[
+              { value: "STAFF", label: "Staff" },
+              { value: "ADMIN", label: "Amministratore" },
+              { value: "SUPER_ADMIN", label: "Titolare" },
+            ]}
+          />
+          <p className="text-caption text-fg-muted">{ROLE_HINT[role]}</p>
+          <p className="text-caption text-fg-subtle">
+            Il gestionale crea una password temporanea da dare alla persona: al primo accesso dovrà cambiarla.
+          </p>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/** Forgotten password: confirm, then the new temporary one. */
+function ResetPassword({ member, onClose }: { member: AdminStaffDTO; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [result, setResult] = useState<AdminStaffPasswordDTO | null>(null);
+  const reset = useMutation({
+    mutationFn: () => api.admin.staff.resetPassword(member.id),
+    onSuccess: (data) => {
+      qc.setQueryData(["admin", "staff"], { staff: data.staff });
+      setResult(data);
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Operazione non riuscita."),
+  });
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={result ? "Nuova password temporanea" : `Password di ${member.name}`}
+      size="sm"
+      footer={
+        result ? null : (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              Annulla
+            </Button>
+            <Button loading={reset.isPending} onClick={() => reset.mutate()}>
+              Genera nuova password
+            </Button>
+          </div>
+        )
+      }
+    >
+      {result ? (
+        <TemporaryPassword result={result} onClose={onClose} />
+      ) : (
+        <p className="px-6 pb-4 text-body-sm text-fg-muted">
+          {member.name} verrà scollegato da tutti i dispositivi e potrà rientrare solo con la nuova password
+          temporanea, che al primo accesso dovrà cambiare.
+        </p>
+      )}
     </Dialog>
   );
 }
@@ -110,6 +207,7 @@ export function TeamManager({
     initialDataUpdatedAt: 0,
   });
   const [creating, setCreating] = useState(false);
+  const [resetting, setResetting] = useState<AdminStaffDTO | null>(null);
   const update = useMutation({
     mutationFn: ({
       id,
@@ -127,10 +225,10 @@ export function TeamManager({
   return (
     <AdminPage
       title="Team"
-      description="Chi accede al gestionale e con quali permessi. I rider si gestiscono da “Rider”."
+      description="Chi accede al gestionale e con quali permessi. Ogni nuovo account riceve una password temporanea da cambiare al primo accesso."
       actions={
         <Button onClick={() => setCreating(true)}>
-          <Plus className="size-4" /> Invita
+          <Plus className="size-4" /> Nuovo account
         </Button>
       }
     >
@@ -148,12 +246,15 @@ export function TeamManager({
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
                 {m.name} {m.id === viewerId ? <Badge tone="neutral">Tu</Badge> : null}
                 {m.disabled ? <Badge tone="warning">Disattivato</Badge> : null}
+                {m.mustChangePassword && !m.disabled ? (
+                  <Badge tone="neutral">Password temporanea</Badge>
+                ) : null}
               </p>
               <p className="truncate text-body-sm text-fg-muted">{m.email}</p>
               <p className="text-caption text-fg-subtle">
                 {m.lastSessionAt
                   ? `Ultimo accesso ${formatOrderDate(m.lastSessionAt, timeZone)}`
-                  : "Non è mai entrato"}
+                  : "Nessun accesso finora"}
               </p>
             </div>
             <div className="col-span-2 flex items-center gap-4 border-t border-line/70 pt-3 sm:col-span-1 sm:border-0 sm:pt-0">
@@ -182,6 +283,17 @@ export function TeamManager({
                   ))}
                 </select>
               )}
+              {m.id !== viewerId && m.role !== "DEVELOPER" ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Nuova password temporanea per ${m.name}`}
+                  title="Nuova password temporanea"
+                  onClick={() => setResetting(m)}
+                >
+                  <KeyRound className="size-4" />
+                </Button>
+              ) : null}
               <label className="flex shrink-0 items-center gap-2 text-body-sm whitespace-nowrap">
                 Attivo
                 <Switch
@@ -195,6 +307,7 @@ export function TeamManager({
         ))}
       </ul>
       {creating ? <NewMember open onClose={() => setCreating(false)} /> : null}
+      {resetting ? <ResetPassword member={resetting} onClose={() => setResetting(null)} /> : null}
     </AdminPage>
   );
 }
@@ -222,7 +335,9 @@ const ACTION_LABEL: Record<string, string> = {
   "zone.updated": "Zona modificata",
   "coupon.created": "Coupon creato",
   "coupon.updated": "Coupon modificato",
-  "staff.created": "Membro del team invitato",
+  "staff.created": "Account del team creato",
+  "staff.password_reset": "Nuova password temporanea",
+  "account.password_changed": "Password cambiata",
   "staff.updated": "Account del team modificato",
   "rider.created": "Rider creato",
   "account.deleted": "Account eliminato dal cliente",

@@ -102,6 +102,8 @@ export async function getAdminCatalog(): Promise<AdminCatalogDTO> {
       productIds: products.filter((p) => p.categoryId === c.id).map((p) => p.id),
       availableFrom: c.availableFrom,
       availableUntil: c.availableUntil,
+      ticketSection: c.ticketSection,
+      needsPreparation: c.needsPreparation,
     })),
     products: Object.fromEntries(products.map((p) => [p.id, toAdminProduct(p)])),
     modifierGroups: groups.map(toAdminGroup),
@@ -401,6 +403,8 @@ export async function saveCategory(
           coverImageId: input.coverImageId,
           availableFrom: input.availableFrom,
           availableUntil: input.availableUntil,
+          ticketSection: input.ticketSection?.toUpperCase() ?? null,
+          needsPreparation: input.needsPreparation,
         },
       });
       await audit(
@@ -429,6 +433,8 @@ export async function saveCategory(
           coverImageId: input.coverImageId,
           availableFrom: input.availableFrom,
           availableUntil: input.availableUntil,
+          ticketSection: input.ticketSection?.toUpperCase() ?? null,
+          needsPreparation: input.needsPreparation,
           position: (last._max.position ?? -1) + 1,
         },
       });

@@ -90,6 +90,8 @@ function CategoryEditor({
   const [name, setName] = useState(category?.name ?? "");
   const [description, setDescription] = useState(category?.description ?? "");
   const [visible, setVisible] = useState(category?.isVisible ?? true);
+  const [section, setSection] = useState(category?.ticketSection ?? "");
+  const [prepared, setPrepared] = useState(category?.needsPreparation ?? true);
   // "Solo in certi orari" (e.g. dinner only): both times or none.
   const [timed, setTimed] = useState(!!category?.availableFrom);
   const [from, setFrom] = useState(category?.availableFrom ?? "18:30");
@@ -103,6 +105,8 @@ function CategoryEditor({
         coverImageId: null,
         availableFrom: timed ? from : null,
         availableUntil: timed ? until : null,
+        ticketSection: section.trim() || null,
+        needsPreparation: prepared,
       };
       return category
         ? api.admin.catalog.updateCategory(category.id, input)
@@ -166,8 +170,33 @@ function CategoryEditor({
             />
           )}
         </Field>
+        <Field
+          label="Titolo sulla comanda"
+          optional
+          hint="Es. ANTIPASTI, PIZZE, BIBITE: le categorie con lo stesso titolo si stampano insieme, in quest'ordine del menu. Vuoto = il nome della categoria."
+        >
+          {(p) => (
+            <Input
+              {...p}
+              value={section}
+              onChange={(e) => setSection(e.target.value.toUpperCase())}
+              placeholder={name.trim().toUpperCase() || "ANTIPASTI"}
+              maxLength={30}
+            />
+          )}
+        </Field>
         <label className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3 text-body-sm font-medium">
           Visibile nel menu <Switch checked={visible} onCheckedChange={setVisible} />
+        </label>
+        <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 px-4 py-3 text-body-sm font-medium">
+          <span>
+            Da preparare
+            <span className="block text-caption font-normal text-fg-muted">
+              Pizze, panini, antipasti. Spento per le bevande: un&apos;aggiunta all&apos;asporto di sole bevande
+              non si stampa.
+            </span>
+          </span>
+          <Switch checked={prepared} onCheckedChange={setPrepared} />
         </label>
         <div className="space-y-3 rounded-xl bg-surface-2 px-4 py-3">
           <label className="flex items-center justify-between gap-3 text-body-sm font-medium">

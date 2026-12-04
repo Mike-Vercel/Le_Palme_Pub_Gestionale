@@ -1,0 +1,2386 @@
+{
+  "source": "https://le-palme-pub.netlify.app/",
+  "capturedAt": "2026-12-04",
+  "note": "Menu di Le Palme Pub (sito del menu). Prezzi IVA inclusa, IVA 10%. Servizio e coperto € 1,50 a persona.",
+  "coverChargeCents": 150,
+  "vatRateBps": 1000,
+  "categories": [
+    {
+      "id": "stuzzicheria-fredda",
+      "name": "Stuzzicheria fredda",
+      "ticketSection": "ANTIPASTI",
+      "products": [
+        {
+          "id": "bruschette-classiche-6pz",
+          "name": "Bruschette Classiche (6pz)",
+          "description": "Pomodoro, aglio, olio extra vergine di oliva.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [
+            "GLUTEN"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "bruschette-napoli-6pz",
+          "name": "Bruschette Napoli (6pz)",
+          "description": "Acciughe, scaglie di grana, olio extra vergine di oliva.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "bruschette-nobili-6pz",
+          "name": "Bruschette Nobili (6pz)",
+          "description": "Rucola, prosciutto crudo, scaglie di grana, scorzetta di limone.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "bruschette-delicate-6pz",
+          "name": "Bruschette Delicate (6pz)",
+          "description": "Mortadella, ciuffetti bufala, granella di pistacchio.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "bruschette-miste-8pz",
+          "name": "Bruschette Miste (8pz)",
+          "description": "Classiche (2pz), Napoli (2pz), Nobili (2pz), Delicata (2pz).",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "tagliere-di-salumi-e-formaggi",
+          "name": "Tagliere di salumi e formaggi",
+          "description": "Tagliere assortito di salumi e formaggi, ideale da condividere.",
+          "priceCents": 900,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "stuzzicheria-calda",
+      "name": "Stuzzicheria calda",
+      "ticketSection": "ANTIPASTI",
+      "products": [
+        {
+          "id": "patatine-fritte",
+          "name": "Patatine fritte",
+          "description": null,
+          "priceCents": 200,
+          "variants": [
+            {
+              "name": "Vaschetta piccola",
+              "priceCents": 200
+            },
+            {
+              "name": "Vaschetta grande",
+              "priceCents": 250
+            },
+            {
+              "name": "Cestino",
+              "priceCents": 600
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "patatine-fritte-cheddar-e-bacon",
+          "name": "Patatine fritte cheddar e bacon",
+          "description": null,
+          "priceCents": 250,
+          "variants": [
+            {
+              "name": "Vaschetta piccola",
+              "priceCents": 250
+            },
+            {
+              "name": "Vaschetta grande",
+              "priceCents": 350
+            },
+            {
+              "name": "Cestino",
+              "priceCents": 800
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "cestino-antipasto-caldo",
+          "name": "Cestino antipasto caldo",
+          "description": "Patatine fritte, panelle, würstel.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "pizza-pane-cunzatu",
+          "name": "Pizza pane cunzatu",
+          "description": "Pomodorino, bufala, acciughe, origano, olio extra vergine di oliva.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "pizze-classiche",
+      "name": "Pizze classiche",
+      "ticketSection": "PIZZE",
+      "products": [
+        {
+          "id": "biancaneve",
+          "name": "Biancaneve",
+          "description": "Mozzarella fior di latte.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "margherita",
+          "name": "Margherita",
+          "description": "Pomodoro, mozzarella fior di latte.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "napoli",
+          "name": "Napoli",
+          "description": "Pomodoro, mozzarella fior di latte, acciughe.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "cuddiruni-rosso-o-bianco",
+          "name": "Cuddiruni (Rosso o Bianco)",
+          "description": "Focaccia con acciughe, cipolla, pecorino.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "romana",
+          "name": "Romana",
+          "description": "Pomodoro, mozzarella fior di latte, prosciutto.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "siciliana",
+          "name": "Siciliana",
+          "description": "Pomodoro, mozzarella fior di latte, acciughe, cipolla, capperi, olive.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "4-gusti",
+          "name": "4 Gusti",
+          "description": "Pomodoro, mozzarella fior di latte, prosciutto, carciofi.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "calzone",
+          "name": "Calzone",
+          "description": "Pomodoro, mozzarella fior di latte, prosciutto, funghi.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "diavola",
+          "name": "Diavola",
+          "description": "Pomodoro, mozzarella fior di latte, tabasco, salamino piccante.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [
+            "SPICY"
+          ],
+          "spicyLevel": 1
+        },
+        {
+          "id": "parmigiana",
+          "name": "Parmigiana",
+          "description": "Pomodoro, mozzarella fior di latte, melenzane, parmigiano.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "speedy-gonzales",
+          "name": "Speedy Gonzales",
+          "description": "Pomodoro, mozzarella fior di latte, gorgonzola, pomodoro a fette.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "4-formaggi-rossa-o-bianca",
+          "name": "4 Formaggi (Rossa o Bianca)",
+          "description": "Pomodoro, mozzarella fior di latte, gorgonzola, emmenthal, provoletta.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "ghiotta",
+          "name": "Ghiotta",
+          "description": "Pomodoro, mozzarella fior di latte, prosciutto, emmenthal, salamino piccante.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "vesuvio",
+          "name": "Vesuvio",
+          "description": "Pomodoro, mozzarella fior di latte, funghi, peperoni, salamino piccante.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "capricciosa",
+          "name": "Capricciosa",
+          "description": "Pomodoro, mozzarella fior di latte, prosciutto, funghi, carciofi, würstel, olive.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "alle-palme",
+          "name": "Alle Palme",
+          "description": "Pomodoro, mozzarella fior di latte, tritato di salsiccia, cipolla.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "al-tonno",
+          "name": "Al Tonno",
+          "description": "Pomodoro, mozzarella fior di latte, tonno, cipolla.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "rucola",
+          "name": "Rucola",
+          "description": "Pomodoro, mozzarella fior di latte, rucola, prosciutto crudo, scaglie di parmigiano.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "petros",
+          "name": "Petros",
+          "description": "Pomodoro, mozzarella fior di latte, gorgonzola, tritato di salsiccia, cipolla, olive.",
+          "priceCents": 850,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "vegetariana",
+          "name": "Vegetariana",
+          "description": "Pomodoro, funghi, carciofi, pomodoro a fette, olive, cipolla, peperoni, melenzane.",
+          "priceCents": 850,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [
+            "VEGETARIAN"
+          ],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "pizze-speciali",
+      "name": "Pizze speciali",
+      "ticketSection": "PIZZE",
+      "products": [
+        {
+          "id": "caprese",
+          "name": "Caprese",
+          "description": "Focaccia con mozzarella fior di latte, pomodoro di bruschetta, prosciutto crudo.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "covaccino",
+          "name": "Covaccino",
+          "description": "Focaccia con mozzarella fior di latte, rosmarino, prosciutto crudo.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "salvo",
+          "name": "Salvo",
+          "description": "Pomodoro, mozzarella fior di latte, prosciutto, funghi, tritato di salsiccia, gorgonzola, würstel a pezzi, salamino piccante, emmenthal.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [
+            "SPICY"
+          ],
+          "spicyLevel": 1
+        },
+        {
+          "id": "enzo",
+          "name": "Enzo",
+          "description": "Pomodoro, mozzarella fior di latte, funghi, pomodoro a fette, gorgonzola, melenzane, salamino piccante.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [
+            "SPICY"
+          ],
+          "spicyLevel": 1
+        },
+        {
+          "id": "schiaccia-andrew",
+          "name": "Schiaccia Andrew",
+          "description": "Schiacciata con prosciutto crudo, emmenthal (doppia cottura in piastra).",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "sapori-di-casa",
+          "name": "Sapori di casa",
+          "description": "Su prenotazione · Mozzarella fior di latte, tritato di salsiccia, patate a forno, spinaci.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "schiacciata",
+          "name": "Schiacciata",
+          "description": null,
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [
+            "GLUTEN"
+          ],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "ripieno-schiacciata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pizze-bufala",
+      "name": "Pizze con bufala",
+      "ticketSection": "PIZZE",
+      "products": [
+        {
+          "id": "bufala",
+          "name": "Bufala",
+          "description": "Pomodoro, bufala.",
+          "priceCents": 700,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "pizza-bruschetta",
+          "name": "Pizza bruschetta",
+          "description": "Bufala, pomodoro di bruschetta.",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "contadina",
+          "name": "Contadina",
+          "description": "Pomodoro, bufala, funghi, scaglie di parmigiano.",
+          "priceCents": 900,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "speck",
+          "name": "Speck",
+          "description": "Pomodoro, bufala, funghi, rucola, speck.",
+          "priceCents": 900,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "bresaola",
+          "name": "Bresaola",
+          "description": "Bufala, pomodorini, bresaola, rucola, scaglie di parmigiano.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "pistacchiosa",
+          "name": "Pistacchiosa",
+          "description": "Bufala, crema di pistacchio, speck, scaglie di parmigiano, granella di pistacchio.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "novita",
+          "name": "Novità",
+          "description": "Bufala, crema di pistacchio, mortadella, granella di pistacchio.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "ai-porcini",
+          "name": "Ai Porcini",
+          "description": "Pomodoro, bufala, funghi porcini, prosciutto crudo, grana.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [
+            "GLUTEN",
+            "MILK"
+          ],
+          "allergensDeclared": true,
+          "tags": [],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "panini",
+      "name": "Panini",
+      "ticketSection": "PANINI",
+      "products": [
+        {
+          "id": "cartoccio",
+          "name": "Cartoccio",
+          "description": "Mozzarella fior di latte, prosciutto.",
+          "priceCents": 350,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "topolino",
+          "name": "Topolino",
+          "description": "Mozzarella fior di latte, prosciutto, würstel.",
+          "priceCents": 350,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "rucolino",
+          "name": "Rucolino",
+          "description": "Rucola, prosciutto crudo, scaglie di grana.",
+          "priceCents": 400,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "daisy",
+          "name": "Daisy",
+          "description": "Rollò di bacon, cheddar, pomodoro a fette, salame piccante.",
+          "priceCents": 400,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "SPICY"
+          ],
+          "spicyLevel": 1
+        },
+        {
+          "id": "delizioso",
+          "name": "Delizioso",
+          "description": "Mortadella, bufala, granella di pistacchio, crema di pistacchio, scaglie di grana.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "valtellino",
+          "name": "Valtellino",
+          "description": "Bresaola, rucola, grana.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "panino-caprese",
+          "name": "Panino Caprese",
+          "description": "Pomodoro, mozzarella.",
+          "priceCents": 300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "panino-al-tonno",
+          "name": "Panino al Tonno",
+          "description": "Tonno, mozzarella, pomodoro a fette.",
+          "priceCents": 400,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "messicano",
+          "name": "Messicano",
+          "description": "Prosciutto cotto, mozzarella, salame piccante, patatine fritte.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "SPICY"
+          ],
+          "spicyLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "hamburger",
+      "name": "Hamburger",
+      "ticketSection": "PANINI",
+      "products": [
+        {
+          "id": "scott-burgher",
+          "name": "Scott Burgher",
+          "description": "200gr. · Hamburgher di scottona, cheddar, bacon, pomodoro a fette, patatine fritte.",
+          "priceCents": 1300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "burgher",
+          "name": "Burgher",
+          "description": "Hamburgher di vitello, cheddar, bacon, pomodoro a fette, patatine fritte.",
+          "priceCents": 1000,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "spicy-burgher",
+          "name": "Spicy Burgher",
+          "description": "Hamburgher di vitello, scaglie di grana, salame piccante, patatine fritte.",
+          "priceCents": 1200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "SPICY"
+          ],
+          "spicyLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "bibite",
+      "name": "Bibite",
+      "ticketSection": "BIBITE",
+      "needsPreparation": false,
+      "products": [
+        {
+          "id": "acqua-gasata-o-naturale",
+          "name": "Acqua (gasata o naturale)",
+          "description": null,
+          "priceCents": 100,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "coca-cola",
+          "name": "Coca Cola",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "coca-cola-zero",
+          "name": "Coca Cola Zero",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "fanta",
+          "name": "Fanta",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "sprite",
+          "name": "Sprite",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "te-alla-pesca",
+          "name": "Tè alla pesca",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "te-al-limone",
+          "name": "Tè al limone",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "chinotto",
+          "name": "Chinotto",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "schweppes-lemon",
+          "name": "Schweppes Lemon",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "schweppes-tonica",
+          "name": "Schweppes Tonica",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "bitter-rosso",
+          "name": "Bitter rosso",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "crodino",
+          "name": "Crodino",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "bitter-bianco",
+          "name": "Bitter bianco",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "campari-soda",
+          "name": "Campari soda",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "red-bull",
+          "name": "Red Bull",
+          "description": null,
+          "priceCents": 300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        },
+        {
+          "id": "tonica-mediterranea",
+          "name": "Tonica mediterranea",
+          "description": null,
+          "priceCents": 250,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "birre-33",
+      "name": "Birre 33 cl",
+      "ticketSection": "BIRRE",
+      "needsPreparation": false,
+      "products": [
+        {
+          "id": "moretti-33cl",
+          "name": "Moretti 33cl",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "beck-s-33cl",
+          "name": "Beck's 33cl",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "heineken-33cl",
+          "name": "Heineken 33cl",
+          "description": null,
+          "priceCents": 200,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "ceres-33cl",
+          "name": "Ceres 33cl",
+          "description": null,
+          "priceCents": 300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "corona-33cl",
+          "name": "Corona 33cl",
+          "description": null,
+          "priceCents": 300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "tennent-s-33cl",
+          "name": "Tennent's 33cl",
+          "description": null,
+          "priceCents": 300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "paulaner-50cl",
+          "name": "Paulaner 50cl",
+          "description": null,
+          "priceCents": 400,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "birre-66",
+      "name": "Birre 66 cl",
+      "ticketSection": "BIRRE",
+      "needsPreparation": false,
+      "products": [
+        {
+          "id": "moretti-66cl",
+          "name": "Moretti 66cl",
+          "description": null,
+          "priceCents": 300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "heineken-66cl",
+          "name": "Heineken 66cl",
+          "description": null,
+          "priceCents": 300,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "aperitivi",
+      "name": "Aperitivi",
+      "ticketSection": "APERITIVI E COCKTAIL",
+      "needsPreparation": false,
+      "products": [
+        {
+          "id": "aperol-spritz",
+          "name": "Aperol Spritz",
+          "description": null,
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "campari-spritz",
+          "name": "Campari Spritz",
+          "description": null,
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "limoncello-spritz",
+          "name": "Limoncello Spritz",
+          "description": null,
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "hugo-spritz",
+          "name": "Hugò Spritz",
+          "description": "St. Germain, prosecco, soda.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "milano-torino",
+          "name": "Milano-Torino",
+          "description": "Vermouth rosso, campari bitter.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "americano",
+          "name": "Americano",
+          "description": "Vermouth rosso, campari bitter, soda.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "negroni",
+          "name": "Negroni",
+          "description": "Vermouth rosso, campari bitter, gin.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "negroni-sbagliato",
+          "name": "Negroni sbagliato",
+          "description": "Vermouth rosso, campari bitter, prosecco.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "negrosky",
+          "name": "Negrosky",
+          "description": "Vermouth rosso, campari bitter, vodka.",
+          "priceCents": 500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "cocktail",
+      "name": "Cocktail internazionali",
+      "ticketSection": "APERITIVI E COCKTAIL",
+      "needsPreparation": false,
+      "products": [
+        {
+          "id": "pornostar-martini",
+          "name": "Pornostar Martini",
+          "description": "Vodka alla vaniglia, passoa, maracuja, vaniglia, prosecco.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "margarita",
+          "name": "Margarita",
+          "description": "Tequila, triple sec, succo di limone.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "mojito-cubano",
+          "name": "Mojito Cubano",
+          "description": "Rum, succo di limone, zucchero, menta.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "espresso-martini",
+          "name": "Espresso Martini",
+          "description": "Vodka, kahlùa, zucchero, espresso.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "boulevardier",
+          "name": "Boulevardier",
+          "description": "Bourbon, campari bitter, vermouth rosso.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "good-father",
+          "name": "Good Father",
+          "description": "Whiskey, amaretto.",
+          "priceCents": 600,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "jack-sour",
+          "name": "Jack Sour",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Jack classico",
+              "priceCents": 600
+            },
+            {
+              "name": "Jack cannella",
+              "priceCents": 600
+            },
+            {
+              "name": "Jack mela",
+              "priceCents": 600
+            },
+            {
+              "name": "Jack more",
+              "priceCents": 600
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aperitivo",
+      "name": "Combo aperitivo",
+      "ticketSection": "APERITIVI E COCKTAIL",
+      "products": [
+        {
+          "id": "aperistuzzico-per-pers",
+          "name": "Aperistuzzico (per pers.)",
+          "description": "Un cocktail classico a scelta, stuzzichini vari del giorno (tagliere piccolo).",
+          "priceCents": 800,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        },
+        {
+          "id": "apericena-min-2-pers",
+          "name": "Apericena (min. 2 pers.)",
+          "description": "Un cocktail classico a scelta, stuzzichini freddi vari del giorno, finger food, caldi misti.",
+          "priceCents": 1500,
+          "variants": [],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0
+        }
+      ]
+    },
+    {
+      "id": "alcool",
+      "name": "Alcool",
+      "ticketSection": "ALCOOL",
+      "needsPreparation": false,
+      "products": [
+        {
+          "id": "gin-tonic",
+          "name": "Gin Tonic",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Gordon's",
+              "priceCents": 600
+            },
+            {
+              "name": "Gordon's Pink",
+              "priceCents": 600
+            },
+            {
+              "name": "Bombay Sapphire",
+              "priceCents": 600
+            },
+            {
+              "name": "Tanqueray",
+              "priceCents": 600
+            },
+            {
+              "name": "Beefeater",
+              "priceCents": 600
+            },
+            {
+              "name": "Beefeater Pink",
+              "priceCents": 600
+            },
+            {
+              "name": "Bulldog",
+              "priceCents": 600
+            },
+            {
+              "name": "Puerto de Indias",
+              "priceCents": 600
+            },
+            {
+              "name": "Hendrick's",
+              "priceCents": 900
+            },
+            {
+              "name": "Gin Mare",
+              "priceCents": 900
+            },
+            {
+              "name": "Malfy",
+              "priceCents": 900
+            },
+            {
+              "name": "Monkey 47",
+              "priceCents": 900
+            },
+            {
+              "name": "Roku",
+              "priceCents": 900
+            },
+            {
+              "name": "The Botanist",
+              "priceCents": 900
+            },
+            {
+              "name": "Tanqueray Ten",
+              "priceCents": 900
+            },
+            {
+              "name": "Brockmans",
+              "priceCents": 900
+            },
+            {
+              "name": "Nordés",
+              "priceCents": 900
+            },
+            {
+              "name": "Sipsmith",
+              "priceCents": 900
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "gin-lemon",
+          "name": "Gin Lemon",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Gordon's",
+              "priceCents": 600
+            },
+            {
+              "name": "Gordon's Pink",
+              "priceCents": 600
+            },
+            {
+              "name": "Bombay Sapphire",
+              "priceCents": 600
+            },
+            {
+              "name": "Tanqueray",
+              "priceCents": 600
+            },
+            {
+              "name": "Beefeater",
+              "priceCents": 600
+            },
+            {
+              "name": "Beefeater Pink",
+              "priceCents": 600
+            },
+            {
+              "name": "Bulldog",
+              "priceCents": 600
+            },
+            {
+              "name": "Puerto de Indias",
+              "priceCents": 600
+            },
+            {
+              "name": "Hendrick's",
+              "priceCents": 900
+            },
+            {
+              "name": "Gin Mare",
+              "priceCents": 900
+            },
+            {
+              "name": "Malfy",
+              "priceCents": 900
+            },
+            {
+              "name": "Monkey 47",
+              "priceCents": 900
+            },
+            {
+              "name": "Roku",
+              "priceCents": 900
+            },
+            {
+              "name": "The Botanist",
+              "priceCents": 900
+            },
+            {
+              "name": "Tanqueray Ten",
+              "priceCents": 900
+            },
+            {
+              "name": "Brockmans",
+              "priceCents": 900
+            },
+            {
+              "name": "Nordés",
+              "priceCents": 900
+            },
+            {
+              "name": "Sipsmith",
+              "priceCents": 900
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "vodka-tonic",
+          "name": "Vodka Tonic",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Absolut",
+              "priceCents": 600
+            },
+            {
+              "name": "Smirnoff",
+              "priceCents": 600
+            },
+            {
+              "name": "Keglevich",
+              "priceCents": 600
+            },
+            {
+              "name": "Eristoff",
+              "priceCents": 600
+            },
+            {
+              "name": "Skyy",
+              "priceCents": 600
+            },
+            {
+              "name": "Belvedere",
+              "priceCents": 900
+            },
+            {
+              "name": "Grey Goose",
+              "priceCents": 900
+            },
+            {
+              "name": "Ketel One",
+              "priceCents": 900
+            },
+            {
+              "name": "Cîroc",
+              "priceCents": 900
+            },
+            {
+              "name": "Beluga",
+              "priceCents": 900
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "vodka-lemon",
+          "name": "Vodka Lemon",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Absolut",
+              "priceCents": 600
+            },
+            {
+              "name": "Smirnoff",
+              "priceCents": 600
+            },
+            {
+              "name": "Keglevich",
+              "priceCents": 600
+            },
+            {
+              "name": "Eristoff",
+              "priceCents": 600
+            },
+            {
+              "name": "Skyy",
+              "priceCents": 600
+            },
+            {
+              "name": "Belvedere",
+              "priceCents": 900
+            },
+            {
+              "name": "Grey Goose",
+              "priceCents": 900
+            },
+            {
+              "name": "Ketel One",
+              "priceCents": 900
+            },
+            {
+              "name": "Cîroc",
+              "priceCents": 900
+            },
+            {
+              "name": "Beluga",
+              "priceCents": 900
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "vodka-red-bull",
+          "name": "Vodka Red Bull",
+          "description": null,
+          "priceCents": 700,
+          "variants": [
+            {
+              "name": "Absolut",
+              "priceCents": 700
+            },
+            {
+              "name": "Smirnoff",
+              "priceCents": 700
+            },
+            {
+              "name": "Keglevich",
+              "priceCents": 700
+            },
+            {
+              "name": "Eristoff",
+              "priceCents": 700
+            },
+            {
+              "name": "Skyy",
+              "priceCents": 700
+            },
+            {
+              "name": "Belvedere",
+              "priceCents": 1000
+            },
+            {
+              "name": "Grey Goose",
+              "priceCents": 1000
+            },
+            {
+              "name": "Ketel One",
+              "priceCents": 1000
+            },
+            {
+              "name": "Cîroc",
+              "priceCents": 1000
+            },
+            {
+              "name": "Beluga",
+              "priceCents": 1000
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "rum-e-cola",
+          "name": "Rum e Cola",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Bacardi Carta Blanca",
+              "priceCents": 600
+            },
+            {
+              "name": "Havana Club 3",
+              "priceCents": 600
+            },
+            {
+              "name": "Pampero Blanco",
+              "priceCents": 600
+            },
+            {
+              "name": "Captain Morgan",
+              "priceCents": 600
+            },
+            {
+              "name": "Kraken",
+              "priceCents": 600
+            },
+            {
+              "name": "Havana Club 7",
+              "priceCents": 900
+            },
+            {
+              "name": "Diplomático Reserva",
+              "priceCents": 900
+            },
+            {
+              "name": "Zacapa 23",
+              "priceCents": 900
+            },
+            {
+              "name": "Don Papa",
+              "priceCents": 900
+            },
+            {
+              "name": "Pampero Aniversario",
+              "priceCents": 900
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "rum-e-pera",
+          "name": "Rum e Pera",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Bacardi Carta Blanca",
+              "priceCents": 600
+            },
+            {
+              "name": "Havana Club 3",
+              "priceCents": 600
+            },
+            {
+              "name": "Pampero Blanco",
+              "priceCents": 600
+            },
+            {
+              "name": "Captain Morgan",
+              "priceCents": 600
+            },
+            {
+              "name": "Kraken",
+              "priceCents": 600
+            },
+            {
+              "name": "Havana Club 7",
+              "priceCents": 900
+            },
+            {
+              "name": "Diplomático Reserva",
+              "priceCents": 900
+            },
+            {
+              "name": "Zacapa 23",
+              "priceCents": 900
+            },
+            {
+              "name": "Don Papa",
+              "priceCents": 900
+            },
+            {
+              "name": "Pampero Aniversario",
+              "priceCents": 900
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "whisky-e-cola",
+          "name": "Whisky e Cola",
+          "description": null,
+          "priceCents": 600,
+          "variants": [
+            {
+              "name": "Jack Daniel's",
+              "priceCents": 600
+            },
+            {
+              "name": "Jameson",
+              "priceCents": 600
+            },
+            {
+              "name": "Ballantine's",
+              "priceCents": 600
+            },
+            {
+              "name": "J&B",
+              "priceCents": 600
+            },
+            {
+              "name": "Johnnie Walker Red",
+              "priceCents": 600
+            },
+            {
+              "name": "Jim Beam",
+              "priceCents": 600
+            },
+            {
+              "name": "Johnnie Walker Black",
+              "priceCents": 900
+            },
+            {
+              "name": "Chivas Regal 12",
+              "priceCents": 900
+            },
+            {
+              "name": "Gentleman Jack",
+              "priceCents": 900
+            },
+            {
+              "name": "Jameson Black Barrel",
+              "priceCents": 900
+            },
+            {
+              "name": "Woodford Reserve",
+              "priceCents": 900
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "whisky-liscio",
+          "name": "Whisky liscio",
+          "description": null,
+          "priceCents": 500,
+          "variants": [
+            {
+              "name": "Jack Daniel's",
+              "priceCents": 500
+            },
+            {
+              "name": "Jameson",
+              "priceCents": 500
+            },
+            {
+              "name": "Ballantine's",
+              "priceCents": 500
+            },
+            {
+              "name": "J&B",
+              "priceCents": 500
+            },
+            {
+              "name": "Johnnie Walker Red",
+              "priceCents": 500
+            },
+            {
+              "name": "Jim Beam",
+              "priceCents": 500
+            },
+            {
+              "name": "Johnnie Walker Black",
+              "priceCents": 800
+            },
+            {
+              "name": "Chivas Regal 12",
+              "priceCents": 800
+            },
+            {
+              "name": "Gentleman Jack",
+              "priceCents": 800
+            },
+            {
+              "name": "Jameson Black Barrel",
+              "priceCents": 800
+            },
+            {
+              "name": "Woodford Reserve",
+              "priceCents": 800
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "shot",
+          "name": "Shot",
+          "description": null,
+          "priceCents": 300,
+          "variants": [
+            {
+              "name": "Jägermeister",
+              "priceCents": 300
+            },
+            {
+              "name": "Tequila",
+              "priceCents": 300
+            },
+            {
+              "name": "Vodka",
+              "priceCents": 300
+            },
+            {
+              "name": "Rum",
+              "priceCents": 300
+            },
+            {
+              "name": "Sambuca",
+              "priceCents": 300
+            },
+            {
+              "name": "Limoncello",
+              "priceCents": 300
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        },
+        {
+          "id": "amaro",
+          "name": "Amaro",
+          "description": null,
+          "priceCents": 300,
+          "variants": [
+            {
+              "name": "Amaro Amara",
+              "priceCents": 300
+            },
+            {
+              "name": "Averna",
+              "priceCents": 300
+            },
+            {
+              "name": "Montenegro",
+              "priceCents": 300
+            },
+            {
+              "name": "Amaro del Capo",
+              "priceCents": 300
+            },
+            {
+              "name": "Lucano",
+              "priceCents": 300
+            },
+            {
+              "name": "Jägermeister",
+              "priceCents": 300
+            },
+            {
+              "name": "Ramazzotti",
+              "priceCents": 300
+            },
+            {
+              "name": "Braulio",
+              "priceCents": 300
+            },
+            {
+              "name": "Fernet-Branca",
+              "priceCents": 300
+            },
+            {
+              "name": "Limoncello",
+              "priceCents": 300
+            },
+            {
+              "name": "Mirto",
+              "priceCents": 300
+            }
+          ],
+          "allergens": [],
+          "allergensDeclared": false,
+          "tags": [
+            "ALCOHOLIC"
+          ],
+          "spicyLevel": 0,
+          "optionGroups": [
+            "aggiunte-bar"
+          ]
+        }
+      ]
+    }
+  ],
+  "optionGroups": [
+    {
+      "id": "ripieno-schiacciata",
+      "name": "Ripieno",
+      "minSelect": 1,
+      "maxSelect": 10,
+      "options": [
+        {
+          "name": "Prosciutto cotto",
+          "priceCents": 100
+        },
+        {
+          "name": "Prosciutto crudo",
+          "priceCents": 100
+        },
+        {
+          "name": "Speck",
+          "priceCents": 100
+        },
+        {
+          "name": "Salame piccante",
+          "priceCents": 100
+        },
+        {
+          "name": "Mortadella",
+          "priceCents": 100
+        },
+        {
+          "name": "Bresaola",
+          "priceCents": 100
+        },
+        {
+          "name": "Wurstel",
+          "priceCents": 100
+        },
+        {
+          "name": "Salsiccia",
+          "priceCents": 100
+        },
+        {
+          "name": "Tonno",
+          "priceCents": 100
+        },
+        {
+          "name": "Mozzarella",
+          "priceCents": 100
+        },
+        {
+          "name": "Emmenthal",
+          "priceCents": 100
+        },
+        {
+          "name": "Provola affumicata",
+          "priceCents": 100
+        },
+        {
+          "name": "Gorgonzola",
+          "priceCents": 100
+        },
+        {
+          "name": "Stracchino",
+          "priceCents": 100
+        },
+        {
+          "name": "Funghi",
+          "priceCents": 100
+        },
+        {
+          "name": "Rucola",
+          "priceCents": 100
+        },
+        {
+          "name": "Pomodorini",
+          "priceCents": 100
+        },
+        {
+          "name": "Melanzane grigliate",
+          "priceCents": 100
+        },
+        {
+          "name": "Zucchine grigliate",
+          "priceCents": 100
+        },
+        {
+          "name": "Peperoni",
+          "priceCents": 100
+        },
+        {
+          "name": "Olive",
+          "priceCents": 100
+        },
+        {
+          "name": "Carciofini",
+          "priceCents": 100
+        },
+        {
+          "name": "Cipolla",
+          "priceCents": 100
+        },
+        {
+          "name": "Grana a scaglie",
+          "priceCents": 100
+        },
+        {
+          "name": "Patatine fritte",
+          "priceCents": 100
+        }
+      ]
+    },
+    {
+      "id": "aggiunte-bar",
+      "name": "Aggiunte",
+      "minSelect": 0,
+      "maxSelect": 10,
+      "categories": [
+        "aperitivi",
+        "cocktail",
+        "alcool"
+      ],
+      "options": [
+        {
+          "name": "Disaronno",
+          "priceCents": 200
+        },
+        {
+          "name": "Vodka",
+          "priceCents": 200
+        },
+        {
+          "name": "Gin",
+          "priceCents": 200
+        },
+        {
+          "name": "Rum",
+          "priceCents": 200
+        },
+        {
+          "name": "Whisky",
+          "priceCents": 200
+        },
+        {
+          "name": "Tequila",
+          "priceCents": 200
+        },
+        {
+          "name": "Jägermeister",
+          "priceCents": 200
+        },
+        {
+          "name": "Baileys",
+          "priceCents": 200
+        },
+        {
+          "name": "Malibu",
+          "priceCents": 200
+        },
+        {
+          "name": "Kahlúa",
+          "priceCents": 200
+        },
+        {
+          "name": "Cointreau",
+          "priceCents": 200
+        },
+        {
+          "name": "Limoncello",
+          "priceCents": 200
+        },
+        {
+          "name": "Sambuca",
+          "priceCents": 200
+        },
+        {
+          "name": "Campari",
+          "priceCents": 200
+        },
+        {
+          "name": "Aperol",
+          "priceCents": 200
+        },
+        {
+          "name": "Red Bull",
+          "priceCents": 200
+        },
+        {
+          "name": "Prosecco",
+          "priceCents": 150
+        },
+        {
+          "name": "Tonica",
+          "priceCents": 100
+        },
+        {
+          "name": "Lemon",
+          "priceCents": 100
+        },
+        {
+          "name": "Succo di frutta",
+          "priceCents": 100
+        }
+      ]
+    },
+    {
+      "id": "base-cuddiruni",
+      "name": "Rosso o bianco",
+      "minSelect": 1,
+      "maxSelect": 1,
+      "products": [
+        "pizze-classiche/cuddiruni-rosso-o-bianco"
+      ],
+      "options": [
+        {
+          "name": "Rosso",
+          "priceCents": 0
+        },
+        {
+          "name": "Bianco",
+          "priceCents": 0
+        },
+        {
+          "name": "Metà rosso e metà bianco",
+          "priceCents": 0
+        }
+      ]
+    },
+    {
+      "id": "base-4-formaggi",
+      "name": "Rossa o bianca",
+      "minSelect": 1,
+      "maxSelect": 1,
+      "products": [
+        "pizze-classiche/4-formaggi-rossa-o-bianca"
+      ],
+      "options": [
+        {
+          "name": "Rossa",
+          "priceCents": 0
+        },
+        {
+          "name": "Bianca",
+          "priceCents": 0
+        },
+        {
+          "name": "Metà rossa e metà bianca",
+          "priceCents": 0
+        }
+      ]
+    }
+  ]
+}

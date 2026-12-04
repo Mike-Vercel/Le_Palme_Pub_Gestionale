@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cancellationTicket,
   columnsFor,
+  dayCloseTicket,
   encodeText,
   layout,
   orderTicket,
@@ -10,8 +11,10 @@ import {
   renderFpMate,
   renderText,
   testTicket,
+  ticketSections,
   toPrintable,
   wrap,
+  type TicketDocument,
   type TicketOrder,
 } from "../src";
 import { highTable } from "../src/codepages";
@@ -75,6 +78,15 @@ const ctx = {
 
 const t20 = printerModel("epson-tm-t20iii");
 const opts = { columns: 48, codePage: "cp858" as const, bigText: true };
+
+/**
+ * What the paper says: the preview (double-width text spelled out "M a r g h e r i t a") followed
+ * by the same lines as plain text, so dishes printed large can be checked word by word.
+ */
+const paper = (doc: TicketDocument) =>
+  `${renderText(doc, opts)}\n${layout(doc, opts)
+    .flatMap((l) => (l.kind === "line" ? [l.text] : []))
+    .join("\n")}`;
 
 describe("code pages", () => {
   it("has full 128-character tables", () => {
@@ -156,7 +168,7 @@ describe("layout", () => {
 
 describe("order ticket", () => {
   it("has everything the kitchen needs", () => {
-    const text = renderText(orderTicket(order, ctx)!, opts);
+    const text = paper(orderTicket(order, ctx)!);
     for (const part of [
       "CUCINA",
       "# A - 1 0 4 2",
@@ -169,7 +181,9 @@ describe("order ticket", () => {
       "Scala B · Piano 2 · Citofono: Rossi",
       "Note per il rider: Suonare due volte",
       "Qtà Descrizione",
-      "2x  D12 - Ravioli di gamberi al vapore con erba",
+      // Large print: the dish wraps at 24 characters.
+      "2x  D12 - Ravioli di",
+      "    gamberi al vapore",
       "6 pezzi",
       "+ Salsa piccante",
       "! senza cipolla",
@@ -199,10 +213,7 @@ describe("order ticket", () => {
   });
 
   it("prints only the station's categories", () => {
-    const bar = renderText(
-      orderTicket(order, { ...ctx, station: "Bar", categoryIds: ["cat-drinks"] })!,
-      opts,
-    );
+    const bar = paper(orderTicket(order, { ...ctx, station: "Bar", categoryIds: ["cat-drinks"] })!);
     expect(bar).toContain("1x  Birra Tsingtao");
     expect(bar).not.toContain("Ravioli");
     expect(bar).toContain("+ 1 prodotto su altre postazioni");
@@ -241,6 +252,221 @@ describe("order ticket", () => {
     const text = renderText(cancellationTicket(order, ctx, "Cliente non raggiungibile"), opts);
     expect(text).toContain("O R D I N E   A N N U L L A T O");
     expect(text).toContain("Motivo: Cliente non raggiungibile");
+  });
+});
+
+describe("comanda del pub (tavolo e asporto)", () => {
+  const table: TicketOrder = {
+    ...order,
+    number: "LP-0012",
+    fulfillment: "DINE_IN",
+    staff: true,
+    tableName: "Sala 1 · Tavolo 5",
+    covers: 4,
+    takenBy: "Marco",
+    readyBy: null,
+    customerName: "Sala 1 · Tavolo 5",
+    customerPhone: null,
+    address: null,
+    addressDetails: null,
+    riderNotes: null,
+    kitchenNotes: "Prima le birre",
+    items: [
+      {
+        quantity: 2,
+        name: "Margherita",
+        code: null,
+        variant: null,
+        modifiers: [
+          { name: "Pomodoro", quantity: 1, unitPriceCents: 0, removed: true },
+          { name: "Mozzarella fior di latte", quantity: 1, unitPriceCents: 100 },
+        ],
+        notes: "ben cotta",
+        unitPriceCents: 650,
+        lineTotalCents: 1300,
+        categoryId: "cat-pizze",
+      },
+      {
+        quantity: 3,
+        name: "Moretti 66cl",
+        code: null,
+        variant: null,
+        modifiers: [],
+        notes: null,
+        unitPriceCents: 400,
+        lineTotalCents: 1200,
+        categoryId: "cat-birre",
+      },
+    ],
+    subtotalCents: 2500,
+    deliveryFeeCents: 0,
+    tipCents: 0,
+    serviceFeeCents: 600,
+    totalCents: 3100,
+    toCollectCents: 3100,
+  };
+
+  it("pizzeria: tavolo, coperti, cameriere, senza e aggiunte, nessun prezzo", () => {
+    const text = paper(orderTicket(table, { ...ctx, station: "Pizzeria", categoryIds: ["cat-pizze"] })!);
+    for (const part of [
+      "PIZZERIA",
+      "T A V O L O",
+      "Coperti: 4 · Cameriere: Marco",
+      "2x  Margherita",
+      "- SENZA POMODORO",
+      "+ Mozzarella fior di",
+      "! ben cotta",
+      "NOTE ALLA COMANDA",
+      "Prima le birre",
+      "+ 1 prodotto su altre postazioni",
+    ])
+      expect(text).toContain(part);
+    for (const absent of ["Moretti", "€", "6,50", "DA INCASSARE", "PRONTO ALLE", "Documento non fiscale"])
+      expect(text).not.toContain(absent);
+  });
+
+  it("bancone: le sue bevande con i prezzi e il totale della comanda", () => {
+    const text = renderText(
+      orderTicket(table, { ...ctx, station: "Bancone", showPrices: true, categoryIds: ["cat-birre"] })!,
+      opts,
+    );
+    expect(text).toMatch(/3x {4}4,00 Moretti 66cl +12,00\n/);
+    expect(text).toMatch(/Totale Bancone\s+12,00 €/);
+    expect(text).toMatch(/TOTALE COMANDA\s+31,00 €/);
+    expect(text).toContain("Documento non fiscale");
+    expect(text).not.toContain("Margherita");
+  });
+
+  it("tutta la comanda con i prezzi: coperto per persona", () => {
+    const text = renderText(orderTicket(table, { ...ctx, station: "Cassa", showPrices: true })!, opts);
+    expect(text).toContain("+ Mozzarella fior di latte (+1,00)");
+    expect(text).toMatch(/Coperto \(4\)\s+6,00 €/);
+    expect(text).toMatch(/TOTALE\s+31,00 €/);
+  });
+
+  it("asporto: nome del cliente e ora del ritiro", () => {
+    const text = renderText(
+      orderTicket(
+        {
+          ...table,
+          fulfillment: "PICKUP",
+          tableName: null,
+          covers: null,
+          customerName: "Giulia",
+          customerPhone: "+393331234567",
+          scheduledFor: new Date("2026-12-01T20:30:00Z"),
+        },
+        ctx,
+      )!,
+      opts,
+    );
+    for (const part of [
+      "A S P O R T O",
+      "RITIRO ALLE 21:30",
+      "Giulia",
+      "Tel. +39 333 123 4567",
+      "Cameriere: Marco",
+    ])
+      expect(text).toContain(part);
+    expect(text).not.toContain("PROGRAMMATO");
+    expect(text).not.toContain("DA INCASSARE");
+  });
+
+  it("annullata: dice il tavolo", () => {
+    const text = renderText(cancellationTicket(table, ctx, null), opts);
+    expect(text).toContain("SALA 1 · TAVOLO 5");
+  });
+
+  describe("sezioni (antipasti, pizze, bibite) su un solo biglietto", () => {
+    const dish = (
+      name: string,
+      quantity: number,
+      priceCents: number,
+      categoryId: string,
+      section: string,
+      position: number,
+    ) => ({
+      quantity,
+      name,
+      code: null,
+      variant: null,
+      modifiers: [],
+      notes: null,
+      unitPriceCents: priceCents,
+      lineTotalCents: priceCents * quantity,
+      categoryId,
+      section: { name: section, position },
+    });
+    // Taken in a random order: the ticket puts them in menu order.
+    const full: TicketOrder = {
+      ...table,
+      kitchenNotes: null,
+      items: [
+        dish("Coca Cola", 2, 300, "cat-bibite", "BIBITE", 7),
+        dish("Margherita", 3, 650, "cat-classiche", "PIZZE", 2),
+        dish("Bufala", 1, 900, "cat-bufala", "PIZZE", 4),
+        dish("Moretti 66cl", 1, 400, "cat-birre", "BIRRE", 9),
+        dish("Diavola", 1, 750, "cat-classiche", "PIZZE", 2),
+        dish("Bruschette Classiche (6pz)", 1, 500, "cat-fredda", "ANTIPASTI", 0),
+        dish("Patatine fritte", 1, 400, "cat-calda", "ANTIPASTI", 1),
+      ],
+    };
+    const positions = (text: string, parts: string[]) =>
+      parts.map((p) => {
+        const at = text.indexOf(p);
+        expect(at, p).toBeGreaterThanOrEqual(0);
+        return at;
+      });
+
+    it("groups the dishes under headings in menu order", () => {
+      const sections = ticketSections(full.items);
+      expect(sections.map((s) => s.name)).toEqual(["ANTIPASTI", "PIZZE", "BIBITE", "BIRRE"]);
+      // Classic pizzas before the ones with buffalo mozzarella, in the order they were taken.
+      expect(sections[1]!.items.map((i) => i.name)).toEqual(["Margherita", "Diavola", "Bufala"]);
+    });
+
+    it("bancone: tutta la comanda, a sezioni, con i prezzi", () => {
+      const text = renderText(orderTicket(full, { ...ctx, station: "Bancone", showPrices: true })!, opts);
+      const at = positions(text, [
+        "ANTIPASTI (2)\n",
+        "Bruschette Classiche",
+        "Patatine fritte",
+        "PIZZE (5)\n",
+        "Margherita",
+        "Diavola",
+        "Bufala",
+        "BIBITE (2)\n",
+        "Coca Cola",
+        "BIRRE (1)\n",
+        "Moretti 66cl",
+        "TOTALE",
+      ]);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(text).not.toContain("altre postazioni");
+    });
+
+    it("pizzeria: solo antipasti e pizze, senza prezzi, a caratteri doppi", () => {
+      const doc = orderTicket(full, {
+        ...ctx,
+        station: "Pizzeria",
+        categoryIds: ["cat-fredda", "cat-calda", "cat-classiche", "cat-bufala"],
+      })!;
+      const text = layout(doc, opts)
+        .flatMap((l) => (l.kind === "line" ? [l.text] : []))
+        .join("\n");
+      // The dishes are printed double width and height, to be read from the oven.
+      const margherita = layout(doc, opts).find((l) => l.kind === "line" && l.text.includes("Margherita"));
+      expect(margherita).toMatchObject({ size: "big", bold: true });
+      const at = positions(text, ["ANTIPASTI (2)\n", "Patatine fritte", "PIZZE (5)\n", "Bufala"]);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      for (const absent of ["BIBITE", "Coca Cola", "Moretti", "€", "6,50"])
+        expect(text).not.toContain(absent);
+      expect(text).toContain("+ 2 prodotti su altre postazioni");
+    });
+
+    it("without sections the list stays as taken", () => {
+      expect(ticketSections(table.items)).toEqual([{ name: null, items: table.items }]);
+    });
   });
 });
 
@@ -331,5 +557,72 @@ describe("Epson fiscal printers (fpmate)", () => {
     const m = printerModel("epson-fp-rt");
     expect(m.format).toBe("fpmate");
     expect(m.transports).toEqual(["fpmate"]);
+  });
+});
+
+describe("chiusura di giornata", () => {
+  const report = {
+    from: "2026-12-04T17:00:00.000Z",
+    to: "2026-12-05T00:40:00.000Z",
+    comande: 14,
+    tables: 6,
+    takeaways: 3,
+    covers: 21,
+    salesCents: 41250,
+    coversCents: 3150,
+    items: 52,
+    sections: [
+      {
+        name: "PIZZE",
+        quantity: 18,
+        totalCents: 14400,
+        products: [
+          { name: "Margherita", quantity: 10, totalCents: 6000 },
+          { name: "Diavola", quantity: 8, totalCents: 8400 },
+        ],
+      },
+      { name: "BIRRE", quantity: 12, totalCents: 6000, products: [{ name: "Moretti 66cl", quantity: 12, totalCents: 6000 }] },
+    ],
+    cancelled: { comande: 1, totalCents: 800 },
+    payments: { bills: 8, cashCents: 25000, cardCents: 12250, totalCents: 37250 },
+    unrecorded: { count: 0, totalCents: 0, labels: [] },
+    stillOpen: { count: 1, totalCents: 4000, labels: ["Sala 1 · Tavolo 5"] },
+  };
+
+  it("conta comande e prodotti per titolo, venduto e incassato", () => {
+    const text = renderText(
+      dayCloseTicket(report, { number: 12, closedByName: "Michael" }, {
+        restaurantName: "Le Palme Pub",
+        timeZone: "Europe/Rome",
+        printedAt: new Date("2026-12-05T00:40:00Z"),
+      }),
+      opts,
+    );
+    expect(text).toContain("Chiusura n. 12");
+    expect(text).toContain("Dal 04/12, 18:00 al 05/12, 01:40");
+    expect(text).toMatch(/P I Z Z E {2}\( 1 8 \)|PIZZE \(18\)/);
+    expect(text).toMatch(/10x +Margherita +60,00/);
+    expect(text).toMatch(/12x +Moretti 66cl +60,00/);
+    expect(text).toMatch(/Contanti +250,00/);
+    expect(text).toMatch(/Carta \(POS\) +122,50/);
+    expect(text).toContain("ANCORA APERTI: 1");
+    expect(text).toContain("Sala 1 · Tavolo 5");
+    expect(text).toContain("Chiusura di Michael");
+    expect(text).not.toContain("SENZA PAGAMENTO");
+  });
+
+  it("chiusura automatica e conti chiusi senza pagamento", () => {
+    const text = renderText(
+      dayCloseTicket(
+        { ...report, unrecorded: { count: 1, totalCents: 4000, labels: ["Sala 1 · Tavolo 5"] }, stillOpen: { count: 0, totalCents: 0, labels: [] } },
+        { number: 13, closedByName: "Chiusura automatica", automatic: true, reprint: true },
+        { restaurantName: "Le Palme Pub", timeZone: "Europe/Rome", printedAt: new Date("2026-12-05T05:00:00Z") },
+      ),
+      opts,
+    );
+    expect(text).toContain("* COPIA *");
+    expect(text).toContain("CHIUSI SENZA PAGAMENTO: 1");
+    expect(text).toContain("Chiusura automatica");
+    expect(text).not.toContain("ANCORA APERTI");
   });
 });

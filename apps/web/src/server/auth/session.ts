@@ -14,6 +14,8 @@ export interface Viewer {
   role: Role;
   emailVerified: boolean;
   image: string | null;
+  /** Signed in with a temporary password: nothing else until a new one is chosen. */
+  mustChangePassword: boolean;
 }
 
 /**
@@ -29,7 +31,10 @@ export async function getViewerFromHeaders(
     ...(options.fresh ? { query: { disableCookieCache: true } } : {}),
   });
   if (!session) return null;
-  const user = session.user as typeof session.user & { role?: string | null };
+  const user = session.user as typeof session.user & {
+    role?: string | null;
+    mustChangePassword?: boolean | null;
+  };
   return {
     userId: user.id,
     sessionId: session.session.id,
@@ -38,6 +43,7 @@ export async function getViewerFromHeaders(
     role: (user.role as Role | null) ?? "CUSTOMER",
     emailVerified: user.emailVerified,
     image: user.image ?? null,
+    mustChangePassword: user.mustChangePassword === true,
   };
 }
 
@@ -55,6 +61,7 @@ export function assertPermission(viewer: Viewer | null, permission: Permission):
 export async function requireStaffPage(returnTo: string, permission?: Permission): Promise<Viewer> {
   const viewer = await getViewer({ fresh: true });
   if (!viewer) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
+  if (viewer.mustChangePassword) redirect(`/cambia-password?next=${encodeURIComponent(returnTo)}`);
   if (!isStaffRole(viewer.role) || (permission && !can(viewer.role, permission))) redirect("/accesso-negato");
   return viewer;
 }

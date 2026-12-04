@@ -1,4 +1,4 @@
-import type { Block, RowCell, TicketDocument } from "./document";
+import type { Block, RowCell, TextSize, TicketDocument } from "./document";
 
 /**
  * Ticket contents: what the kitchen (or the till) needs to prepare and hand over an order.
@@ -9,6 +9,8 @@ export interface TicketModifier {
   name: string;
   quantity: number;
   unitPriceCents: number;
+  /** An ingredient left out ("senza cipolla"): printed as "- SENZA …". */
+  removed?: boolean;
 }
 
 export interface TicketItem {
@@ -24,11 +26,28 @@ export interface TicketItem {
   unitPriceCents: number;
   lineTotalCents: number;
   categoryId: string | null;
+  /**
+   * Heading the dish prints under ("ANTIPASTI", "PIZZE") and its place on the ticket (menu order).
+   * Without it the items print as one list.
+   */
+  section?: { name: string; position: number } | null;
 }
 
 export interface TicketOrder {
   number: string;
-  fulfillment: "DELIVERY" | "PICKUP";
+  fulfillment: "DELIVERY" | "PICKUP" | "DINE_IN";
+  /** Taken by the staff (table or takeaway): paid at the till, no customer site details. */
+  staff?: boolean;
+  /** Table orders: "Sala 1 · Tavolo 5". */
+  tableName?: string | null;
+  /** Guests at the table (coperti). */
+  covers?: number | null;
+  /** Who took the order. */
+  takenBy?: string | null;
+  /** Place in its open table/takeaway: 1 = the first comanda, 2+ = an addition ("AGGIUNTA"). */
+  sequence?: number | null;
+  /** The whole table (or takeaway) so far, this comanda included, when it has more than one. */
+  tabTotalCents?: number | null;
   placedAt: Date;
   confirmedAt: Date | null;
   /** When it must be ready (accepted + preparation time). */
@@ -118,6 +137,12 @@ export function itemsFor(order: TicketOrder, categoryIds: string[] | null): Tick
   return order.items.filter((i) => i.categoryId !== null && set.has(i.categoryId));
 }
 
+/** "TAVOLO 5" / "ASPORTO" / "CONSEGNA": the first thing the kitchen reads. */
+function where(order: Pick<TicketOrder, "fulfillment" | "tableName">): string {
+  if (order.fulfillment === "DINE_IN") return (order.tableName ?? "TAVOLO").toUpperCase();
+  return order.fulfillment === "DELIVERY" ? "CONSEGNA" : "ASPORTO";
+}
+
 function header(order: TicketOrder, ctx: TicketContext, title: string): Block[] {
   const blocks: Block[] = [];
   if (ctx.reprint) blocks.push({ kind: "text", text: "*** RISTAMPA ***", align: "center", bold: true });
@@ -125,14 +150,22 @@ function header(order: TicketOrder, ctx: TicketContext, title: string): Block[] 
     { kind: "text", text: title, align: "center", bold: true, size: "tall" },
     { kind: "text", text: `#${order.number}`, align: "center", bold: true, size: "big", invert: true },
     { kind: "feed", lines: 1 },
-    {
+    { kind: "text", text: where(order), align: "center", bold: true, size: "big" },
+  );
+  const people = [
+    order.covers ? `Coperti: ${order.covers}` : null,
+    order.takenBy ? `Cameriere: ${order.takenBy}` : null,
+  ].filter(Boolean);
+  if (people.length) blocks.push({ kind: "text", text: people.join(" · "), align: "center", bold: true });
+  if (order.sequence && order.sequence > 1)
+    blocks.push({
       kind: "text",
-      text: order.fulfillment === "DELIVERY" ? "CONSEGNA" : "RITIRO",
+      text: `AGGIUNTA · ${order.sequence}ª comanda`,
       align: "center",
       bold: true,
-      size: "big",
-    },
-  );
+      size: "tall",
+      invert: true,
+    });
   return blocks;
 }
 
@@ -149,10 +182,12 @@ function timing(order: TicketOrder, ctx: TicketContext): Block[] {
     const verb = order.fulfillment === "DELIVERY" ? "CONSEGNA" : "RITIRO";
     blocks.push({
       kind: "text",
-      text: `PROGRAMMATO: ${verb} ${when}`,
+      // Takeaway taken at the pub: the time the customer comes back for it.
+      text: order.staff ? `${verb} ${when}`.toUpperCase() : `PROGRAMMATO: ${verb} ${when}`,
       align: "center",
       bold: true,
       size: "tall",
+      ...(order.staff ? { invert: true } : {}),
     });
   }
   if (order.readyBy) {
@@ -168,10 +203,12 @@ function timing(order: TicketOrder, ctx: TicketContext): Block[] {
 }
 
 function customer(order: TicketOrder): Block[] {
-  const blocks: Block[] = [
-    { kind: "rule", char: "=" },
-    { kind: "text", text: order.customerName, bold: true, size: "tall" },
-  ];
+  // At the table the table is the customer: already in the header.
+  if (order.fulfillment === "DINE_IN") return [];
+  const blocks: Block[] = [{ kind: "rule", char: "=" }];
+  // A takeaway taken without a name: "ASPORTO" in the header is enough.
+  if (order.customerName.trim())
+    blocks.push({ kind: "text", text: order.customerName, bold: true, size: "tall" });
   if (order.customerPhone)
     blocks.push({ kind: "text", text: `Tel. ${formatPhone(order.customerPhone)}`, bold: true });
   if (order.fulfillment === "DELIVERY" && order.address) {
@@ -193,9 +230,41 @@ export function itemLabel(item: Pick<TicketItem, "code" | "name">): string {
   return item.code ? `${item.code} - ${item.name}` : item.name;
 }
 
+export interface TicketSection {
+  /** Null when no dish has a section: one plain list. */
+  name: string | null;
+  items: TicketItem[];
+}
+
+/**
+ * The dishes grouped under their headings, in menu order (antipasti, then pizzas, then drinks...),
+ * whatever order the waiter took them in. Dishes without a section go last, under "ALTRO".
+ */
+export function ticketSections(items: TicketItem[]): TicketSection[] {
+  if (!items.some((i) => i.section)) return [{ name: null, items }];
+  const last = Number.MAX_SAFE_INTEGER;
+  const groups = new Map<string, { position: number; items: TicketItem[] }>();
+  for (const item of items) {
+    const name = item.section?.name.trim().toUpperCase() || "ALTRO";
+    const position = item.section?.position ?? last;
+    const group = groups.get(name);
+    if (group) {
+      group.items.push(item);
+      group.position = Math.min(group.position, position);
+    } else groups.set(name, { position, items: [item] });
+  }
+  return [...groups.entries()]
+    .sort(([, a], [, b]) => a.position - b.position)
+    .map(([name, g]) => ({
+      name,
+      // Within a heading, the categories' own order (classic pizzas before the special ones).
+      items: [...g.items].sort((a, b) => (a.section?.position ?? last) - (b.section?.position ?? last)),
+    }));
+}
+
 /**
  * Items as a till receipt: quantity, unit price, code and name, line total. Without prices only
- * the quantity column is kept.
+ * the quantity column is kept. Grouped under their section headings when the dishes have one.
  */
 function itemBlocks(items: TicketItem[], showPrices: boolean): Block[] {
   const qty = (i: TicketItem) => `${i.quantity}x`;
@@ -207,6 +276,9 @@ function itemBlocks(items: TicketItem[], showPrices: boolean): Block[] {
   ];
   // Variants, extras and notes line up under the dish name.
   const indent = qtyWidth + 1 + (showPrices ? priceWidth + 1 : 0);
+  // Read from a distance at the oven: double width and height where there are no prices; with the
+  // price columns, double height only, so the columns stay aligned.
+  const size: TextSize = showPrices ? "tall" : "big";
 
   const blocks: Block[] = [
     { kind: "rule" },
@@ -217,6 +289,29 @@ function itemBlocks(items: TicketItem[], showPrices: boolean): Block[] {
       ...(showPrices ? { right: "Euro" } : {}),
     },
   ];
+  for (const section of ticketSections(items)) {
+    if (section.name) {
+      const count = section.items.reduce((n, i) => n + i.quantity, 0);
+      // Set apart, white on black: each station finds its part at a glance.
+      blocks.push(
+        { kind: "feed", lines: 1 },
+        { kind: "text", text: `${section.name} (${count})`, bold: true, size, invert: true },
+      );
+    }
+    blocks.push(...sectionItems(section.items, cells, indent, showPrices, size));
+  }
+  return blocks;
+}
+
+function sectionItems(
+  items: TicketItem[],
+  cells: (q: string, price: string) => RowCell[],
+  indent: number,
+  showPrices: boolean,
+  size: TextSize,
+): Block[] {
+  const qty = (i: TicketItem) => `${i.quantity}x`;
+  const blocks: Block[] = [];
   for (const item of items) {
     blocks.push({
       kind: "row",
@@ -224,19 +319,34 @@ function itemBlocks(items: TicketItem[], showPrices: boolean): Block[] {
       text: itemLabel(item),
       ...(showPrices ? { right: amount(item.lineTotalCents) } : {}),
       bold: true,
+      size,
     });
-    if (item.variant) blocks.push({ kind: "text", text: item.variant, indent, hang: 2 });
-    for (const m of item.modifiers) {
+    if (item.variant) blocks.push({ kind: "text", text: item.variant, indent, hang: 2, size });
+    // What is left out first, in bold: the mistake the kitchen must not make.
+    for (const m of item.modifiers.filter((x) => x.removed)) {
+      blocks.push({
+        kind: "text",
+        text: `- SENZA ${m.name.toUpperCase()}`,
+        bold: true,
+        indent,
+        hang: 2,
+        size,
+      });
+    }
+    for (const m of item.modifiers.filter((x) => !x.removed)) {
       // Already in the unit price: shown for reference, not added again.
       const extra = showPrices && m.unitPriceCents > 0 ? ` (+${amount(m.unitPriceCents * m.quantity)})` : "";
       blocks.push({
         kind: "text",
         text: `+ ${m.quantity > 1 ? `${m.quantity}x ` : ""}${m.name}${extra}`,
+        bold: true,
         indent,
         hang: 2,
+        size,
       });
     }
-    if (item.notes) blocks.push({ kind: "text", text: `! ${item.notes}`, bold: true, indent, hang: 2 });
+    if (item.notes)
+      blocks.push({ kind: "text", text: `! ${item.notes}`, bold: true, indent, hang: 2, size });
   }
   return blocks;
 }
@@ -258,6 +368,16 @@ function collection(order: TicketOrder): Block[] {
   ];
 }
 
+/** Prices on a ticket with only part of the order (e.g. the drinks at the bar). */
+function partialTotals(order: TicketOrder, items: TicketItem[], station: string): Block[] {
+  const here = items.reduce((s, i) => s + i.lineTotalCents, 0);
+  return [
+    { kind: "rule" },
+    { kind: "pair", left: `Totale ${station}`, right: euro(here) },
+    { kind: "pair", left: "TOTALE COMANDA", right: euro(order.totalCents), bold: true },
+  ];
+}
+
 function totals(order: TicketOrder): Block[] {
   const blocks: Block[] = [
     { kind: "rule" },
@@ -272,7 +392,11 @@ function totals(order: TicketOrder): Block[] {
   if (order.deliveryFeeCents > 0)
     blocks.push({ kind: "pair", left: "Consegna", right: euro(order.deliveryFeeCents) });
   if (order.serviceFeeCents > 0)
-    blocks.push({ kind: "pair", left: "Servizio", right: euro(order.serviceFeeCents) });
+    blocks.push({
+      kind: "pair",
+      left: order.covers ? `Coperto (${order.covers})` : "Servizio",
+      right: euro(order.serviceFeeCents),
+    });
   if (order.tipCents > 0) blocks.push({ kind: "pair", left: "Mancia rider", right: euro(order.tipCents) });
   blocks.push({ kind: "pair", left: "TOTALE", right: euro(order.totalCents), bold: true, size: "tall" });
   return blocks;
@@ -289,17 +413,30 @@ export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocum
     ...header(order, ctx, ctx.station.toUpperCase()),
     ...timing(order, ctx),
     ...customer(order),
-    ...itemBlocks(items, ctx.showPrices && !filtered),
+    ...itemBlocks(items, ctx.showPrices),
   ];
   if (order.kitchenNotes) {
     blocks.push(
       { kind: "rule" },
-      { kind: "text", text: "NOTE PER LA CUCINA", bold: true, invert: true },
+      {
+        kind: "text",
+        text: order.staff ? "NOTE ALLA COMANDA" : "NOTE PER LA CUCINA",
+        bold: true,
+        invert: true,
+      },
       { kind: "text", text: order.kitchenNotes, bold: true, size: "tall" },
     );
   }
   if (ctx.showPrices && !filtered) blocks.push(...totals(order));
+  else if (ctx.showPrices) blocks.push(...partialTotals(order, items, ctx.station));
   else blocks.push({ kind: "rule" });
+  if (ctx.showPrices && order.sequence && order.sequence > 1 && order.tabTotalCents)
+    blocks.push({
+      kind: "pair",
+      left: order.fulfillment === "DINE_IN" ? "TOTALE TAVOLO (finora)" : "TOTALE ASPORTO (finora)",
+      right: euro(order.tabTotalCents),
+      bold: true,
+    });
   blocks.push({ kind: "text", text: `Articoli: ${count}`, bold: true });
   if (filtered) {
     const others = order.items.length - items.length;
@@ -308,9 +445,9 @@ export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocum
       text: `+ ${others} ${others === 1 ? "prodotto" : "prodotti"} su altre postazioni`,
     });
   }
-  blocks.push({ kind: "feed", lines: 1 }, ...collection(order));
-  if (ctx.showPrices && !filtered)
-    blocks.push({ kind: "text", text: "Documento non fiscale", align: "center" });
+  // Staff orders are paid at the till: no "to collect" box.
+  if (!order.staff) blocks.push({ kind: "feed", lines: 1 }, ...collection(order));
+  if (ctx.showPrices) blocks.push({ kind: "text", text: "Documento non fiscale", align: "center" });
   blocks.push(
     { kind: "feed", lines: 1 },
     {
@@ -323,9 +460,60 @@ export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocum
   return { blocks };
 }
 
+/** "TAVOLO 5" / "ASPORTO · ROSSI": where the dishes go, as a line of its own. */
+export function destination(order: Pick<TicketOrder, "fulfillment" | "tableName" | "customerName">): string {
+  if (order.fulfillment === "DINE_IN") return where(order);
+  const name = order.customerName.trim();
+  return name ? `${where(order)} · ${name.toUpperCase()}` : where(order);
+}
+
+/**
+ * The customers moved (a takeaway that sits down, a table that takes it away, a change of table):
+ * the stations that already printed their comande learn where the dishes go now.
+ */
+export function movedTicket(
+  order: Pick<TicketOrder, "fulfillment" | "tableName" | "customerName" | "covers">,
+  numbers: string[],
+  from: string,
+  ctx: Pick<TicketContext, "restaurantName" | "station" | "timeZone" | "printedAt">,
+): TicketDocument {
+  const blocks: Block[] = [
+    { kind: "text", text: ctx.station.toUpperCase(), align: "center", bold: true },
+    { kind: "text", text: "SPOSTATO", align: "center", bold: true, size: "big", invert: true },
+    { kind: "feed", lines: 1 },
+    {
+      kind: "text",
+      text: `Comand${numbers.length === 1 ? "a" : "e"} ${numbers.map((n) => `#${n}`).join(", ")}`,
+      align: "center",
+      bold: true,
+    },
+    { kind: "rule" },
+    { kind: "text", text: "DA", align: "center" },
+    { kind: "text", text: from.toUpperCase(), align: "center", bold: true, size: "tall" },
+    { kind: "text", text: "A", align: "center" },
+    { kind: "text", text: destination(order), align: "center", bold: true, size: "big" },
+  ];
+  if (order.fulfillment === "DINE_IN" && order.covers)
+    blocks.push({ kind: "text", text: `Coperti: ${order.covers}`, align: "center", bold: true });
+  blocks.push(
+    { kind: "rule" },
+    {
+      kind: "text",
+      text: order.fulfillment === "DINE_IN" ? "Servire al tavolo." : "Preparare per asporto.",
+      align: "center",
+      bold: true,
+      size: "tall",
+    },
+    { kind: "feed", lines: 1 },
+    { kind: "text", text: `${ctx.restaurantName} · ${time(ctx.printedAt, ctx.timeZone)}`, align: "center" },
+    { kind: "cut" },
+  );
+  return { blocks };
+}
+
 /** Sent to the stations that already printed an order the restaurant then cancelled. */
 export function cancellationTicket(
-  order: Pick<TicketOrder, "number" | "fulfillment" | "customerName">,
+  order: Pick<TicketOrder, "number" | "fulfillment" | "customerName" | "tableName">,
   ctx: Pick<TicketContext, "restaurantName" | "station" | "timeZone" | "printedAt">,
   reason: string | null,
 ): TicketDocument {
@@ -336,8 +524,12 @@ export function cancellationTicket(
     { kind: "text", text: `#${order.number}`, align: "center", bold: true, size: "big" },
     {
       kind: "text",
-      text: `${order.customerName} · ${order.fulfillment === "DELIVERY" ? "consegna" : "ritiro"}`,
+      text:
+        order.fulfillment === "DINE_IN"
+          ? where(order)
+          : `${order.customerName} · ${order.fulfillment === "DELIVERY" ? "consegna" : "asporto"}`,
       align: "center",
+      bold: order.fulfillment === "DINE_IN",
     },
     { kind: "rule" },
     { kind: "text", text: "Non preparare questo ordine.", align: "center", bold: true, size: "tall" },
@@ -397,5 +589,132 @@ export function testTicket(info: TestTicketInfo): TicketDocument {
     },
     { kind: "cut" },
   ];
+  return { blocks };
+}
+
+/** What the end-of-day ticket shows (the "Chiusura" report). */
+export interface DayCloseTicketReport {
+  from: string;
+  to: string;
+  comande: number;
+  tables: number;
+  takeaways: number;
+  covers: number;
+  salesCents: number;
+  coversCents: number;
+  items: number;
+  sections: { name: string; quantity: number; totalCents: number; products: { name: string; quantity: number; totalCents: number }[] }[];
+  cancelled: { comande: number; totalCents: number };
+  payments: { bills: number; cashCents: number; cardCents: number; totalCents: number };
+  unrecorded?: { count: number; totalCents: number; labels: string[] };
+  stillOpen: { count: number; totalCents: number; labels: string[] };
+}
+
+/**
+ * "Chiusura di giornata" at the till: how many comande, how many of each product (by comanda
+ * heading: PIZZE, BIRRE…), what was sold and what was collected, cash and card.
+ */
+export function dayCloseTicket(
+  report: DayCloseTicketReport,
+  info: { number: number; closedByName: string | null; automatic?: boolean; reprint?: boolean },
+  ctx: Pick<TicketContext, "restaurantName" | "timeZone" | "printedAt">,
+): TicketDocument {
+  const at = (iso: string) =>
+    new Intl.DateTimeFormat("it-IT", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: ctx.timeZone,
+    }).format(new Date(iso));
+  const blocks: Block[] = [
+    { kind: "text", text: ctx.restaurantName.toUpperCase(), align: "center", bold: true, size: "big" },
+    { kind: "text", text: "CHIUSURA DI GIORNATA", align: "center", bold: true, size: "tall", invert: true },
+  ];
+  if (info.reprint) blocks.push({ kind: "text", text: "* COPIA *", align: "center", bold: true });
+  blocks.push(
+    { kind: "text", text: `Chiusura n. ${info.number}`, align: "center", bold: true },
+    { kind: "text", text: `Dal ${at(report.from)} al ${at(report.to)}`, align: "center" },
+    { kind: "rule", char: "=" },
+    { kind: "pair", left: "COMANDE", right: String(report.comande), bold: true, size: "tall" },
+    { kind: "pair", left: "Tavoli", right: String(report.tables), indent: 2 },
+    { kind: "pair", left: "Coperti", right: String(report.covers), indent: 2 },
+    { kind: "pair", left: "Asporto", right: String(report.takeaways), indent: 2 },
+    { kind: "pair", left: "Prodotti", right: String(report.items), indent: 2 },
+  );
+  if (report.cancelled.comande)
+    blocks.push({
+      kind: "pair",
+      left: `Annullate: ${report.cancelled.comande}`,
+      right: amount(report.cancelled.totalCents),
+      indent: 2,
+    });
+
+  for (const section of report.sections) {
+    blocks.push(
+      { kind: "feed", lines: 1 },
+      { kind: "text", text: `${section.name} (${section.quantity})`, bold: true, size: "tall", invert: true },
+    );
+    const qtyWidth = Math.max(3, ...section.products.map((p) => `${p.quantity}x`.length));
+    for (const p of section.products)
+      blocks.push({
+        kind: "row",
+        cells: [{ text: `${p.quantity}x`, width: qtyWidth }],
+        text: p.name,
+        right: amount(p.totalCents),
+      });
+    blocks.push({ kind: "pair", left: "Totale", right: amount(section.totalCents), bold: true });
+  }
+
+  blocks.push(
+    { kind: "feed", lines: 1 },
+    { kind: "rule", char: "=" },
+    { kind: "pair", left: "VENDUTO", right: euro(report.salesCents), bold: true, size: "tall" },
+  );
+  if (report.coversCents)
+    blocks.push({ kind: "pair", left: "di cui coperto", right: amount(report.coversCents), indent: 2 });
+  blocks.push(
+    { kind: "rule" },
+    { kind: "pair", left: "INCASSATO", right: euro(report.payments.totalCents), bold: true, size: "tall" },
+    { kind: "pair", left: "Contanti", right: amount(report.payments.cashCents), indent: 2 },
+    { kind: "pair", left: "Carta (POS)", right: amount(report.payments.cardCents), indent: 2 },
+    { kind: "pair", left: "Conti chiusi", right: String(report.payments.bills), indent: 2 },
+  );
+  if (report.unrecorded?.count) {
+    blocks.push(
+      { kind: "rule" },
+      {
+        kind: "pair",
+        left: `CHIUSI SENZA PAGAMENTO: ${report.unrecorded.count}`,
+        right: amount(report.unrecorded.totalCents),
+        bold: true,
+      },
+    );
+    for (const label of report.unrecorded.labels) blocks.push({ kind: "text", text: label, indent: 2 });
+  }
+  if (report.stillOpen.count) {
+    blocks.push(
+      { kind: "rule" },
+      {
+        kind: "pair",
+        left: `ANCORA APERTI: ${report.stillOpen.count}`,
+        right: amount(report.stillOpen.totalCents),
+        bold: true,
+      },
+    );
+    for (const label of report.stillOpen.labels) blocks.push({ kind: "text", text: label, indent: 2 });
+  }
+  blocks.push(
+    { kind: "rule" },
+    {
+      kind: "text",
+      text: info.automatic
+        ? `Chiusura automatica · ${at(report.to)}`
+        : `${info.closedByName ? `Chiusura di ${info.closedByName} · ` : ""}${at(report.to)}`,
+      align: "center",
+    },
+    { kind: "text", text: "Documento non fiscale", align: "center" },
+    { kind: "cut" },
+  );
   return { blocks };
 }

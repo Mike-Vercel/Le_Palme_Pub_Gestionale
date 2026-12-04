@@ -116,8 +116,9 @@ export function computeEta(input: EtaInput): EtaResult | null {
   let arrivalAt: Date;
   let confidence: EtaResult["confidence"] = m.confirmedAt ? "medium" : "low";
 
-  if (input.fulfillmentType === "PICKUP") {
-    // Scheduled: the customer comes at the chosen time, however early the kitchen accepts it.
+  if (input.fulfillmentType !== "DELIVERY") {
+    // Pickup and table orders: ready is the end. Scheduled: the customer comes at the chosen time,
+    // however early the kitchen accepts it.
     if (input.scheduledFor) readyAt = max(readyAt, input.scheduledFor);
     arrivalAt = readyAt;
     if (m.readyAt) confidence = "high";

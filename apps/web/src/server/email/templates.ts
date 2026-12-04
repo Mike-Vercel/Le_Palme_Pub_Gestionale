@@ -29,7 +29,7 @@ export interface OrderEmailData {
   number: string;
   trackingUrl: string;
   customerFirstName: string;
-  fulfillmentType: "DELIVERY" | "PICKUP";
+  fulfillmentType: "DELIVERY" | "PICKUP" | "DINE_IN";
   placedAtLabel: string;
   whenLabel: string | null;
   addressLine: string | null;
