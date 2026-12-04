@@ -18,7 +18,15 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { Chip } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/choice";
 import { Button } from "@/components/ui/button";
@@ -72,11 +80,18 @@ type SetDraft = (update: (d: Draft) => Draft) => void;
  */
 export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   const qc = useQueryClient();
+  // Every visit renders the menu on the server, fresher than what an earlier visit left in this
+  // browser (a product moved to another section from Menu in the meantime): it goes in first, and
+  // one more check on arrival covers a page restored from the browser history.
+  useLayoutEffect(() => {
+    qc.setQueryData(["admin", "orders", "menu"], initial);
+  }, [qc, initial]);
   const { data } = useQuery({
     queryKey: ["admin", "orders", "menu"],
     queryFn: ({ signal }) => api.admin.orders.menu(signal),
     initialData: initial,
     staleTime: 60_000,
+    refetchOnMount: "always",
   });
   const menu = data ?? initial;
   const products = indexProducts(menu);
