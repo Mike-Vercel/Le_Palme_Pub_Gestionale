@@ -6,3 +6,12 @@ reference/
 .data/
 .env*
 !.env.example
+
+# Local builds and test artifacts: Vercel builds its own (CLI deploys upload the working folder).
+**/.next/
+**/.next-e2e/
+**/playwright-report/
+**/test-results/
+**/*.tsbuildinfo
+packages/db/src/generated/
+apps/web/public/maplibre/
