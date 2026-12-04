@@ -279,7 +279,7 @@ function BottomBar({ role, onMore, moreOpen }: { role: Role; onMore: () => void;
   return (
     <nav
       aria-label="Navigazione"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 pb-safe backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900 pb-safe text-white lg:hidden"
     >
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
         {items.map(({ href, label, icon: Icon, badge }) => {
@@ -290,10 +290,10 @@ function BottomBar({ role, onMore, moreOpen }: { role: Role; onMore: () => void;
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={cn(cell, active ? "text-fg" : "text-fg-muted")}
+                className={cn(cell, active ? "text-white" : "text-white/70")}
               >
                 {active ? (
-                  <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-fg" aria-hidden />
+                  <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-white" aria-hidden />
                 ) : null}
                 <span className="relative">
                   <Icon className="size-5.5" strokeWidth={active ? 2.4 : 2} />
@@ -313,10 +313,10 @@ function BottomBar({ role, onMore, moreOpen }: { role: Role; onMore: () => void;
             type="button"
             onClick={onMore}
             aria-expanded={moreOpen}
-            className={cn(cell, !onTab || moreOpen ? "text-fg" : "text-fg-muted")}
+            className={cn(cell, !onTab || moreOpen ? "text-white" : "text-white/70")}
           >
             {!onTab && !moreOpen ? (
-              <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-fg" aria-hidden />
+              <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-white" aria-hidden />
             ) : null}
             <MoreHorizontal className="size-5.5" />
             Altro
