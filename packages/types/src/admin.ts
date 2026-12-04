@@ -679,3 +679,20 @@ export interface PrinterCheckDTO {
   /** What needs a hand, in plain words (empty = all ready; final once `done`). */
   problems: string[];
 }
+
+/** A table of a dining room, as "Sale e tavoli" and the comanda screen show it. */
+export interface DiningTableDTO {
+  id: string;
+  /** What the staff call it and the comanda prints: "5", "12 bis". */
+  label: string;
+  seats: number | null;
+  /** False while out of service: kept in the room, not offered when taking orders. */
+  isActive: boolean;
+}
+
+/** A dining room with its tables in floor order. */
+export interface DiningRoomDTO {
+  id: string;
+  name: string;
+  tables: DiningTableDTO[];
+}

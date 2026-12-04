@@ -40,6 +40,66 @@ test.describe("API v1 (gestionale solo staff)", () => {
     await owner.dispose();
   });
 
+  test("sale e tavoli: il personale le legge, solo l'admin le cambia", async () => {
+    interface Rooms {
+      rooms: { id: string; name: string; tables: { id: string; label: string; seats: number | null }[] }[];
+    }
+    const waiter = await playwrightRequest.newContext({ baseURL: ORIGIN, extraHTTPHeaders: deviceHeaders() });
+    await signInApi(waiter, staff());
+    const list = await waiter.get("/api/v1/admin/rooms");
+    expect(list.ok()).toBeTruthy();
+    const { rooms } = (await list.json()) as Rooms;
+    // Le Palme Pub's three rooms, ten tables each, numbered 1–10.
+    expect(rooms.map((r) => r.name)).toEqual(["Sala 1", "Le Palme", "Ingresso"]);
+    for (const r of rooms)
+      expect(r.tables.map((t) => t.label)).toEqual(Array.from({ length: 10 }, (_, i) => `${i + 1}`));
+    const write = { headers: { Origin: ORIGIN } };
+    expect((await waiter.post("/api/v1/admin/rooms", { ...write, data: { name: "Dehors" } })).status()).toBe(
+      403,
+    );
+    expect((await waiter.delete(`/api/v1/admin/tables/${rooms[0]!.tables[0]!.id}`, write)).status()).toBe(
+      403,
+    );
+    await waiter.dispose();
+
+    const owner = await playwrightRequest.newContext({ baseURL: ORIGIN, extraHTTPHeaders: deviceHeaders() });
+    await signInApi(owner, admin());
+    const created = await owner.post("/api/v1/admin/rooms", {
+      ...write,
+      data: { name: "Dehors", tables: 2 },
+    });
+    expect(created.status()).toBe(201);
+    let dehors = ((await created.json()) as Rooms).rooms.at(-1)!;
+    expect(dehors.name).toBe("Dehors");
+    expect(dehors.tables.map((t) => t.label)).toEqual(["1", "2"]);
+    // A new table takes the next number; names already used in the room (or by another room) are refused.
+    const added = await owner.post(`/api/v1/admin/rooms/${dehors.id}/tables`, { ...write, data: {} });
+    dehors = ((await added.json()) as Rooms).rooms.find((r) => r.id === dehors.id)!;
+    expect(dehors.tables.map((t) => t.label)).toEqual(["1", "2", "3"]);
+    const clash = await owner.patch(`/api/v1/admin/tables/${dehors.tables[2]!.id}`, {
+      ...write,
+      data: { label: "2", seats: 4, isActive: true },
+    });
+    expect(clash.status()).toBe(422);
+    const renamed = await owner.patch(`/api/v1/admin/tables/${dehors.tables[2]!.id}`, {
+      ...write,
+      data: { label: "3 bis", seats: 4, isActive: false },
+    });
+    expect(renamed.ok()).toBeTruthy();
+    expect(
+      (
+        await owner.patch(`/api/v1/admin/rooms/${dehors.id}`, { ...write, data: { name: "sala 1" } })
+      ).status(),
+    ).toBe(422);
+    const removed = await owner.delete(`/api/v1/admin/rooms/${dehors.id}`, write);
+    expect(((await removed.json()) as Rooms).rooms.map((r) => r.name)).toEqual([
+      "Sala 1",
+      "Le Palme",
+      "Ingresso",
+    ]);
+    await owner.dispose();
+  });
+
   test("webhook Stripe e cron non accettano chiamate non firmate", async ({ request }) => {
     const webhook = await request.post("/api/webhooks/stripe", {
       data: { type: "payment_intent.succeeded" },

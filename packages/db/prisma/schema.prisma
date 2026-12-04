@@ -1334,6 +1334,39 @@ model Closure {
   @@map("closures")
 }
 
+/* ============================================================== table service */
+
+/// A dining room of the pub ("Sala 1", "Le Palme", "Ingresso"): waiters pick the room, then the table.
+model DiningRoom {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  name      String        @unique
+  position  Int           @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  tables    DiningTable[]
+
+  @@index([position])
+  @@map("dining_rooms")
+}
+
+/// A table of a dining room. `label` is what the staff call it ("5", "12 bis") and what the comanda prints.
+model DiningTable {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  roomId    String     @db.Uuid
+  room      DiningRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  label     String
+  seats     Int?
+  /// Out of service for now (moved, broken): kept in the room, not offered when taking orders.
+  isActive  Boolean    @default(true)
+  position  Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([roomId, label])
+  @@index([roomId, position])
+  @@map("dining_tables")
+}
+
 /* ============================================================== support & audit */
 
 model SupportTicket {

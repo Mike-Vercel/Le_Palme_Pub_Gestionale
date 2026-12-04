@@ -271,6 +271,36 @@ export const closureInput = z
     path: ["endsAt"],
   });
 
+/* ---------------------------------------------------------------- rooms and tables */
+
+const roomName = z
+  .string()
+  .trim()
+  .min(1, { error: "Dai un nome alla sala." })
+  .max(40, { error: "Al massimo 40 caratteri." });
+const tableLabel = z
+  .string()
+  .trim()
+  .min(1, { error: "Scrivi il numero o il nome del tavolo." })
+  .max(12, { error: "Al massimo 12 caratteri." });
+
+/** A new room, with its tables numbered 1…n. */
+export const diningRoomInput = z.object({
+  name: roomName,
+  tables: z.number().int().min(0).max(60, { error: "Al massimo 60 tavoli per sala." }).default(10),
+});
+
+export const diningRoomRenameInput = z.object({ name: roomName });
+
+/** One more table in a room: without a label it takes the next number. */
+export const diningTableAddInput = z.object({ label: tableLabel.optional() });
+
+export const diningTableInput = z.object({
+  label: tableLabel,
+  seats: z.number().int().min(1).max(40, { error: "Al massimo 40 posti." }).nullable().default(null),
+  isActive: z.boolean().default(true),
+});
+
 export const deliveryZoneInput = z
   .object({
     name: z.string().trim().min(2).max(60),

@@ -87,7 +87,9 @@ let cached: ServerEnv | null = null;
 
 export function env(): ServerEnv {
   if (cached) return cached;
-  const parsed = schema.safeParse({ ...process.env, APP_URL: resolveAppUrl() });
+  // "KEY=" (as .env.example lists them) means "not set": defaults and optional choices apply.
+  const given = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v?.trim()));
+  const parsed = schema.safeParse({ ...given, APP_URL: resolveAppUrl() });
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Invalid server environment:\n${issues}`);

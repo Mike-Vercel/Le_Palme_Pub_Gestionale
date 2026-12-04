@@ -23,6 +23,7 @@ export type Permission =
   | "staff:manage"
   | "audit:read"
   | "printing:manage"
+  | "tables:manage"
   | "rider:self";
 
 // DEVELOPER (who builds the site) can do everything the owner can.
@@ -49,6 +50,7 @@ const MATRIX: Record<Permission, readonly Role[]> = {
   "staff:manage": ["SUPER_ADMIN", "DEVELOPER"],
   "audit:read": ADMIN_AND_UP,
   "printing:manage": ADMIN_AND_UP,
+  "tables:manage": ADMIN_AND_UP,
   "rider:self": ["RIDER"],
 };
 

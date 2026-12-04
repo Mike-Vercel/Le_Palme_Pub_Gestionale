@@ -29,6 +29,7 @@ import type {
   AdminSupportTicketDTO,
   AdminZoneDTO,
   AnalyticsDTO,
+  DiningRoomDTO,
   AuditEntryDTO,
   AvailabilityPatchDTO,
   DashboardDTO,
@@ -68,6 +69,9 @@ import type {
   closureInput,
   couponInput,
   deliveryZoneInput,
+  diningRoomInput,
+  diningTableAddInput,
+  diningTableInput,
   loyaltyAdjustInput,
   loyaltyConfigInput,
   loyaltyRewardInput,
@@ -394,6 +398,22 @@ export function createApiClient(options: ApiClientOptions) {
         update: (id: string, input: AdminComboInput) =>
           request<AdminComboDTO>("PUT", `/admin/combos/${id}`, input),
         remove: (id: string) => request<{ ok: true }>("DELETE", `/admin/combos/${id}`),
+      },
+      /** Dining rooms and their tables ("Sale e tavoli"): every change answers with all the rooms. */
+      rooms: {
+        list: (signal?: AbortSignal) =>
+          request<{ rooms: DiningRoomDTO[] }>("GET", "/admin/rooms", undefined, { signal }),
+        create: (input: z.input<typeof diningRoomInput>) =>
+          request<{ rooms: DiningRoomDTO[] }>("POST", "/admin/rooms", input),
+        rename: (id: string, name: string) =>
+          request<{ rooms: DiningRoomDTO[] }>("PATCH", `/admin/rooms/${id}`, { name }),
+        remove: (id: string) => request<{ rooms: DiningRoomDTO[] }>("DELETE", `/admin/rooms/${id}`),
+        reorder: (ids: string[]) => request<{ rooms: DiningRoomDTO[] }>("PUT", "/admin/rooms/order", { ids }),
+        addTable: (roomId: string, input: z.input<typeof diningTableAddInput> = {}) =>
+          request<{ rooms: DiningRoomDTO[] }>("POST", `/admin/rooms/${roomId}/tables`, input),
+        updateTable: (id: string, input: z.input<typeof diningTableInput>) =>
+          request<{ rooms: DiningRoomDTO[] }>("PATCH", `/admin/tables/${id}`, input),
+        removeTable: (id: string) => request<{ rooms: DiningRoomDTO[] }>("DELETE", `/admin/tables/${id}`),
       },
       catalog: {
         get: () => request<AdminCatalogDTO>("GET", "/admin/catalog"),

@@ -30,8 +30,9 @@ e la mascotte approvata. I dettagli del nuovo seed sono in [packages/db/README.m
 | Percorso | Per chi | Cosa |
 | --- | --- | --- |
 | `/login` | personale | Accesso con e-mail e password. Gli account si creano solo da Team. |
-| `/admin` | staff e admin | Dashboard, ordini, menu, combo, orari, impostazioni, stampanti, statistiche, team, registro. Installabile come app. |
+| `/admin` | staff e admin | Dashboard, ordini, menu, combo, sale e tavoli, orari, impostazioni, stampanti, statistiche, team, registro. Installabile come app. |
 | `/admin/cucina` | sala e cucina | Ordini in tempo reale: suoni, tempi di preparazione, escalation degli ordini in attesa. |
+| `/admin/sale` | admin | Sale e tavoli: Sala 1, Le Palme e Ingresso, 10 tavoli ciascuna (numerati 1–10). Si rinominano, si aggiungono, si segnano i posti o si mettono fuori uso. |
 | `/admin/stampanti` | admin | Stampanti del bancone e della pizzeria, servizio di stampa nel locale. |
 | `/api/v1/admin/*` | gestionale | API del gestionale; `/api/v1/print-agent/sync` per il servizio di stampa. |
 | `/dev/outbox` | sviluppo | E-mail inviate in locale (inviti e reset password). Disattivata in produzione. |

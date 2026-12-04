@@ -4,6 +4,7 @@ import { can, type Permission } from "@lepalme/domain";
 import type { Role } from "@lepalme/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Armchair,
   ChartColumn,
   ChefHat,
   Clock,
@@ -69,6 +70,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/admin/menu", label: "Menu", icon: UtensilsCrossed, permission: "catalog:availability" },
       { href: "/admin/combo", label: "Combo", icon: Layers, permission: "catalog:availability" },
+      { href: "/admin/sale", label: "Sale e tavoli", icon: Armchair, permission: "tables:manage" },
       { href: "/admin/orari", label: "Orari e chiusure", icon: Clock, permission: "hours:edit" },
       { href: "/admin/impostazioni", label: "Impostazioni", icon: Settings, permission: "settings:edit" },
       {
