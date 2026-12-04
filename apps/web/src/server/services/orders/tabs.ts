@@ -175,8 +175,7 @@ export async function lockTab(tx: Tx, tabId: string) {
 async function lockOpenTab(tx: Tx, tabId: string) {
   const tab = await lockTab(tx, tabId);
   if (!tab) throw new AppError("NOT_FOUND", "Conto non trovato.");
-  if (tab.closedAt)
-    throw new AppError("CONFLICT", "Questo conto è già stato chiuso. Ricarica la pagina.");
+  if (tab.closedAt) throw new AppError("CONFLICT", "Questo conto è già stato chiuso. Ricarica la pagina.");
   return tab;
 }
 
@@ -320,14 +319,21 @@ export async function renameTab(
   return getTab(tabId);
 }
 
+/**
+ * Table to takeaway or takeaway to table: no "SPOSTATO" ticket for now. The owner put it on hold
+ * on 2026-12-05 and will decide later whether it is needed. A change of table still prints one.
+ * Set to true to print these moves too.
+ */
+const PRINT_TABLE_TAKEAWAY_MOVES = false;
+
 export type TabMove =
   | { mode: "TABLE"; tableId: string; covers?: number | undefined }
   | { mode: "TAKEAWAY"; customerName: string | null };
 
 /**
  * Customers who move: a takeaway that sits down at a table, a table that takes it away, a change of
- * table. Their comande follow them, and the stations that already printed them get a "SPOSTATO"
- * ticket so the pizzas are served (or boxed) in the right place.
+ * table. Their comande follow them. On a change of table the stations that already printed them get
+ * a "SPOSTATO" ticket, so the pizzas are served at the right table (see PRINT_TABLE_TAKEAWAY_MOVES).
  */
 export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Promise<TabDetailDTO> {
   const agentIds = await db.$transaction(async (tx) => {
@@ -393,7 +399,8 @@ export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Prom
       await chargeCovers(tx, tabId, 0);
     }
 
-    const agents = await queueTabMoved(tx, tabId, from);
+    const kindChanged = (move.mode === "TABLE") !== (tab.kind === "TABLE");
+    const agents = kindChanged && !PRINT_TABLE_TAKEAWAY_MOVES ? [] : await queueTabMoved(tx, tabId, from);
     await audit(
       {
         actor,
@@ -425,7 +432,11 @@ export async function closeTab(tabId: string, payment: TabCloseInput, actor: Vie
     });
     const totalCents = totals._sum.totalCents ?? 0;
     const cash =
-      payment.method === "CASH" ? totalCents : payment.method === "CARD" ? 0 : Math.min(payment.cashCents, totalCents);
+      payment.method === "CASH"
+        ? totalCents
+        : payment.method === "CARD"
+          ? 0
+          : Math.min(payment.cashCents, totalCents);
     if (payment.method === "SPLIT" && payment.cashCents >= totalCents)
       throw new AppError("VALIDATION_FAILED", "In contanti c'è già tutto il conto: scegli «Contanti».", {
         fieldErrors: { cashCents: ["Meno del totale del conto."] },
@@ -499,7 +510,13 @@ export async function reopenTab(tabId: string, actor: Viewer): Promise<TabDetail
     }
     await tx.tab.update({
       where: { id: tabId },
-      data: { closedAt: null, closedById: null, closedByName: null, paidCashCents: null, paidCardCents: null },
+      data: {
+        closedAt: null,
+        closedById: null,
+        closedByName: null,
+        paidCashCents: null,
+        paidCardCents: null,
+      },
     });
     await audit({ actor, action: "tab.reopened", entityType: "Tab", entityId: tabId }, tx);
   });

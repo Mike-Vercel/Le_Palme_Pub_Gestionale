@@ -12,13 +12,20 @@ import { admin, deviceHeaders, expect, ORIGIN, signInApi, staff, test } from "..
  * and pizzas).
  *  - a table keeps its bill: every addition prints, marked "AGGIUNTA";
  *  - a takeaway prints its first comanda; an addition prints only with something to prepare;
- *  - a takeaway that sits down moves to a table (the stations get "SPOSTATO");
+ *  - a takeaway that sits down moves to a table (nothing prints, on hold), a change of table prints
+ *    "SPOSTATO" at the stations;
  *  - bills are paid cash, card or both; the "chiusura" reports and prints the day at the bancone.
  */
 
 const json = { "Content-Type": "application/json", Origin: ORIGIN };
 const SCRIPT = path.resolve(__dirname, "../../public/stampa/lepalme-stampa.mjs");
-const FOOD = ["Stuzzicheria fredda", "Stuzzicheria calda", "Pizze classiche", "Pizze speciali", "Pizze con bufala"];
+const FOOD = [
+  "Stuzzicheria fredda",
+  "Stuzzicheria calda",
+  "Pizze classiche",
+  "Pizze speciali",
+  "Pizze con bufala",
+];
 
 type Res = Awaited<ReturnType<APIRequestContext["get"]>>;
 async function ok<T>(res: Res): Promise<T> {
@@ -65,7 +72,8 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     for (const fake of fakes) await fake.close();
     if (ids) {
       await signInApi(request, admin());
-      for (const id of ids.printerIds) await request.delete(`/api/v1/admin/printing/printers/${id}`, { headers: json });
+      for (const id of ids.printerIds)
+        await request.delete(`/api/v1/admin/printing/printers/${id}`, { headers: json });
       await request.delete(`/api/v1/admin/printing/agents/${ids.agentId}`, { headers: json });
     }
     if (dir) fs.rmSync(dir, { recursive: true, force: true });
@@ -95,7 +103,9 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     // Bills left open by earlier runs are closed: every run starts with free tables.
     const before = await ok<{ tabs: Tab[] }>(await request.get("/api/v1/admin/tabs"));
     for (const t of before.tabs)
-      await ok(await request.post(`/api/v1/admin/tabs/${t.id}/close`, { data: { method: "CASH" }, headers: json }));
+      await ok(
+        await request.post(`/api/v1/admin/tabs/${t.id}/close`, { data: { method: "CASH" }, headers: json }),
+      );
 
     // Print computer and the two stations.
     const created = await ok<{ token: string; agent: { id: string } }>(
@@ -138,9 +148,10 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     });
     await expect
       .poll(async () => {
-        const o = await ok<{ agents: { id: string; state: string }[]; printers: { id: string; status: string }[] }>(
-          await request.get("/api/v1/admin/printing"),
-        );
+        const o = await ok<{
+          agents: { id: string; state: string }[];
+          printers: { id: string; status: string }[];
+        }>(await request.get("/api/v1/admin/printing"));
         return [
           o.agents.find((a) => a.id === created.agent.id)?.state,
           ...[barPrinter.id, pizzaPrinter.id].map((id) => o.printers.find((p) => p.id === id)?.status),
@@ -154,7 +165,10 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     await signInApi(waiter, staff());
     const send = (data: Record<string, unknown>) =>
       waiter
-        .post("/api/v1/admin/orders", { data: { idempotencyKey: `e2e-${crypto.randomUUID()}`, ...data }, headers: json })
+        .post("/api/v1/admin/orders", {
+          data: { idempotencyKey: `e2e-${crypto.randomUUID()}`, ...data },
+          headers: json,
+        })
         .then((r) => ok<Result>(r));
 
     // ---- Table 8: first comanda, then an addition: both print, the second as "AGGIUNTA".
@@ -183,7 +197,8 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     await expect.poll(atBar, { timeout: 20_000 }).toContain(`#${addition.number}`);
     await expect.poll(atPizzeria, { timeout: 20_000 }).toContain(`#${addition.number}`);
     const barAddition = atBar().slice(atBar().lastIndexOf("BANCONE"));
-    for (const part of ["AGGIUNTA", "TOTALE TAVOLO", "Napoli", "Coca Cola"]) expect(barAddition).toContain(part);
+    for (const part of ["AGGIUNTA", "TOTALE TAVOLO", "Napoli", "Coca Cola"])
+      expect(barAddition).toContain(part);
     expect(atPizzeria().slice(atPizzeria().lastIndexOf("PIZZERIA"))).toContain("AGGIUNTA");
 
     // The waiter sees the open table with both comande.
@@ -194,10 +209,23 @@ test.describe("Conti aperti e chiusura di giornata", () => {
 
     // ---- A takeaway without a name: the first comanda prints; a drink added later does not; a pizza does.
     const takeaway = await send({ mode: "TAKEAWAY", lines: [{ productId: margherita.id, quantity: 1 }] });
-    expect(takeaway).toMatchObject({ sequence: 1, tabKind: "TAKEAWAY", label: `Asporto ${takeaway.number}`, printers: 2 });
-    const drink = await send({ mode: "TAKEAWAY", tabId: takeaway.tabId, lines: [{ productId: coca.id, quantity: 2 }] });
+    expect(takeaway).toMatchObject({
+      sequence: 1,
+      tabKind: "TAKEAWAY",
+      label: `Asporto ${takeaway.number}`,
+      printers: 2,
+    });
+    const drink = await send({
+      mode: "TAKEAWAY",
+      tabId: takeaway.tabId,
+      lines: [{ productId: coca.id, quantity: 2 }],
+    });
     expect(drink).toMatchObject({ sequence: 2, tabId: takeaway.tabId, printers: 0 });
-    const pizza = await send({ mode: "TAKEAWAY", tabId: takeaway.tabId, lines: [{ productId: napoli.id, quantity: 1 }] });
+    const pizza = await send({
+      mode: "TAKEAWAY",
+      tabId: takeaway.tabId,
+      lines: [{ productId: napoli.id, quantity: 1 }],
+    });
     expect(pizza).toMatchObject({ sequence: 3, printers: 2 });
     await expect.poll(atBar, { timeout: 20_000 }).toContain(`#${pizza.number}`);
     await expect.poll(atPizzeria, { timeout: 20_000 }).toContain(`#${pizza.number}`);
@@ -219,6 +247,18 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     expect(moved).toMatchObject({ kind: "TABLE", label: "Sala 1 · Tavolo 9", covers: 2, comande: 3 });
     // Coperto on its first comanda, added to the bill.
     expect(moved.orders![0]!.serviceFeeCents).toBe(2 * menu.coverChargeCents);
+    // Takeaway to table prints nothing (on hold until the owner decides).
+    await new Promise((r) => setTimeout(r, 3_000));
+    expect(atBar()).not.toContain("SPOSTATO");
+    expect(atPizzeria()).not.toContain("SPOSTATO");
+    // A change of table does print: the pizzas go to the new table.
+    const changed = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${takeaway.tabId}/move`, {
+        data: { mode: "TABLE", tableId: table("7").id },
+        headers: json,
+      }),
+    );
+    expect(changed).toMatchObject({ kind: "TABLE", label: "Sala 1 · Tavolo 7", covers: 2 });
     await expect.poll(atBar, { timeout: 20_000 }).toContain("SPOSTATO");
     await expect.poll(atPizzeria, { timeout: 20_000 }).toContain("SPOSTATO");
     expect(atPizzeria().slice(atPizzeria().lastIndexOf("SPOSTATO"))).toContain("Servire al tavolo.");
@@ -240,11 +280,17 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     // Closed by mistake: reopened, then paid in cash.
     await ok(await waiter.post(`/api/v1/admin/tabs/${first.tabId}/reopen`, { headers: json }));
     const cash = await ok<Tab>(
-      await waiter.post(`/api/v1/admin/tabs/${first.tabId}/close`, { data: { method: "CASH" }, headers: json }),
+      await waiter.post(`/api/v1/admin/tabs/${first.tabId}/close`, {
+        data: { method: "CASH" },
+        headers: json,
+      }),
     );
     expect(cash).toMatchObject({ paidCashCents: four.totalCents, paidCardCents: 0 });
     const card = await ok<Tab>(
-      await waiter.post(`/api/v1/admin/tabs/${takeaway.tabId}/close`, { data: { method: "CARD" }, headers: json }),
+      await waiter.post(`/api/v1/admin/tabs/${takeaway.tabId}/close`, {
+        data: { method: "CARD" },
+        headers: json,
+      }),
     );
     expect(card).toMatchObject({ paidCashCents: 0, paidCardCents: moved.totalCents });
     const after = await ok<{ tabs: Tab[] }>(await waiter.get("/api/v1/admin/tabs"));
@@ -267,20 +313,30 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     expect(screen.current.comande).toBeGreaterThanOrEqual(5);
 
     // A bill still open blocks the closure until it is confirmed.
-    const late = await send({ mode: "TABLE", tableId: table("10").id, lines: [{ productId: coca.id, quantity: 1 }] });
+    const late = await send({
+      mode: "TABLE",
+      tableId: table("10").id,
+      lines: [{ productId: coca.id, quantity: 1 }],
+    });
     const blocked = await request.post("/api/v1/admin/day-close", { data: {}, headers: json });
     expect(blocked.status()).toBe(409);
-    expect(((await blocked.json()) as { error: { fieldErrors?: Record<string, string[]> } }).error.fieldErrors?.force).toBeTruthy();
-    const closed = await ok<{ close: { id: string; number: number; report: { stillOpen: { labels: string[] } } }; printers: number }>(
-      await request.post("/api/v1/admin/day-close", { data: { force: true }, headers: json }),
-    );
+    expect(
+      ((await blocked.json()) as { error: { fieldErrors?: Record<string, string[]> } }).error.fieldErrors
+        ?.force,
+    ).toBeTruthy();
+    const closed = await ok<{
+      close: { id: string; number: number; report: { stillOpen: { labels: string[] } } };
+      printers: number;
+    }>(await request.post("/api/v1/admin/day-close", { data: { force: true }, headers: json }));
     expect(closed.printers).toBe(1);
     expect(closed.close.report.stillOpen.labels).toContain("Sala 1 · Tavolo 10");
     await expect.poll(atBar, { timeout: 20_000 }).toContain("CHIUSURA DI GIORNATA");
     expect(atBar()).toContain(`Chiusura n. ${closed.close.number}`);
     expect(atPizzeria()).not.toContain("CHIUSURA DI GIORNATA");
     // Nothing new since: nothing to close.
-    expect((await request.post("/api/v1/admin/day-close", { data: { force: true }, headers: json })).status()).toBe(409);
+    expect(
+      (await request.post("/api/v1/admin/day-close", { data: { force: true }, headers: json })).status(),
+    ).toBe(409);
     const history = await ok<{ history: { id: string }[]; current: { comande: number } }>(
       await request.get("/api/v1/admin/day-close"),
     );
@@ -289,7 +345,12 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     await ok(await request.post(`/api/v1/admin/day-close/${closed.close.id}/print`, { headers: json }));
     await expect.poll(atBar, { timeout: 20_000 }).toContain("* COPIA *");
 
-    await ok(await waiter.post(`/api/v1/admin/tabs/${late.tabId}/close`, { data: { method: "CASH" }, headers: json }));
+    await ok(
+      await waiter.post(`/api/v1/admin/tabs/${late.tabId}/close`, {
+        data: { method: "CASH" },
+        headers: json,
+      }),
+    );
     await waiter.dispose();
   });
 });

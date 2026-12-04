@@ -533,8 +533,12 @@ function MovePanel({
       ),
     onSuccess: (next) => {
       haptics.success();
+      // Only a change of table prints "SPOSTATO"; table to takeaway and back prints nothing for now.
+      const sameKind = (next.kind === "TABLE") === (tab.kind === "TABLE");
       toast.success(`Spostato: ${next.label}`, {
-        description: "Le postazioni che avevano già stampato ricevono il biglietto «SPOSTATO».",
+        description: sameKind
+          ? "Le postazioni che avevano già stampato ricevono il biglietto «SPOSTATO»."
+          : "Non si stampa niente: avvisa tu la cucina se serve.",
       });
       onDone(next);
     },
