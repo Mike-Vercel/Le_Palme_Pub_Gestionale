@@ -1084,15 +1084,6 @@ function ComandaPanel({
                       value={line.quantity}
                       onChange={(q) => setQuantity(line.key, q)}
                     />
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setQuantity(line.key, line.quantity * 2)}
-                      disabled={line.quantity * 2 > MAX_QUANTITY}
-                      aria-label={`Raddoppia: ${line.quantity * 2}`}
-                    >
-                      ×2
-                    </Button>
                     <Button size="sm" variant="ghost" className="ml-auto" onClick={() => onEdit(line.key)}>
                       <Pencil className="size-4" /> Modifica
                     </Button>
