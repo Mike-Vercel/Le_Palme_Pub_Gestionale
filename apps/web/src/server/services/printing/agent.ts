@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { upcomingWindows } from "@lepalme/domain";
 import { printerModel } from "@lepalme/printing";
 import type { PrintAgent, Printer, PrinterStatus } from "@lepalme/db";
 import { z } from "zod";
@@ -9,7 +8,6 @@ import { audit } from "../../audit";
 import { AppError } from "../../errors";
 import { logger } from "../../logger";
 import { hub, publish } from "../../realtime/bus";
-import { getRestaurantConfig, toScheduleConfig } from "../restaurant";
 import { renderJob } from "./render";
 
 /**
@@ -77,9 +75,6 @@ const LONG_POLL_MS = 25_000;
  * it fully awake instead (see keepPrintersAwake).
  */
 export const STANDBY_MS = 60_000;
-/** Fully awake from this long before opening to this long after closing. */
-const LIVE_BEFORE_OPEN_MS = 60 * 60_000;
-const LIVE_AFTER_CLOSE_MS = 45 * 60_000;
 /** Fully awake for a while after the service starts (installation, first test print). */
 const LIVE_AFTER_START_MS = 30 * 60_000;
 /** Order tickets not printed within this time are given up (the kitchen has moved on). */
@@ -469,25 +464,14 @@ async function claimJobs(agentId: string, printers: Printer[], now: Date) {
   return jobs;
 }
 
-/** Opening windows of today and tomorrow (delivery and pickup together). */
-async function serviceWindows(now: Date) {
-  const config = await getRestaurantConfig();
-  const schedule = toScheduleConfig(config);
-  return [
-    ...upcomingWindows(schedule, "DELIVERY", now, 2),
-    ...upcomingWindows(schedule, "PICKUP", now, 2),
-  ].sort((a, b) => a.start.getTime() - b.start.getTime());
-}
-
-/** Restaurant open, about to open or just closed. */
-export async function isServiceTime(now = new Date()): Promise<{ live: boolean; nextLiveAt: Date | null }> {
-  const windows = await serviceWindows(now);
-  const t = now.getTime();
-  const live = windows.some(
-    (w) => t >= w.start.getTime() - LIVE_BEFORE_OPEN_MS && t <= w.end.getTime() + LIVE_AFTER_CLOSE_MS,
-  );
-  const next = windows.find((w) => w.start.getTime() - LIVE_BEFORE_OPEN_MS > t);
-  return { live, nextLiveAt: next ? new Date(next.start.getTime() - LIVE_BEFORE_OPEN_MS) : null };
+/**
+ * "In servizio": someone is using the gestionale, or a print was just asked for, so the print
+ * computers are fully awake. The pub keeps no opening hours here (no online orders): staff in the
+ * app are the only sign that it is working, late nights included.
+ */
+export async function isServiceTime(now = new Date()): Promise<{ live: boolean }> {
+  const awake = await db.printAgent.count({ where: { revokedAt: null, wakeUntil: { gt: now } } });
+  return { live: awake > 0 };
 }
 
 async function agentMode(agent: PrintAgent, printerIds: string[], now: Date) {
@@ -504,8 +488,7 @@ async function agentMode(agent: PrintAgent, printerIds: string[], now: Date) {
     select: { notBefore: true },
   });
   if (waiting) return { live: true, delayMs: Math.max(0, Math.min(60_000, waiting.notBefore.getTime() - t)) };
-  const untilLive = service.nextLiveAt ? service.nextLiveAt.getTime() - t : STANDBY_MS;
-  return { live: false, delayMs: Math.max(60_000, Math.min(STANDBY_MS, untilLive)) };
+  return { live: false, delayMs: STANDBY_MS };
 }
 
 /**

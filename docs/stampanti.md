@@ -28,10 +28,11 @@ altre stampanti termiche ESC/POS si possono aggiungere.
     database.
   - Il servizio locale tiene un registro delle comande già stampate. Se l'esito non arriva a
     Le Palme Pub (per esempio la rete cade dopo la stampa), la comanda non viene ristampata.
-- **Stampa immediata.** Durante l'orario di servizio (da 60 minuti prima dell'apertura a 45
-  minuti dopo la chiusura) il servizio resta in attesa e la comanda esce in meno di un secondo.
-  A locale chiuso controlla ogni 15 minuti, così il database può spegnersi. Una stampa di prova
-  o una ristampa chiesta dal gestionale lo tiene sveglio per 15 minuti.
+- **Stampa immediata.** Il pub non usa orari di apertura nel gestionale (niente ordini online).
+  Finché qualcuno usa il gestionale, e per 20 minuti dopo, il servizio resta in attesa e la
+  comanda esce in meno di un secondo. Lo stesso succede per 15 minuti dopo una stampa di prova o
+  una ristampa. Se nessuno lo usa, il servizio controlla ogni minuto. La sera il computer del
+  locale si spegne, e così anche il database può spegnersi.
 - **Stato della stampante.** Il servizio chiede alla stampante lo stato in tempo reale (comandi
   DLE EOT): carta finita o quasi, coperchio aperto, errore, irraggiungibile. Senza carta la
   comanda non viene mandata: resta in attesa ed esce da sola, entro pochi secondi da quando

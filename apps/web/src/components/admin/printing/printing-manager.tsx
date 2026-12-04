@@ -115,10 +115,15 @@ function errorMessage(e: unknown) {
 
 /* ------------------------------------------------------------------ print computers */
 
+/** "minuto", "5 minuti". */
+function everyMinutes(n: number): string {
+  return n === 1 ? "minuto" : `${n} minuti`;
+}
+
 function AgentState({ agent, standbyMinutes }: { agent: PrintAgentDTO; standbyMinutes: number }) {
   const map = {
     online: { tone: "success", text: "Collegato" },
-    standby: { tone: "warning", text: `Locale chiuso: controlla ogni ${standbyMinutes} min` },
+    standby: { tone: "warning", text: `In attesa: controlla ogni ${everyMinutes(standbyMinutes)}` },
     offline: { tone: "danger", text: "Non risponde" },
     never: { tone: "neutral", text: "Da installare" },
   } as const;
@@ -539,7 +544,7 @@ export function PrintingManager({ initial, timeZone }: { initial: PrintingOvervi
           agent?.state === "online"
             ? `Tra pochi secondi esce da ${p.name}.`
             : agent?.state === "standby"
-              ? `Il computer è in attesa (locale chiuso): la prova esce entro ${data.standbyMinutes} minuti. Per averla subito riavvia il computer di stampa.`
+              ? `Il computer è in attesa: la prova esce entro ${data.standbyMinutes === 1 ? "un minuto" : `${data.standbyMinutes} minuti`}.`
               : "Il computer di stampa non risponde: la prova uscirà appena si collega.",
       });
     },
@@ -669,8 +674,8 @@ export function PrintingManager({ initial, timeZone }: { initial: PrintingOvervi
           title="Stampanti"
           description={
             data.live
-              ? "Locale aperto: le comande escono appena accetti l'ordine."
-              : `Locale chiuso: i computer di stampa controllano ogni ${data.standbyMinutes} minuti. Durante il servizio la stampa è immediata.`
+              ? "In servizio: le comande escono subito."
+              : `Nessuno sta usando il gestionale: i computer di stampa controllano ogni ${everyMinutes(data.standbyMinutes)}. Appena qualcuno lo apre, la stampa torna immediata.`
           }
         >
           {data.printers.length === 0 ? (
