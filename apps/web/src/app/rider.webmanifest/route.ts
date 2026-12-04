@@ -2,7 +2,7 @@
 export function GET() {
   return Response.json(
     {
-      name: "DIMSUM Rider",
+      name: "Le Palme Rider",
       short_name: "Rider",
       id: "/rider",
       start_url: "/rider",

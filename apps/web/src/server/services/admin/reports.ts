@@ -1,6 +1,6 @@
 import "server-only";
-import type { AnalyticsDTO, DashboardDTO } from "@dimsum/types";
-import { isAcceptableNow } from "@dimsum/domain";
+import type { AnalyticsDTO, DashboardDTO } from "@lepalme/types";
+import { isAcceptableNow } from "@lepalme/domain";
 import { db, Prisma } from "../../db";
 import { computeServiceStatus, loadLiveLoad, loadRestaurantConfig } from "../restaurant";
 import { adminOrderInclude, REAL_ORDER, toAdminListItem } from "./orders";

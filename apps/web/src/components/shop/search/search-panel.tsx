@@ -1,7 +1,7 @@
 "use client";
 
-import { buildSearchIndex, formatEuro, searchIndex } from "@dimsum/domain";
-import type { ProductDTO } from "@dimsum/types";
+import { buildSearchIndex, formatEuro, searchIndex } from "@lepalme/domain";
+import type { ProductDTO } from "@lepalme/types";
 import { ArrowLeft, Clock, Search, SearchX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chip } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { AddButton } from "../add-button";
 import { FoodImage } from "../food-image";
 import { useStorefront } from "../product-sheet/context";
 
-const RECENT_KEY = "dimsum.recent-searches";
+const RECENT_KEY = "lepalme.recent-searches";
 
 function readRecent(): string[] {
   try {

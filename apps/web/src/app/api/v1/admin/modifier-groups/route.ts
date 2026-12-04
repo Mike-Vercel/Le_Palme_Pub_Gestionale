@@ -1,4 +1,4 @@
-import { modifierGroupInput } from "@dimsum/validation";
+import { modifierGroupInput } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { saveModifierGroup } from "@/server/services/admin/catalog";
 

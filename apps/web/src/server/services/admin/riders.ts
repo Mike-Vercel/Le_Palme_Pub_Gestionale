@@ -1,6 +1,6 @@
 import "server-only";
-import type { AdminRiderDTO } from "@dimsum/types";
-import type { riderInput } from "@dimsum/validation";
+import type { AdminRiderDTO } from "@lepalme/types";
+import type { riderInput } from "@lepalme/validation";
 import type { z } from "zod";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";

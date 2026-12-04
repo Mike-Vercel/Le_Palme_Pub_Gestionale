@@ -1,4 +1,4 @@
-import { riderAvailabilityInput } from "@dimsum/validation";
+import { riderAvailabilityInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { setRiderOnline } from "@/server/services/rider";
 

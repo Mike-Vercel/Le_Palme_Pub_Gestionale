@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { AdminZoneDTO, DeliveryZoneType, GeoPoint } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { AdminZoneDTO, DeliveryZoneType, GeoPoint } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";

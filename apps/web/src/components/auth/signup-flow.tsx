@@ -1,7 +1,7 @@
 "use client";
 
-import type { DeliveryQuoteDTO } from "@dimsum/types";
-import { email as emailSchema } from "@dimsum/validation";
+import type { DeliveryQuoteDTO } from "@lepalme/types";
+import { email as emailSchema } from "@lepalme/validation";
 import { ArrowLeft, Mail, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -216,8 +216,13 @@ export function SignupFlow({ google, apple }: { google: ProviderButton; apple: b
       ) : null}
 
       {step === "start" ? (
-        <div className="space-y-4 auth-step">
-          <SocialButtons google={google} apple={apple} callbackURL={destination} googleLabel="Registrati con Google" />
+        <div className="auth-step space-y-4">
+          <SocialButtons
+            google={google}
+            apple={apple}
+            callbackURL={destination}
+            googleLabel="Registrati con Google"
+          />
           {google !== "off" || apple ? <Divider label="oppure" /> : null}
           <Button size="xl" block variant="secondary" className="h-14" onClick={() => go("email")}>
             <Mail className="size-5" /> Continua con e-mail
@@ -230,7 +235,7 @@ export function SignupFlow({ google, apple }: { google: ProviderButton; apple: b
 
       {step === "email" ? (
         <form
-          className="space-y-4 auth-step"
+          className="auth-step space-y-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -281,8 +286,12 @@ export function SignupFlow({ google, apple }: { google: ProviderButton; apple: b
               </p>
             ) : null}
             <label className="flex cursor-pointer items-start gap-3 text-body-sm text-fg-muted">
-              <Checkbox checked={marketing} onCheckedChange={(v) => setMarketing(v === true)} className="mt-0.5" />
-              <span>Voglio ricevere via e-mail offerte e novità di DIMSUM (facoltativo).</span>
+              <Checkbox
+                checked={marketing}
+                onCheckedChange={(v) => setMarketing(v === true)}
+                className="mt-0.5"
+              />
+              <span>Voglio ricevere via e-mail offerte e novità di Le Palme Pub (facoltativo).</span>
             </label>
           </div>
           {failure ? <InlineAlert tone="danger" title={failure} /> : null}
@@ -294,7 +303,7 @@ export function SignupFlow({ google, apple }: { google: ProviderButton; apple: b
 
       {step === "code" ? (
         <form
-          className="space-y-5 auth-step"
+          className="auth-step space-y-5"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -347,7 +356,7 @@ export function SignupFlow({ google, apple }: { google: ProviderButton; apple: b
 
       {step === "profile" ? (
         <form
-          className="space-y-4 auth-step"
+          className="auth-step space-y-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -372,7 +381,12 @@ export function SignupFlow({ google, apple }: { google: ProviderButton; apple: b
             </Field>
             <Field label="Cognome" error={errors.lastName}>
               {(p) => (
-                <Input {...p} autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                <Input
+                  {...p}
+                  autoComplete="family-name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                />
               )}
             </Field>
           </div>
@@ -399,17 +413,24 @@ export function SignupFlow({ google, apple }: { google: ProviderButton; apple: b
       ) : null}
 
       {step === "address" ? (
-        <div className="space-y-4 auth-step">
+        <div className="auth-step space-y-4">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
               <MapPin className="size-5" />
             </span>
             <div>
               <h2 className="text-title font-extrabold">Dove ti portiamo il cibo?</h2>
-              <p className="text-body-sm text-fg-muted">Via, civico, CAP: lo salviamo per i prossimi ordini.</p>
+              <p className="text-body-sm text-fg-muted">
+                Via, civico, CAP: lo salviamo per i prossimi ordini.
+              </p>
             </div>
           </div>
-          <AddressPicker embedded initial={null} confirmLabel="Salva indirizzo" onConfirm={(a, q) => void saveAddress(a, q)} />
+          <AddressPicker
+            embedded
+            initial={null}
+            confirmLabel="Salva indirizzo"
+            onConfirm={(a, q) => void saveAddress(a, q)}
+          />
           <Button variant="ghost" block onClick={() => void finish(`Benvenuto, ${firstName.trim()}!`)}>
             Salta per ora
           </Button>

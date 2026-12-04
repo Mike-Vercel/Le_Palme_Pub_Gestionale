@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createDimsumMascot, type MascotModel } from "./model";
+import { createLePalmeMascot, type MascotModel } from "./model";
 
 /**
  * Animation rig over the rigid-part mascot: shoulder, hip and neck pivots plus a pose function.
@@ -81,7 +81,7 @@ function pivotAt(target: THREE.Object3D, at: THREE.Vector3): THREE.Group {
 }
 
 export function createMascotRig(): MascotRig {
-  const model: MascotModel = createDimsumMascot();
+  const model: MascotModel = createLePalmeMascot();
   const g = (id: string) => model.parts.find((p) => p.id === id)!.group;
 
   // Body: everything rotates around the feet for sway, and squashes from the ground up.

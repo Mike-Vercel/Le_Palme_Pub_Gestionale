@@ -1,6 +1,6 @@
 "use client";
 
-import { email as emailSchema } from "@dimsum/validation";
+import { email as emailSchema } from "@lepalme/validation";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";

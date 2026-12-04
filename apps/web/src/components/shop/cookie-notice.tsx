@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 
-const KEY = "dimsum.cookie-notice";
+const KEY = "lepalme.cookie-notice";
 const noop = () => () => {};
 
 function seen(): boolean {

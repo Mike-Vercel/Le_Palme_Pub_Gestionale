@@ -1,4 +1,4 @@
-import { isActive } from "@dimsum/domain";
+import { isActive } from "@lepalme/domain";
 import { Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { BackButton } from "@/components/ui/back-button";

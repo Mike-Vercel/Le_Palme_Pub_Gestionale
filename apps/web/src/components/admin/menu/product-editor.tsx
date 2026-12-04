@@ -1,14 +1,14 @@
 "use client";
 
-import { ALLERGEN_LABELS, PRODUCT_TAG_LABELS, SPICY_LEVEL_LABELS } from "@dimsum/domain";
+import { ALLERGEN_LABELS, PRODUCT_TAG_LABELS, SPICY_LEVEL_LABELS } from "@lepalme/domain";
 import {
   ALLERGENS,
   type Allergen,
   type AdminCatalogDTO,
   type AdminProductDTO,
   type ProductTag,
-} from "@dimsum/types";
-import type { ProductInput } from "@dimsum/validation";
+} from "@lepalme/types";
+import type { ProductInput } from "@lepalme/validation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Plus, Trash2, X } from "lucide-react";
 import Image from "next/image";

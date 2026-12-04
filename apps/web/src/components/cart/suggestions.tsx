@@ -1,6 +1,6 @@
 "use client";
 
-import { formatEuro, isAvailableNow, suggestProducts } from "@dimsum/domain";
+import { formatEuro, isAvailableNow, suggestProducts } from "@lepalme/domain";
 import { AddButton } from "@/components/shop/add-button";
 import { FoodImage } from "@/components/shop/food-image";
 import { useStorefront } from "@/components/shop/product-sheet/context";

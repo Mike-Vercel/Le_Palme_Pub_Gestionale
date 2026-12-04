@@ -3,7 +3,7 @@
  * (Europe/Rome), so DST changes and server timezone never shift a service window.
  */
 import { TZDate } from "@date-fns/tz";
-import type { FulfillmentType } from "@dimsum/types";
+import type { FulfillmentType } from "@lepalme/types";
 
 export interface WeeklyRange {
   /** ISO weekday: 1 = Monday … 7 = Sunday. */

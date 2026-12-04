@@ -1,6 +1,6 @@
 "use client";
 
-import { haversineMeters } from "@dimsum/domain";
+import { haversineMeters } from "@lepalme/domain";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "../api";
 

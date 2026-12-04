@@ -1,6 +1,6 @@
 import "server-only";
-import { nextTier, pointsForOrder, pointsToReverse, tierFor } from "@dimsum/domain";
-import type { CouponPublicDTO, LoyaltySummaryDTO } from "@dimsum/types";
+import { nextTier, pointsForOrder, pointsToReverse, tierFor } from "@lepalme/domain";
+import type { CouponPublicDTO, LoyaltySummaryDTO } from "@lepalme/types";
 import { db } from "../db";
 import { AppError } from "../errors";
 import { newPublicId } from "../ids";

@@ -25,12 +25,12 @@ export function createDatabase(options: CreateDatabaseOptions = {}): Database {
   });
 }
 
-const globalForDb = globalThis as unknown as { __dimsumDb?: Database };
+const globalForDb = globalThis as unknown as { __lepalmeDb?: Database };
 
 /** Process-wide client, reused across hot reloads in development. */
 export function getDb(): Database {
-  if (!globalForDb.__dimsumDb) globalForDb.__dimsumDb = createDatabase();
-  return globalForDb.__dimsumDb;
+  if (!globalForDb.__lepalmeDb) globalForDb.__lepalmeDb = createDatabase();
+  return globalForDb.__lepalmeDb;
 }
 
 /**

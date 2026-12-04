@@ -1,7 +1,7 @@
 /**
  * Transactional e-mail templates (Italian). Marketing e-mails are never sent from here.
  */
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { html, htmlToText } from "./html";
 import {
   badge,
@@ -116,14 +116,18 @@ export function readyForPickupEmail(brand: BrandContext, o: OrderEmailData): Ren
 }
 
 export function outForDeliveryEmail(brand: BrandContext, o: OrderEmailData): RenderedEmail {
-  // The restaurant's name, never the rider's: whoever delivers, it is DIMSUM arriving.
+  // The restaurant's name, never the rider's: whoever delivers, it is Le Palme Pub arriving.
   const body = html`${h1(`${brand.restaurantName} sta arrivando`)}
   ${p(o.whenLabel ? `Arrivo previsto: ${o.whenLabel}. Segui la consegna sulla mappa in tempo reale.` : "Segui la consegna sulla mappa in tempo reale.")}
   ${button("Segui la consegna", o.trackingUrl)}`;
   return finalize(
     "out_for_delivery",
     `Ordine #${o.number} in consegna`,
-    layout(brand, { preheader: `Il tuo ordine ${brand.restaurantName} è in viaggio`, title: "In consegna", body }),
+    layout(brand, {
+      preheader: `Il tuo ordine ${brand.restaurantName} è in viaggio`,
+      title: "In consegna",
+      body,
+    }),
   );
 }
 
@@ -142,7 +146,11 @@ export function reviewRequestEmail(brand: BrandContext, o: OrderEmailData): Rend
   return finalize(
     "review_request",
     "Grazie per averci scelto! Ci lasci una recensione?",
-    layout(brand, { preheader: "Ti è piaciuto? Raccontalo con una recensione", title: "Grazie da DIMSUM", body }),
+    layout(brand, {
+      preheader: "Ti è piaciuto? Raccontalo con una recensione",
+      title: "Grazie da Le Palme Pub",
+      body,
+    }),
   );
 }
 
@@ -178,13 +186,16 @@ export function refundEmail(brand: BrandContext, o: OrderEmailData): RenderedEma
 
 /** The 6-digit code to sign up or sign in with the e-mail (no password needed). */
 export function otpCodeEmail(brand: BrandContext, data: { code: string; minutes: number }): RenderedEmail {
-  const body = html`${h1("Il tuo codice DIMSUM")}
-  ${p("Inseriscilo sul sito per continuare:")}
-  <p style="margin:18px 0 22px;font-size:34px;font-weight:800;letter-spacing:10px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#1c1c1a">${data.code}</p>
-  ${p(`Vale ${data.minutes} minuti. Se non sei stato tu a chiederlo, ignora questa e-mail: senza il codice nessuno può entrare.`, { muted: true, size: 14 })}`;
+  const body = html`${h1("Il tuo codice Le Palme Pub")} ${p("Inseriscilo sul sito per continuare:")}
+    <p
+      style="margin:18px 0 22px;font-size:34px;font-weight:800;letter-spacing:10px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#1c1c1a"
+    >
+      ${data.code}
+    </p>
+    ${p(`Vale ${data.minutes} minuti. Se non sei stato tu a chiederlo, ignora questa e-mail: senza il codice nessuno può entrare.`, { muted: true, size: 14 })}`;
   return finalize(
     "otp_code",
-    `${data.code} è il tuo codice DIMSUM`,
+    `${data.code} è il tuo codice Le Palme Pub`,
     layout(brand, { preheader: `Codice: ${data.code}`, title: "Il tuo codice", body }),
   );
 }
@@ -199,7 +210,7 @@ export function welcomeEmail(
   return finalize(
     "welcome",
     `Benvenuto da ${brand.restaurantName}`,
-    layout(brand, { preheader: "Il tuo account DIMSUM è pronto", title: "Benvenuto", body }),
+    layout(brand, { preheader: "Il tuo account Le Palme Pub è pronto", title: "Benvenuto", body }),
   );
 }
 

@@ -1,5 +1,5 @@
 import "server-only";
-import type { AddressSuggestionDTO, GeocodedAddressDTO, GeoPoint } from "@dimsum/types";
+import type { AddressSuggestionDTO, GeocodedAddressDTO, GeoPoint } from "@lepalme/types";
 import {
   photonMatches,
   photonReverseAddress,
@@ -18,7 +18,7 @@ import { GeoProviderError, type GeoProvider, type RouteResult } from "./types";
 function headers(): HeadersInit {
   const contact = env().GEO_CONTACT_EMAIL ?? "dev@localhost";
   return {
-    "User-Agent": `DIMSUM-Ordering/1.0 (${contact})`,
+    "User-Agent": `LePalmePub-Ordering/1.0 (${contact})`,
     Accept: "application/json",
     "Accept-Language": "it",
   };

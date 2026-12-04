@@ -5,7 +5,7 @@
  * happens at max(food ready, rider at restaurant) — never at the sum of the two. Every input is
  * optional-friendly: missing routing data degrades to explicit defaults and lowers confidence.
  */
-import type { FulfillmentType } from "@dimsum/types";
+import type { FulfillmentType } from "@lepalme/types";
 import type { OrderMilestones } from "./order-state";
 
 const MIN = 60_000;

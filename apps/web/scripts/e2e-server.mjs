@@ -83,7 +83,7 @@ if (["127.0.0.1", "localhost"].includes(db.hostname) && !(await portOpen(Number(
 
 console.log("[e2e] preparing the test database …");
 run("npx", ["prisma", "migrate", "deploy"], path.join(root, "packages/db"));
-run(npm, ["run", "seed", "-w", "@dimsum/db"], root);
+run(npm, ["run", "seed", "-w", "@lepalme/db"], root);
 
 const { default: pg } = await import("pg");
 const client = new pg.Client({ connectionString: testUrl });

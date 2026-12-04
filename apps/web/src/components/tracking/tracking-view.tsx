@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro, ORDER_STATUS_LABELS } from "@dimsum/domain";
-import type { OrderTrackingDTO, RiderLocationDTO } from "@dimsum/types";
+import { formatEuro, ORDER_STATUS_LABELS } from "@lepalme/domain";
+import type { OrderTrackingDTO, RiderLocationDTO } from "@lepalme/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellRing, ChevronDown, Headset, Link2, Phone, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";

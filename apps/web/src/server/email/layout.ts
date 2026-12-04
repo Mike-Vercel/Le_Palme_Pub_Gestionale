@@ -1,7 +1,7 @@
 /**
  * Branded, responsive e-mail layout (table based for Outlook/Gmail, inline styles only).
  */
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { html, raw, type RawHtml } from "./html";
 
 export interface BrandContext {

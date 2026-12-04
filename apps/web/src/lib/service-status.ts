@@ -1,6 +1,6 @@
 "use client";
 
-import type { ServiceStatusDTO } from "@dimsum/types";
+import type { ServiceStatusDTO } from "@lepalme/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { useRealtime } from "./realtime";

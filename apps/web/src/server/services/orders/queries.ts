@@ -7,8 +7,8 @@ import {
   maskEmail,
   type OrderMilestones,
   type OrderState,
-} from "@dimsum/domain";
-import type { EtaDTO, OrderStatus, OrderSummaryDTO, OrderTrackingDTO } from "@dimsum/types";
+} from "@lepalme/domain";
+import type { EtaDTO, OrderStatus, OrderSummaryDTO, OrderTrackingDTO } from "@lepalme/types";
 import { db, type Prisma } from "../../db";
 
 export const orderInclude = {
@@ -175,7 +175,10 @@ export function toTrackingDTO(
       wallet: payment?.wallet ?? null,
       refundedCents: payment?.refundedCents ?? 0,
     },
-    customer: { firstName: firstNameOf(o.customerName), email: o.customerEmail ? maskEmail(o.customerEmail) : null },
+    customer: {
+      firstName: firstNameOf(o.customerName),
+      email: o.customerEmail ? maskEmail(o.customerEmail) : null,
+    },
     delivery:
       o.fulfillmentType === "DELIVERY"
         ? {

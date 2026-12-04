@@ -1,6 +1,6 @@
 "use client";
 
-import { email as emailSchema } from "@dimsum/validation";
+import { email as emailSchema } from "@lepalme/validation";
 import { MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";

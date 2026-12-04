@@ -1,7 +1,7 @@
 "use client";
 
-import type { MeDTO } from "@dimsum/types";
-import { phone as phoneSchema, personName } from "@dimsum/validation";
+import type { MeDTO } from "@lepalme/types";
+import { phone as phoneSchema, personName } from "@lepalme/validation";
 import { Check, KeyRound, LogOut } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { PasswordInput } from "@/components/auth/password-input";

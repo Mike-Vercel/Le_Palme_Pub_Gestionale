@@ -84,9 +84,9 @@ export function ShopFooter({ restaurant }: { restaurant: RestaurantInfo }) {
           <ul className="space-y-2">
             {[
               ["/menu", "Menu"],
-              ["/", "Scopri DIMSUM"],
+              ["/", "Scopri Le Palme Pub"],
               ["/offerte", "Offerte"],
-              ["/club", "Dimsum Club"],
+              ["/club", "Le Palme Club"],
               ["/info", "Il locale"],
               ["/supporto", "Assistenza"],
               ["/privacy", "Privacy"],

@@ -1,4 +1,4 @@
-import { supportReplyInput } from "@dimsum/validation";
+import { supportReplyInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { replyToTicket } from "@/server/services/admin/support";
 

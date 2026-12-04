@@ -1,7 +1,7 @@
 import "server-only";
-import { formatEuro, formatOrderNumber } from "@dimsum/domain";
-import type { CheckoutBlocker, CheckoutResultDTO } from "@dimsum/types";
-import type { CheckoutRequest } from "@dimsum/validation";
+import { formatEuro, formatOrderNumber } from "@lepalme/domain";
+import type { CheckoutBlocker, CheckoutResultDTO } from "@lepalme/types";
+import type { CheckoutRequest } from "@lepalme/validation";
 import type { Viewer } from "../auth/session";
 import { db, Prisma } from "../db";
 import { AppError } from "../errors";

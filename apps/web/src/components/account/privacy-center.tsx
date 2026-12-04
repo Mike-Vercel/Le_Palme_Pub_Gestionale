@@ -1,6 +1,6 @@
 "use client";
 
-import type { ConsentType, MeDTO } from "@dimsum/types";
+import type { ConsentType, MeDTO } from "@lepalme/types";
 import { Download, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

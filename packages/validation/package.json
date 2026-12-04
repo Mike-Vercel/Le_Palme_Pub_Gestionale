@@ -1,5 +1,5 @@
 {
-  "name": "@dimsum/validation",
+  "name": "@lepalme/validation",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@dimsum/types": "*",
+    "@lepalme/types": "*",
     "zod": "^4.6.5"
   }
 }

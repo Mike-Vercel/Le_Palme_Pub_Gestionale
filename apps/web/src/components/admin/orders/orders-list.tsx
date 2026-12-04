@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { AdminOrderListItemDTO, Paginated } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { AdminOrderListItemDTO, Paginated } from "@lepalme/types";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import Link from "next/link";

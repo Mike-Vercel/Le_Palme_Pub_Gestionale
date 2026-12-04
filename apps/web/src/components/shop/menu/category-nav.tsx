@@ -1,6 +1,6 @@
 "use client";
 
-import type { CategoryDTO } from "@dimsum/types";
+import type { CategoryDTO } from "@lepalme/types";
 import { motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";

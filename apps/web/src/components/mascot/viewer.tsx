@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Expand, Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { createDimsumMascot } from "./model";
+import { createLePalmeMascot } from "./model";
 import styles from "./viewer.module.css";
 
 type CameraSpec = {
@@ -69,13 +69,13 @@ export function MascotViewer() {
     canvas.setAttribute("role", "img");
     canvas.setAttribute(
       "aria-label",
-      "Mascotte DIMSUM in 3D. Trascina per ruotare; usa i pulsanti per cambiare vista e zoom.",
+      "Mascotte Le Palme Pub in 3D. Trascina per ruotare; usa i pulsanti per cambiare vista e zoom.",
     );
     canvas.tabIndex = 0;
     host.appendChild(canvas);
     const scene = new THREE.Scene(),
       camera = new THREE.OrthographicCamera(-2.3, 2.3, 2.3, -2.3, 0.1, 100),
-      model = createDimsumMascot();
+      model = createLePalmeMascot();
     scene.add(model.root);
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 2, 0);
@@ -302,7 +302,7 @@ export function MascotViewer() {
         manifest() {
           model.root.updateMatrixWorld(true);
           return {
-            model: "dimsum-mascot",
+            model: "lepalme-mascot",
             parts: model.parts.map((p) => ({
               name: p.id,
               kind: "part",
@@ -432,7 +432,7 @@ export function MascotViewer() {
           <div className={styles.original}>
             <Image
               src="/brand/mascot.webp"
-              alt="La mascotte DIMSUM originale"
+              alt="La mascotte Le Palme Pub originale"
               fill
               sizes="(max-width: 760px) 85vw, 550px"
               priority
@@ -504,7 +504,7 @@ export function MascotViewer() {
           <RotateCcw size={18} />
         </button>
       </div>
-      <a className={styles.download} href="/brand/dimsum-mascot.glb" download>
+      <a className={styles.download} href="/brand/lepalme-mascot.glb" download>
         <Download size={18} /> Scarica il modello 3D <span>.glb</span>
       </a>
     </div>

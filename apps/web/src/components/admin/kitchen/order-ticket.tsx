@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { KitchenItemDTO, KitchenOrderDTO, StaffOrderCommand } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { KitchenItemDTO, KitchenOrderDTO, StaffOrderCommand } from "@lepalme/types";
 import {
   Bike,
   CalendarClock,

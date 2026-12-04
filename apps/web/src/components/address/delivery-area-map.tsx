@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro, type LatLng } from "@dimsum/domain";
-import type { DeliveryAreaDTO } from "@dimsum/types";
+import { formatEuro, type LatLng } from "@lepalme/domain";
+import type { DeliveryAreaDTO } from "@lepalme/types";
 import { useQuery } from "@tanstack/react-query";
 import { Map } from "@/components/maps/map";
 import { Skeleton } from "@/components/ui/feedback";
@@ -62,7 +62,7 @@ export function DeliveryAreaMap({ className }: { className?: string }) {
               id: "restaurant",
               kind: "restaurant",
               position: data.restaurant,
-              label: "DIMSUM",
+              label: "Le Palme Pub",
               compact: true,
             },
           ]}

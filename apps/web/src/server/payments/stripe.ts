@@ -12,7 +12,7 @@ export function stripeClient(): Stripe {
     client = new Stripe(key, {
       maxNetworkRetries: 2,
       timeout: 15_000,
-      appInfo: { name: "DIMSUM Ordering", version: "1.0.0" },
+      appInfo: { name: "Le Palme Pub Ordering", version: "1.0.0" },
     });
   }
   return client;
@@ -30,7 +30,7 @@ export const stripeGateway: PaymentGateway = {
         automatic_payment_methods: { enabled: true },
         description: input.description,
         receipt_email: input.email,
-        statement_descriptor_suffix: "DIMSUM",
+        statement_descriptor_suffix: "LE PALME PUB",
         metadata: { orderId: input.orderId, publicId: input.publicId, orderNumber: input.orderNumber },
       },
       { idempotencyKey: input.idempotencyKey },

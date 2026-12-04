@@ -1,4 +1,4 @@
-import { openingHoursInput } from "@dimsum/validation";
+import { openingHoursInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getHours, replaceHours } from "@/server/services/admin/settings";
 

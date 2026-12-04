@@ -1,4 +1,4 @@
-import { adminOrdersQuery } from "@dimsum/validation";
+import { adminOrdersQuery } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { listAdminOrders } from "@/server/services/admin/orders";
 

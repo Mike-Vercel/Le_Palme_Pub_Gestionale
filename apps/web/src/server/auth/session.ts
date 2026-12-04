@@ -1,6 +1,6 @@
 import "server-only";
-import { can, isStaffRole, type Permission } from "@dimsum/domain";
-import type { Role } from "@dimsum/types";
+import { can, isStaffRole, type Permission } from "@lepalme/domain";
+import type { Role } from "@lepalme/types";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppError } from "../errors";

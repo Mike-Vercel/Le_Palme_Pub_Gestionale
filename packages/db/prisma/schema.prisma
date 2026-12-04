@@ -1,4 +1,4 @@
-// DIMSUM — database schema (PostgreSQL).
+// Le Palme Pub — database schema (PostgreSQL).
 //
 // Conventions
 //  - Primary keys are UUID v7 (time-ordered) unless a natural key exists.
@@ -1299,7 +1299,7 @@ model RestaurantSettings {
   newOrderSound        String  @default("ringtone")
   /// Partial EtaSettings overrides (kitchen capacity, dispatch times…).
   etaSettings          Json    @default("{}")
-  /// LoyaltyConfig — the Dimsum Club stays disabled until launch.
+  /// LoyaltyConfig — the Le Palme Club stays disabled until launch.
   loyalty              Json    @default("{}")
   updatedAt            DateTime @updatedAt
 
@@ -1415,7 +1415,7 @@ model RateLimit {
 
 /* ============================================================== printing */
 
-/// A computer of the restaurant running the DIMSUM print service ("DIMSUM Stampa"): it is on the
+/// A computer of the restaurant running the Le Palme Pub print service ("Le Palme Stampa"): it is on the
 /// same network as the printers, which the cloud cannot reach. Authenticated by a secret key.
 model PrintAgent {
   id         String    @id @default(uuid(7)) @db.Uuid
@@ -1453,7 +1453,7 @@ model Printer {
   id                 String            @id @default(uuid(7)) @db.Uuid
   name               String
   role               PrinterRole       @default(KITCHEN)
-  /// Key of the model list in @dimsum/printing (e.g. "epson-tm-t20iii").
+  /// Key of the model list in @lepalme/printing (e.g. "epson-tm-t20iii").
   model              String
   agentId            String?           @db.Uuid
   agent              PrintAgent?       @relation(fields: [agentId], references: [id], onDelete: SetNull)

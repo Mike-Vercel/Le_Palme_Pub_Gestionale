@@ -6,7 +6,7 @@
  * from them. Every command is validated here before the server persists it; the server records
  * each accepted command in OrderStatusHistory with the status it produced.
  */
-import type { FulfillmentType, OrderStatus, PaymentMethod } from "@dimsum/types";
+import type { FulfillmentType, OrderStatus, PaymentMethod } from "@lepalme/types";
 
 export interface OrderMilestones {
   paidAt: Date | null;

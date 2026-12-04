@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdminLoyaltyResponse } from "@dimsum/api-client";
+import type { AdminLoyaltyResponse } from "@lepalme/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Sparkles, X } from "lucide-react";
 import { useState } from "react";
@@ -230,7 +230,7 @@ export function ClubManager({ initial }: { initial: AdminLoyaltyResponse }) {
 
   return (
     <AdminPage
-      title="Dimsum Club"
+      title="Le Palme Club"
       description={`${data.members} clienti con punti`}
       actions={
         <Button loading={save.isPending} onClick={() => save.mutate()}>

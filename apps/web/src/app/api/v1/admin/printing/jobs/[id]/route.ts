@@ -1,4 +1,4 @@
-import { printJobAction } from "@dimsum/validation";
+import { printJobAction } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { printJobAction as runAction } from "@/server/services/printing/admin";
 

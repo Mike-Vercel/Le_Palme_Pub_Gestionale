@@ -1,6 +1,6 @@
 "use client";
 
-import type { CatalogDTO, ProductDTO } from "@dimsum/types";
+import type { CatalogDTO, ProductDTO } from "@lepalme/types";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useCatalog } from "@/lib/catalog";
 import { ProductSheet } from "./product-sheet";

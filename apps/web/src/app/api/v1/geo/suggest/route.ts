@@ -1,4 +1,4 @@
-import { addressSuggestQuery } from "@dimsum/validation";
+import { addressSuggestQuery } from "@lepalme/validation";
 import { AppError } from "@/server/errors";
 import { apiRoute } from "@/server/http";
 import { suggestAddresses } from "@/server/maps";

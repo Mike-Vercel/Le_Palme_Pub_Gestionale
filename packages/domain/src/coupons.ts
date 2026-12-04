@@ -2,7 +2,7 @@
  * Coupon & promotion engine. Pure evaluation: persistence, redemption locking and usage counters
  * live in the server service, which re-runs this evaluation inside the checkout transaction.
  */
-import type { CouponType, FulfillmentType } from "@dimsum/types";
+import type { CouponType, FulfillmentType } from "@lepalme/types";
 import { applyBps, formatEuro, type Cents } from "./money";
 
 export interface CouponRule {

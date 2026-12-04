@@ -1,6 +1,6 @@
-import { formatDayLabel, formatTime, listSlots } from "@dimsum/domain";
-import type { DaySlotsDTO } from "@dimsum/types";
-import { slotsQuery } from "@dimsum/validation";
+import { formatDayLabel, formatTime, listSlots } from "@lepalme/domain";
+import type { DaySlotsDTO } from "@lepalme/types";
+import { slotsQuery } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getRestaurantConfig, toScheduleConfig } from "@/server/services/restaurant";
 

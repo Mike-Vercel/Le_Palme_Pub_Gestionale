@@ -1,5 +1,5 @@
 /**
- * Dimsum Club rules. Points are earned on delivered orders (never on payment, so refunds and
+ * Le Palme Club rules. Points are earned on delivered orders (never on payment, so refunds and
  * cancellations need no clawback in most cases) and reversed on refunds.
  */
 import type { Cents } from "./money";

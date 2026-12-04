@@ -1,12 +1,12 @@
 import "server-only";
-import { slugify, upcomingWindows } from "@dimsum/domain";
+import { slugify, upcomingWindows } from "@lepalme/domain";
 import type {
   AdminCatalogDTO,
   AdminModifierGroupDTO,
   AdminProductDTO,
   AvailabilityPatchDTO,
-} from "@dimsum/types";
-import type { availabilityInput, categoryInput, modifierGroupInput, productInput } from "@dimsum/validation";
+} from "@lepalme/types";
+import type { availabilityInput, categoryInput, modifierGroupInput, productInput } from "@lepalme/validation";
 import type { z } from "zod";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
@@ -205,7 +205,11 @@ export async function setAvailability(
   return patches;
 }
 
-export async function uniqueSlug(tx: Prisma.TransactionClient, name: string, exceptId?: string): Promise<string> {
+export async function uniqueSlug(
+  tx: Prisma.TransactionClient,
+  name: string,
+  exceptId?: string,
+): Promise<string> {
   const base = slugify(name) || "piatto";
   let slug = base;
   for (

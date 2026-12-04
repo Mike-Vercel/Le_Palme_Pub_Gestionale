@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProductDTO } from "@dimsum/types";
+import type { ProductDTO } from "@lepalme/types";
 import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { Drawer } from "vaul";
@@ -36,7 +36,13 @@ export function ProductSheet({
             </RadixDialog.Close>
             {/* Photo left, details right: the whole dish in one screen, no scrollbar. */}
             {product ? (
-              <ProductDetail key={product.id} product={product} bestseller={bestseller} onAdded={onClose} layout="split" />
+              <ProductDetail
+                key={product.id}
+                product={product}
+                bestseller={bestseller}
+                onAdded={onClose}
+                layout="split"
+              />
             ) : null}
           </RadixDialog.Content>
         </RadixDialog.Portal>

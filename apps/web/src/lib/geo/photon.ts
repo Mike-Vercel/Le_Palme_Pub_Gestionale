@@ -1,4 +1,4 @@
-import type { GeocodedAddressDTO, GeoPoint } from "@dimsum/types";
+import type { GeocodedAddressDTO, GeoPoint } from "@lepalme/types";
 import { provinceCode } from "./italy";
 
 /**

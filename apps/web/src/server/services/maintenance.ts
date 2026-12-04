@@ -4,7 +4,7 @@ import { db } from "../db";
 import { purgeGeoCache } from "../maps";
 import { logger } from "../logger";
 import { publish } from "../realtime/bus";
-import { acceptableFrom } from "@dimsum/domain";
+import { acceptableFrom } from "@lepalme/domain";
 import { notifyStaff, sendReviewRequest } from "./notifications";
 import { SETTINGS_TAG, loadRestaurantConfig } from "./restaurant";
 

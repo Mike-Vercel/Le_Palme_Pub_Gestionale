@@ -1,4 +1,4 @@
-import { supportTicketInput } from "@dimsum/validation";
+import { supportTicketInput } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { createSupportTicket } from "@/server/services/support";
 

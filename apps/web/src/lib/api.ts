@@ -1,4 +1,4 @@
-import { createApiClient } from "@dimsum/api-client";
+import { createApiClient } from "@lepalme/api-client";
 
 /** Browser API client: same-origin cookies, relative base URL. */
 export const api = createApiClient({
@@ -6,4 +6,4 @@ export const api = createApiClient({
   headers: () => ({ "X-Client": "web" }),
 });
 
-export { ApiError } from "@dimsum/api-client";
+export { ApiError } from "@lepalme/api-client";

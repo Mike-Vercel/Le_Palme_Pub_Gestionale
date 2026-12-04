@@ -1,4 +1,4 @@
-import { deliveryQuoteRequest } from "@dimsum/validation";
+import { deliveryQuoteRequest } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { resolveDelivery } from "@/server/services/delivery";
 

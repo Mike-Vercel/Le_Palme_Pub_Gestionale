@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { CheckoutResultDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { CheckoutResultDTO } from "@lepalme/types";
 import { ArrowLeft, ShoppingBag } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";

@@ -12,8 +12,8 @@ import {
   type CodePage,
   type TicketDocument,
   type TicketOrder,
-} from "@dimsum/printing";
-import type { Printer, PrintJobKind, Prisma } from "@dimsum/db";
+} from "@lepalme/printing";
+import type { Printer, PrintJobKind, Prisma } from "@lepalme/db";
 import { db } from "../../db";
 import { getRestaurantConfig } from "../restaurant";
 

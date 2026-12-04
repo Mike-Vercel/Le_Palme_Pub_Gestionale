@@ -115,12 +115,12 @@ export async function rememberDeliveryAddress(page: Page): Promise<void> {
   await page.addInitScript((address) => {
     // Only while no address is remembered (a sign-out forgets it): choices made in the UI win.
     try {
-      if (JSON.parse(localStorage.getItem("dimsum.order-prefs") ?? "null")?.state?.address) return;
+      if (JSON.parse(localStorage.getItem("lepalme.order-prefs") ?? "null")?.state?.address) return;
     } catch {
       /* unreadable: replace it */
     }
     localStorage.setItem(
-      "dimsum.order-prefs",
+      "lepalme.order-prefs",
       JSON.stringify({
         state: {
           fulfillment: "DELIVERY",

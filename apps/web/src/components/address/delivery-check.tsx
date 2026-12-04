@@ -1,7 +1,7 @@
 "use client";
 
-import { describeRefusal, formatEuro } from "@dimsum/domain";
-import type { DeliveryQuoteDTO } from "@dimsum/types";
+import { describeRefusal, formatEuro } from "@lepalme/domain";
+import type { DeliveryQuoteDTO } from "@lepalme/types";
 import { Bike, CircleCheck, MapPinOff, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";

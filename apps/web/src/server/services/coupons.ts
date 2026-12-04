@@ -6,8 +6,8 @@ import {
   type CouponChoice,
   type CouponContext,
   type CouponRule,
-} from "@dimsum/domain";
-import type { AppliedCouponDTO } from "@dimsum/types";
+} from "@lepalme/domain";
+import type { AppliedCouponDTO } from "@lepalme/types";
 import { db, type Prisma } from "../db";
 
 type CouponRow = Prisma.CouponGetPayload<object>;

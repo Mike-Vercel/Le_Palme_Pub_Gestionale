@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { estimateUrbanTravel, type RouteInfo } from "@dimsum/domain";
-import type { AddressSuggestionDTO, GeocodedAddressDTO, GeoPoint } from "@dimsum/types";
+import { estimateUrbanTravel, type RouteInfo } from "@lepalme/domain";
+import type { AddressSuggestionDTO, GeocodedAddressDTO, GeoPoint } from "@lepalme/types";
 import { db, Prisma } from "../db";
 import { features } from "../env";
 import { logger } from "../logger";

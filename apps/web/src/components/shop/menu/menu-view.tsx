@@ -2,7 +2,7 @@
 
 import { useCategoryHours } from "../use-category-hours";
 import { cn } from "@/lib/cn";
-import { isAvailableNow } from "@dimsum/domain";
+import { isAvailableNow } from "@lepalme/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartPanel } from "@/components/cart/cart-panel";
 import { useNow } from "@/lib/catalog";

@@ -1,5 +1,5 @@
-/** Shape of `data/brenvo/catalog.json`, the normalized snapshot of the real DIMSUM menu. */
-import type { Allergen, ImageBackdrop, ProductTag } from "@dimsum/types";
+/** Shape of `data/brenvo/catalog.json`, the normalized snapshot of the starting menu (to be replaced by Le Palme Pub's). */
+import type { Allergen, ImageBackdrop, ProductTag } from "@lepalme/types";
 
 export interface NormalizedWeeklyRange {
   weekday: number;

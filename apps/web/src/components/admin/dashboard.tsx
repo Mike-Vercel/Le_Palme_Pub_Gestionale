@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { DashboardDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { DashboardDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, BellRing, Bike, ChefHat } from "lucide-react";
 import Link from "next/link";

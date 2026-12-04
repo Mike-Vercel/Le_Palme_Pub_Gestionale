@@ -6,7 +6,7 @@ import {
   kitchenColumn,
   scheduledReadyAt,
   type VatBreakdownRow,
-} from "@dimsum/domain";
+} from "@lepalme/domain";
 import type {
   AdminOrderDetailDTO,
   AdminOrderListItemDTO,
@@ -17,8 +17,8 @@ import type {
   OrderStatus,
   Paginated,
   StaffOrderCommand,
-} from "@dimsum/types";
-import type { adminOrdersQuery } from "@dimsum/validation";
+} from "@lepalme/types";
+import type { adminOrdersQuery } from "@lepalme/validation";
 import type { z } from "zod";
 import { db, type Prisma } from "../../db";
 import { notFound } from "../../errors";

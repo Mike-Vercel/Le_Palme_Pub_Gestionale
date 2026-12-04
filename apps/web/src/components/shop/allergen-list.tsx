@@ -1,5 +1,5 @@
-import { ALLERGEN_DISCLAIMER, ALLERGEN_LABELS } from "@dimsum/domain";
-import type { Allergen } from "@dimsum/types";
+import { ALLERGEN_DISCLAIMER, ALLERGEN_LABELS } from "@lepalme/domain";
+import type { Allergen } from "@lepalme/types";
 import {
   Bean,
   Droplet,

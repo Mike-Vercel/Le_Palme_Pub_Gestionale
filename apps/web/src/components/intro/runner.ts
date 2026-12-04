@@ -3,7 +3,7 @@
  * overlay markup. It starts while the page is still being parsed, before React or any bundle has
  * loaded, so there is no loading screen.
  *
- * Story: a white blanket covers the page. The DIMSUM mascot walks in from the right, stops, turns
+ * Story: a white blanket covers the page. The Le Palme Pub mascot walks in from the right, stops, turns
  * to look at us, blinks and waves, turns around, walks up, jumps to grab the blanket's top edge,
  * gives it two hard tugs and then pulls it all the way down, stepping backwards, revealing the page.
  *
@@ -37,7 +37,7 @@ export type RunnerConfig = {
 /* eslint-disable no-var */
 function run(c: RunnerConfig) {
   var d = document.documentElement;
-  var root = document.getElementById("dimsum-intro");
+  var root = document.getElementById("lepalme-intro");
   if (d.dataset.intro !== "play" || !root) return;
   d.dataset.introRun = "1";
   try {

@@ -4,7 +4,6 @@ import { gsap } from "gsap";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-
 /*
  * Dish Orbit Carousel, the hero of /scopri. The plated dish sits on the left; changing dish swings
  * it out over the top on a wide orbit while the next plate swings in from the other side. The
@@ -464,18 +463,14 @@ export function DishOrbitCarousel({ dishes, height = "100svh" }: { dishes: Orbit
   const dish = dishes[index];
 
   return (
-    <div
-      ref={trackRef}
-      className="dsh-trk"
-      style={{ height }}
-    >
+    <div ref={trackRef} className="dsh-trk" style={{ height }}>
       <div
         ref={rootRef}
         className="dsh-root"
         style={{ height }}
         role="region"
         aria-roledescription="carosello"
-        aria-label="Le specialità DIMSUM"
+        aria-label="Le specialità Le Palme Pub"
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
@@ -489,7 +484,7 @@ export function DishOrbitCarousel({ dishes, height = "100svh" }: { dishes: Orbit
             <path ref={arcRef} style={{ opacity: 0.34 }} />
           </svg>
 
-          <p className="dsh-brand">DIMSUM · Le specialità</p>
+          <p className="dsh-brand">Le Palme Pub · Le specialità</p>
 
           <div className="dsh-pager" role="tablist" aria-label="Scegli un piatto">
             {dishes.map((d, i) => (
@@ -508,9 +503,7 @@ export function DishOrbitCarousel({ dishes, height = "100svh" }: { dishes: Orbit
             ))}
           </div>
 
-          <div
-            className="dsh-plates"
-          >
+          <div className="dsh-plates">
             {dishes.map((d, i) => (
               <div
                 key={d.href}

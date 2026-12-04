@@ -18,7 +18,7 @@ fs.mkdirSync(splash, { recursive: true });
 
 const INK = "#0E0D0C";
 const sealSvg = fs.readFileSync(path.join(brand, "mascot.webp"));
-const lockupWhite = fs.readFileSync(path.join(brand, "dimsum-lockup-white.svg"));
+const lockupWhite = fs.readFileSync(path.join(brand, "lepalme-lockup-white.svg"));
 
 async function sealIcon(size, sealHeightRatio, radius = 0) {
   const sealH = Math.round(size * sealHeightRatio);

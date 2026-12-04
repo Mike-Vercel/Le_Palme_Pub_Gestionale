@@ -5,10 +5,10 @@ import { Mascot } from "@/components/brand/logo";
 import { requireStaffPage } from "@/server/auth/session";
 
 export const metadata: Metadata = {
-  title: { default: "Gestionale", template: "%s · Gestionale DIMSUM" },
+  title: { default: "Gestionale", template: "%s · Gestionale Le Palme" },
   robots: { index: false, follow: false },
   manifest: "/admin.webmanifest",
-  appleWebApp: { capable: true, title: "DIMSUM Gestionale", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Le Palme Gestionale", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: "#0e0d0c" };

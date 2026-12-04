@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { AnalyticsDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { AnalyticsDTO } from "@lepalme/types";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Bar,

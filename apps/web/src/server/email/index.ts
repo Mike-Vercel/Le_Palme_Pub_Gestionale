@@ -28,7 +28,7 @@ interface EmailProvider {
   }): Promise<{ id: string | null }>;
 }
 
-/** "DIMSUM <ordini@dimsum.it>" → { name: "DIMSUM", email: "ordini@dimsum.it" }. */
+/** "Le Palme Pub <ordini@lepalmepub.it>" → { name: "Le Palme Pub", email: "ordini@lepalmepub.it" }. */
 function mailbox(value: string): { name?: string; email: string } {
   const m = value.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
   if (!m) return { email: value.trim() };
@@ -166,7 +166,7 @@ export async function brandContext(): Promise<BrandContext> {
   const legal = [s?.legalName, s?.vatNumber ? `P.IVA ${s.vatNumber}` : null].filter(Boolean).join(" · ");
   return {
     appUrl: env().APP_URL,
-    restaurantName: s?.name ?? "DIMSUM",
+    restaurantName: s?.name ?? "Le Palme Pub",
     address: s ? `${s.street} ${s.streetNumber}, ${s.postalCode} ${s.city}` : "Palermo",
     phone: s?.phone ?? null,
     legalLine: legal || null,

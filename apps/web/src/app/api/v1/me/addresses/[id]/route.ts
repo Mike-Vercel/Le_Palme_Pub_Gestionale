@@ -1,4 +1,4 @@
-import { savedAddressInput } from "@dimsum/validation";
+import { savedAddressInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { deleteAddress, updateAddress } from "@/server/services/account";
 

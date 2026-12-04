@@ -1,6 +1,6 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { FulfillmentSwitch } from "@/components/shop/fulfillment-switch";

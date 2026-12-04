@@ -1,7 +1,7 @@
 "use client";
 
-import { isAvailableNow } from "@dimsum/domain";
-import type { CatalogDTO, ProductDTO } from "@dimsum/types";
+import { isAvailableNow } from "@lepalme/domain";
+import type { CatalogDTO, ProductDTO } from "@lepalme/types";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { api } from "./api";
 import { useRealtime } from "./realtime";

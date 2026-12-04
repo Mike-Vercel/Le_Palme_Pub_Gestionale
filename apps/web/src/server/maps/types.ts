@@ -1,4 +1,4 @@
-import type { AddressSuggestionDTO, GeocodedAddressDTO, GeoPoint } from "@dimsum/types";
+import type { AddressSuggestionDTO, GeocodedAddressDTO, GeoPoint } from "@lepalme/types";
 
 export interface RouteResult {
   distanceMeters: number;

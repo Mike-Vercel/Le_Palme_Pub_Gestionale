@@ -81,7 +81,7 @@ export const useCheckoutDraft = create<CheckoutDraftState>()(
       forget: () => set({ ...fresh(), customer: { name: "", email: "", phone: "" } }),
     }),
     {
-      name: "dimsum.checkout",
+      name: "lepalme.checkout",
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,

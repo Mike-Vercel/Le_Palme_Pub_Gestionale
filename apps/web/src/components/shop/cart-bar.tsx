@@ -1,6 +1,6 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import { AnimatePresence, motion, useAnimate } from "motion/react";
 import Link from "next/link";

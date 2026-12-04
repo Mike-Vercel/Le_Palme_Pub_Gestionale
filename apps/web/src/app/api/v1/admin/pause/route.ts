@@ -1,4 +1,4 @@
-import { pauseOrdersInput } from "@dimsum/validation";
+import { pauseOrdersInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getDashboard } from "@/server/services/admin/reports";
 import { setOrdersPaused } from "@/server/services/admin/settings";

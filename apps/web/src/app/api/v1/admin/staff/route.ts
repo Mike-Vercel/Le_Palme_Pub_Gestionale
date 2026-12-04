@@ -1,4 +1,4 @@
-import { staffInput } from "@dimsum/validation";
+import { staffInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { createStaff, listStaff } from "@/server/services/admin/team";
 

@@ -61,12 +61,12 @@ const nextConfig: NextConfig = {
     "/product/*/opengraph-image*": ["./public/menu/**/*"],
   },
   transpilePackages: [
-    "@dimsum/api-client",
-    "@dimsum/db",
-    "@dimsum/domain",
-    "@dimsum/printing",
-    "@dimsum/types",
-    "@dimsum/validation",
+    "@lepalme/api-client",
+    "@lepalme/db",
+    "@lepalme/domain",
+    "@lepalme/printing",
+    "@lepalme/types",
+    "@lepalme/validation",
   ],
   serverExternalPackages: ["@prisma/adapter-pg", "pg", "sharp", "web-push", "nodemailer"],
   images: {

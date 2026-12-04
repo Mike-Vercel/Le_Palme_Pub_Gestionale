@@ -1,4 +1,4 @@
-import { printAgentInput } from "@dimsum/validation";
+import { printAgentInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { deletePrintAgent, renamePrintAgent } from "@/server/services/printing/admin";
 

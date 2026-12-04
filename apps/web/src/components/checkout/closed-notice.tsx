@@ -1,6 +1,6 @@
 "use client";
 
-import type { FulfillmentType, ServiceStatusDTO } from "@dimsum/types";
+import type { FulfillmentType, ServiceStatusDTO } from "@lepalme/types";
 import { CalendarClock, MoonStar } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -8,7 +8,12 @@ import { cn } from "@/lib/cn";
 export function reopeningLabel(iso: string | null | undefined, timeZone: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
-  const day = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "short", timeZone }).format(d);
+  const day = new Intl.DateTimeFormat("it-IT", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    timeZone,
+  }).format(d);
   const time = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone }).format(d);
   return `${day} alle ${time}`;
 }

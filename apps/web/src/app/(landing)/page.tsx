@@ -3,7 +3,7 @@ import { Bricolage_Grotesque } from "next/font/google";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Bike, CreditCard, MapPin, ShoppingBag, Store } from "lucide-react";
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { Logo } from "@/components/brand/logo";
 import { AssistantWidget } from "@/components/assistant/assistant";
 import { FooterMascot } from "@/components/assistant/footer-mascot";
@@ -21,12 +21,12 @@ import { StandaloneRedirect } from "./standalone-redirect";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
-  title: { absolute: "DIMSUM · Ravioli, bao e noodles a Palermo — Ordina online" },
+  title: { absolute: "Le Palme Pub · Ravioli, bao e noodles a Palermo — Ordina online" },
   description:
-    "Un piccolo morso, un grande viaggio. Scopri DIMSUM a Palermo: ravioli, bao e noodles, a domicilio o da ritirare. Paghi in contanti o con POS alla consegna.",
+    "Un piccolo morso, un grande viaggio. Scopri Le Palme Pub a Palermo: ravioli, bao e noodles, a domicilio o da ritirare. Paghi in contanti o con POS alla consegna.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "DIMSUM · Un piccolo morso, un grande viaggio.",
+    title: "Le Palme Pub · Un piccolo morso, un grande viaggio.",
     description:
       "Asian street food a Palermo. Scegli dal menu e paga alla consegna, in contanti o con il POS che portiamo noi.",
     url: "/",
@@ -65,13 +65,33 @@ const SPECIALS = [
  * category's bestseller is used.
  */
 const ORBIT_CATEGORIES: { slug: string; image: string; prefer?: string }[] = [
-  { slug: "ravioli-al-vapore", image: "/images/hero/ravioli-al-vapore.webp", prefer: "piatto-misto-di-ravioli-al-vapore" },
+  {
+    slug: "ravioli-al-vapore",
+    image: "/images/hero/ravioli-al-vapore.webp",
+    prefer: "piatto-misto-di-ravioli-al-vapore",
+  },
   { slug: "ravioli-alla-piastra", image: "/images/hero/ravioli-alla-piastra.webp" },
-  { slug: "bao-al-vapore", image: "/images/hero/bao-pollo-croccante.webp", prefer: "bao-farcito-con-pollo-croccante" },
-  { slug: "noodles-in-brodo", image: "/images/hero/noodles-in-brodo.webp", prefer: "noodles-freschi-con-costine-di-maiale" },
-  { slug: "noodles-saltati", image: "/images/hero/noodles-saltati-manzo.webp", prefer: "noodles-saltati-con-manzo" },
+  {
+    slug: "bao-al-vapore",
+    image: "/images/hero/bao-pollo-croccante.webp",
+    prefer: "bao-farcito-con-pollo-croccante",
+  },
+  {
+    slug: "noodles-in-brodo",
+    image: "/images/hero/noodles-in-brodo.webp",
+    prefer: "noodles-freschi-con-costine-di-maiale",
+  },
+  {
+    slug: "noodles-saltati",
+    image: "/images/hero/noodles-saltati-manzo.webp",
+    prefer: "noodles-saltati-con-manzo",
+  },
   { slug: "riso-saltato", image: "/images/hero/riso-cantonese.webp", prefer: "riso-cantonese" },
-  { slug: "piatti-caldi", image: "/images/hero/carne-brasata.webp", prefer: "pancetta-di-maiale-brasata-in-salsa-di-soia" },
+  {
+    slug: "piatti-caldi",
+    image: "/images/hero/carne-brasata.webp",
+    prefer: "pancetta-di-maiale-brasata-in-salsa-di-soia",
+  },
   { slug: "mochi-e-daifuku", image: "/images/hero/mochi-fragola.webp", prefer: "mochi-gelato-fragola" },
 ];
 const ORBIT_ACCENTS = [
@@ -164,7 +184,7 @@ export default async function DiscoverPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdScript(restaurantJsonLd(config, catalog)) }}
       />
       <header id="landing-header" className={styles.header}>
-        <Link href="/" aria-label="DIMSUM, home">
+        <Link href="/" aria-label="Le Palme Pub, home">
           <Logo className="h-11 text-fg" />
         </Link>
         <nav aria-label="Navigazione landing" className={styles.nav}>
@@ -180,9 +200,11 @@ export default async function DiscoverPage() {
       <main id="contenuto">
         <section aria-labelledby="hero-title" className="relative">
           <h1 id="hero-title" className="sr-only">
-            DIMSUM, Asian street food a {config.address.city}: le nostre specialità
+            Le Palme Pub, Asian street food a {config.address.city}: le nostre specialità
           </h1>
-          {orbitDishes.length > 1 ? <DishOrbitCarousel dishes={orbitDishes} height="calc(100svh - var(--landing-header))" /> : null}
+          {orbitDishes.length > 1 ? (
+            <DishOrbitCarousel dishes={orbitDishes} height="calc(100svh - var(--landing-header))" />
+          ) : null}
         </section>
         <section id="specialita" className={styles.section} aria-labelledby="specialita-title">
           <div className={styles.sectionHeading}>
@@ -286,7 +308,8 @@ export default async function DiscoverPage() {
               vicina di quanto pensi
             </h2>
             <p className={styles.locationIntro}>
-              Passa da DIMSUM, scegli il ritiro o lascia che il tuo prossimo piatto preferito arrivi a casa.
+              Passa da Le Palme Pub, scegli il ritiro o lascia che il tuo prossimo piatto preferito arrivi a
+              casa.
             </p>
             <a className={styles.darkButton} href={maps} target="_blank" rel="noopener noreferrer">
               <MapPin size={20} aria-hidden /> Come raggiungerci
@@ -363,8 +386,8 @@ export default async function DiscoverPage() {
                 question: "Posso programmare l’ordine per più tardi?",
                 answer: (
                   <p>
-                    Sì: al checkout scegli “Programma” e l’orario che preferisci. Lo prepariamo per
-                    quell’ora, anche quando il locale è ancora chiuso al momento dell’ordine.
+                    Sì: al checkout scegli “Programma” e l’orario che preferisci. Lo prepariamo per quell’ora,
+                    anche quando il locale è ancora chiuso al momento dell’ordine.
                   </p>
                 ),
               },
@@ -429,7 +452,7 @@ export default async function DiscoverPage() {
             <h3>Ordina</h3>
             <Link href="/menu">Menu</Link>
             <Link href="/offerte">Offerte</Link>
-            <Link href="/club">Dimsum Club</Link>
+            <Link href="/club">Le Palme Club</Link>
             <Link href="/account">Il mio account</Link>
             <Link href="/account/ordini">I miei ordini</Link>
           </nav>

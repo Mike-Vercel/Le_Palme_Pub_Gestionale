@@ -110,7 +110,7 @@ export function SuccessOverlay({
               <p className="mt-2 text-body text-fg-muted">
                 {pendingPayment
                   ? "Stiamo verificando il pagamento: ci vorrà un istante."
-                  : "Grazie per aver scelto DIMSUM."}
+                  : "Grazie per aver scelto Le Palme Pub."}
               </p>
             </motion.div>
             <motion.dl

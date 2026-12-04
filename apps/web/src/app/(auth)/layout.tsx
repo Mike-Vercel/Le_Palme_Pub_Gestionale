@@ -44,7 +44,14 @@ function Plate({
   return (
     <span
       className={`auth-plate auth-plate-in ${className}`}
-      style={{ "--spin": spin, "--dir": reverse ? "reverse" : "normal", "--delay": delay, "--in": enter } as React.CSSProperties}
+      style={
+        {
+          "--spin": spin,
+          "--dir": reverse ? "reverse" : "normal",
+          "--delay": delay,
+          "--in": enter,
+        } as React.CSSProperties
+      }
     >
       <span className="auth-plate-wrap">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -74,16 +81,37 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
         >
           <div
             className="pointer-events-none absolute inset-0 opacity-60"
-            style={{ background: "radial-gradient(60% 50% at 60% 55%, rgba(198,38,46,.35), transparent 70%)" }}
+            style={{
+              background: "radial-gradient(60% 50% at 60% 55%, rgba(198,38,46,.35), transparent 70%)",
+            }}
             aria-hidden
           />
-          <Link href="/" aria-label="DIMSUM, home" className="relative z-10 w-fit">
+          <Link href="/" aria-label="Le Palme Pub, home" className="relative z-10 w-fit">
             <Logo withTagline className="h-14 text-white" />
           </Link>
           <div className="auth-plates relative mx-auto my-8 aspect-square w-full max-w-[520px]" aria-hidden>
-            <Plate dish={ravioli} className="top-[6%] left-[4%] size-[56%]" spin="70s" delay="0s" enter=".05s" />
-            <Plate dish={noodles} className="top-[34%] right-[0%] size-[50%]" spin="85s" reverse delay="-2.5s" enter=".2s" />
-            <Plate dish={bao} className="bottom-[0%] left-[18%] size-[42%]" spin="60s" delay="-5s" enter=".35s" />
+            <Plate
+              dish={ravioli}
+              className="top-[6%] left-[4%] size-[56%]"
+              spin="70s"
+              delay="0s"
+              enter=".05s"
+            />
+            <Plate
+              dish={noodles}
+              className="top-[34%] right-[0%] size-[50%]"
+              spin="85s"
+              reverse
+              delay="-2.5s"
+              enter=".2s"
+            />
+            <Plate
+              dish={bao}
+              className="bottom-[0%] left-[18%] size-[42%]"
+              spin="60s"
+              delay="-5s"
+              enter=".35s"
+            />
           </div>
           <p className="text-title-lg relative z-10 max-w-sm font-bold text-balance">
             Ravioli, bao e noodles a Palermo. <span className="text-red-400">Ordina in pochi tocchi.</span>
@@ -105,9 +133,25 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
             <span className="size-10" aria-hidden />
           </header>
           {/* Phones: the dishes as a band above the form. */}
-          <div className="auth-plates relative mx-auto h-36 w-full max-w-[420px] overflow-visible lg:hidden" aria-hidden>
-            <Plate dish={noodles} className="top-2 left-[2%] size-28" spin="85s" reverse delay="-2.5s" enter=".15s" />
-            <Plate dish={ravioli} className="top-0 left-[calc(50%-4.5rem)] size-36" spin="70s" delay="0s" enter="0s" />
+          <div
+            className="auth-plates relative mx-auto h-36 w-full max-w-[420px] overflow-visible lg:hidden"
+            aria-hidden
+          >
+            <Plate
+              dish={noodles}
+              className="top-2 left-[2%] size-28"
+              spin="85s"
+              reverse
+              delay="-2.5s"
+              enter=".15s"
+            />
+            <Plate
+              dish={ravioli}
+              className="top-0 left-[calc(50%-4.5rem)] size-36"
+              spin="70s"
+              delay="0s"
+              enter="0s"
+            />
             <Plate dish={bao} className="top-3 right-[2%] size-26" spin="60s" delay="-5s" enter=".3s" />
           </div>
           <main

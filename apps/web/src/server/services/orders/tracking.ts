@@ -1,5 +1,5 @@
 import "server-only";
-import type { OrderSummaryDTO, OrderTrackingDTO } from "@dimsum/types";
+import type { OrderSummaryDTO, OrderTrackingDTO } from "@lepalme/types";
 import { cookies } from "next/headers";
 import { db } from "../../db";
 import { signValue, verifySignedValue } from "../../ids";
@@ -23,7 +23,7 @@ export async function getTracking(publicId: string, now = new Date()): Promise<O
   );
 }
 
-const RECENT_COOKIE = "dimsum.recent_orders";
+const RECENT_COOKIE = "lepalme.recent_orders";
 
 /** Orders placed from this browser (signed, httpOnly): proves possession when claiming a guest order. */
 export async function rememberPlacedOrder(publicId: string): Promise<void> {

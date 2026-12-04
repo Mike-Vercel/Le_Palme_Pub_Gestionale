@@ -392,7 +392,7 @@ export function testTicket(info: TestTicketInfo): TicketDocument {
     { kind: "rule" },
     {
       kind: "text",
-      text: "Se leggi bene questa pagina e la carta è tagliata, la stampante è collegata a DIMSUM.",
+      text: "Se leggi bene questa pagina e la carta è tagliata, la stampante è collegata a Le Palme Pub.",
       align: "center",
     },
     { kind: "cut" },

@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { upcomingWindows } from "@dimsum/domain";
-import { printerModel } from "@dimsum/printing";
-import type { PrintAgent, Printer, PrinterStatus } from "@dimsum/db";
+import { upcomingWindows } from "@lepalme/domain";
+import { printerModel } from "@lepalme/printing";
+import type { PrintAgent, Printer, PrinterStatus } from "@lepalme/db";
 import { z } from "zod";
 import { db } from "../../db";
 import { audit } from "../../audit";
@@ -13,7 +13,7 @@ import { getRestaurantConfig, toScheduleConfig } from "../restaurant";
 import { renderJob } from "./render";
 
 /**
- * Protocol of the local print service ("DIMSUM Stampa").
+ * Protocol of the local print service ("Le Palme Stampa").
  *
  * The cloud cannot open connections into the restaurant network, so the print service calls out:
  * POST /api/v1/print-agent/sync reports results and printer states, claims the waiting tickets and,
@@ -26,7 +26,7 @@ import { renderJob } from "./render";
  */
 
 export const AGENT_TOKEN_PREFIX = "dps_";
-/** Version of public/stampa/dimsum-stampa.mjs: installed copies update themselves to it. */
+/** Version of public/stampa/lepalme-stampa.mjs: installed copies update themselves to it. */
 export const PRINT_AGENT_VERSION = "1.4.0";
 /**
  * First version whose self-update works: older copies failed the syntax check of the download
@@ -136,7 +136,7 @@ export const syncInput = z.object({
     .array(z.object({ printerId: z.uuid(), host: z.string().max(64), mac: z.string().regex(MAC) }))
     .max(50)
     .default([]),
-  /** Printers found again at a new address (same network card): DIMSUM updates them. */
+  /** Printers found again at a new address (same network card): Le Palme Pub updates them. */
   moved: z
     .array(
       z.object({

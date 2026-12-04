@@ -6,43 +6,43 @@ import { POLICY_VERSION } from "@/server/services/consents";
 export const metadata: Metadata = {
   title: "Cookie policy",
   description:
-    "I cookie e gli strumenti tecnici usati da DIMSUM: solo quelli necessari al servizio, nessuna profilazione.",
+    "I cookie e gli strumenti tecnici usati da Le Palme Pub: solo quelli necessari al servizio, nessuna profilazione.",
   alternates: { canonical: "/cookie" },
 };
 
 const COOKIES: [string, string, string][] = [
   [
-    "dimsum.session_token",
+    "lepalme.session_token",
     "Mantiene l'accesso al tuo account (anche dopo aver chiuso il browser o l'app).",
     "1 anno, rinnovato quando usi il sito",
   ],
-  ["dimsum.session_data", "Copia firmata della sessione per rispondere più velocemente.", "5 minuti"],
+  ["lepalme.session_data", "Copia firmata della sessione per rispondere più velocemente.", "5 minuti"],
   [
-    "dimsum.recent_orders",
+    "lepalme.recent_orders",
     "Ricorda gli ordini fatti da questo dispositivo per seguirli e collegarli al tuo account.",
     "14 giorni",
   ],
   [
-    "dimsum.state, dimsum.oauth_state",
+    "lepalme.state, lepalme.oauth_state",
     "Proteggono l'accesso con Google o Apple durante il login.",
     "Pochi minuti",
   ],
 ];
 
 const STORAGE: [string, string][] = [
-  ["dimsum.cart", "Il carrello, così non si perde se ricarichi la pagina o chiudi l'app."],
-  ["dimsum.order-prefs", "Consegna o ritiro, indirizzo e orario scelti."],
-  ["dimsum.checkout", "I dati inseriti al checkout, per non doverli riscrivere."],
-  ["dimsum.cookie-notice", "Ricorda che hai già letto l'avviso sui cookie."],
+  ["lepalme.cart", "Il carrello, così non si perde se ricarichi la pagina o chiudi l'app."],
+  ["lepalme.order-prefs", "Consegna o ritiro, indirizzo e orario scelti."],
+  ["lepalme.checkout", "I dati inseriti al checkout, per non doverli riscrivere."],
+  ["lepalme.cookie-notice", "Ricorda che hai già letto l'avviso sui cookie."],
   [
-    "dimsum.kitchen.muted, dimsum.kitchen.open",
+    "lepalme.kitchen.muted, lepalme.kitchen.open",
     "Solo per il personale: suono attivo o silenziato e ordini aperti sullo schermo della cucina.",
   ],
 ];
 
 const SESSION: [string, string][] = [
-  ["dimsum-intro", "Ricorda che hai già visto l'animazione di apertura, così non si ripete a ogni pagina."],
-  ["dimsum-nav", "Le pagine visitate in questa sessione, per far funzionare la freccia «indietro»."],
+  ["lepalme-intro", "Ricorda che hai già visto l'animazione di apertura, così non si ripete a ogni pagina."],
+  ["lepalme-nav", "Le pagine visitate in questa sessione, per far funzionare la freccia «indietro»."],
 ];
 
 export default function CookiePage() {
@@ -122,7 +122,7 @@ export default function CookiePage() {
 
       <LegalSection title="App e funzionamento offline">
         <p>
-          Se installi DIMSUM sulla schermata Home, il browser conserva una copia dei file dell&apos;app
+          Se installi Le Palme Pub sulla schermata Home, il browser conserva una copia dei file dell&apos;app
           (immagini, grafica, codice) per aprirla più in fretta e mostrarti una pagina di cortesia quando sei
           senza connessione. Sono file tecnici: non contengono dati personali.
         </p>

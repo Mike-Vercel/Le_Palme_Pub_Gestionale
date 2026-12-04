@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { CartQuoteDTO, ServiceStatusDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { CartQuoteDTO, ServiceStatusDTO } from "@lepalme/types";
 import { CalendarClock, Clock, MapPin, Pencil, Store } from "lucide-react";
 import { useState } from "react";
 import { AddressPicker } from "@/components/address/address-picker";

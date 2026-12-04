@@ -1,4 +1,4 @@
-import { riderDeliveryAction } from "@dimsum/validation";
+import { riderDeliveryAction } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { riderDeliveryAction as runRiderAction } from "@/server/services/rider";
 

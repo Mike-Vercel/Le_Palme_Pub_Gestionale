@@ -8,7 +8,7 @@
  *  - DISTANCE_BAND zones match on the ROUTE distance from the restaurant,
  * and global limits on route distance / travel time always apply on top.
  */
-import type { DeliveryRefusalReason, DeliveryZoneType } from "@dimsum/types";
+import type { DeliveryRefusalReason, DeliveryZoneType } from "@lepalme/types";
 import { haversineMeters, pointInPolygon, type LatLng } from "./geo";
 import type { Cents } from "./money";
 

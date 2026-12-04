@@ -6,8 +6,8 @@ import type {
   AuditEntryDTO,
   Paginated,
   Role,
-} from "@dimsum/types";
-import type { staffInput } from "@dimsum/validation";
+} from "@lepalme/types";
+import type { staffInput } from "@lepalme/validation";
 import type { z } from "zod";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";

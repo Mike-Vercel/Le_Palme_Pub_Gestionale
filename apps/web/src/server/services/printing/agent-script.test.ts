@@ -7,7 +7,7 @@ import http from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import { startFakePrinter, type FakePrinter } from "../../../../test/fake-printer";
 // The local print service shipped to restaurants: plain JavaScript, no dependencies, no types.
-const script = pathToFileURL(path.join(__dirname, "../../../../public/stampa/dimsum-stampa.mjs")).href;
+const script = pathToFileURL(path.join(__dirname, "../../../../public/stampa/lepalme-stampa.mjs")).href;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const agent: Record<string, any> = await import(/* @vite-ignore */ script);
 const {
@@ -275,10 +275,10 @@ describe("print service: self-update", () => {
     const { execFile } = await import("node:child_process");
     const fs = await import("node:fs");
     const os = await import("node:os");
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dimsum-stampa-update-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lepalme-stampa-update-"));
     const source = readFileSync(new URL(script), "utf8");
     const next = source.replace(`export const VERSION = "${VERSION}"`, 'export const VERSION = "9.9.9"');
-    const installed = path.join(dir, "dimsum-stampa.mjs");
+    const installed = path.join(dir, "lepalme-stampa.mjs");
     fs.writeFileSync(installed, source);
     // Left over by the failed updates of old versions: removed at start.
     fs.writeFileSync(`${installed}.new`, "old");
@@ -286,7 +286,7 @@ describe("print service: self-update", () => {
     const versions: string[] = [];
     let downloads = 0;
     const server = http.createServer((req, res) => {
-      if (req.url?.startsWith("/stampa/dimsum-stampa.mjs")) {
+      if (req.url?.startsWith("/stampa/lepalme-stampa.mjs")) {
         downloads++;
         res.writeHead(200, { "content-type": "application/javascript" });
         res.end(next);
@@ -329,7 +329,7 @@ describe("print service: self-update", () => {
       // The service (without its supervisor) stops with the "updated" exit code.
       const code = await new Promise<number | null>((resolve) => {
         const child = execFile(process.execPath, [installed, "servizio"], {
-          env: { ...process.env, DIMSUM_STAMPA_DIR: dir },
+          env: { ...process.env, LEPALME_STAMPA_DIR: dir },
           timeout: 30_000,
         });
         child.on("exit", (c) => resolve(c));
@@ -340,7 +340,7 @@ describe("print service: self-update", () => {
       expect(readFileSync(installed, "utf8")).toContain('export const VERSION = "9.9.9"');
       expect(readFileSync(`${installed}.prev`, "utf8")).toBe(source);
       expect(fs.existsSync(`${installed}.new`)).toBe(false);
-      expect(fs.existsSync(path.join(dir, "dimsum-stampa.next.mjs"))).toBe(false);
+      expect(fs.existsSync(path.join(dir, "lepalme-stampa.next.mjs"))).toBe(false);
     } finally {
       await new Promise((resolve) => server.close(resolve));
       fs.rmSync(dir, { recursive: true, force: true });
@@ -390,7 +390,7 @@ describe("print service: printers that change address", () => {
 
   const service = () => {
     const fs = nodeFs;
-    const dir = fs.mkdtempSync(path.join(nodeOs.tmpdir(), "dimsum-stampa-mac-"));
+    const dir = fs.mkdtempSync(path.join(nodeOs.tmpdir(), "lepalme-stampa-mac-"));
     const svc = new Service({ server: "http://127.0.0.1:9", token: "dps_test" }, dir);
     svc.probeOne = async () => {};
     svc.flushSoon = () => {};
@@ -406,7 +406,7 @@ describe("print service: printers that change address", () => {
     mac: CARD,
   };
 
-  it("finds the printer again at its new address by its card and tells DIMSUM", async () => {
+  it("finds the printer again at its new address by its card and tells Le Palme Pub", async () => {
     const { svc, dir, fs } = service();
     try {
       svc.printers.set("p1", { ...bancone });
@@ -433,7 +433,7 @@ describe("print service: printers that change address", () => {
         { printerId: "p1", from: "192.168.111.51", host: "192.168.111.77", mac: CARD },
       ]);
 
-      // DIMSUM has not applied it yet: the address found is kept.
+      // Le Palme Pub has not applied it yet: the address found is kept.
       svc.absorb(sent, { acked: [], printers: [{ ...bancone }], jobs: [] });
       expect(svc.printers.get("p1").host).toBe("192.168.111.77");
       // Applied: nothing more to report.

@@ -5,7 +5,7 @@ import type {
   DeliveryQuoteDTO,
   FulfillmentType,
   GeocodedAddressDTO,
-} from "@dimsum/types";
+} from "@lepalme/types";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -48,7 +48,7 @@ export const useOrderPrefs = create<OrderPrefsState>()(
       setSchedule: (schedule) => set({ schedule }),
     }),
     {
-      name: "dimsum.order-prefs",
+      name: "lepalme.order-prefs",
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,

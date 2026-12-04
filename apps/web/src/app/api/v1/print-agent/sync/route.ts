@@ -7,7 +7,7 @@ import { clientIp, privacyHash } from "@/server/security";
 import { authenticateAgent, syncAgent, syncInput } from "@/server/services/printing/agent";
 
 /**
- * The restaurant print service ("DIMSUM Stampa") calls this endpoint: results, printer states,
+ * The restaurant print service ("Le Palme Stampa") calls this endpoint: results, printer states,
  * waiting tickets. It authenticates with its own key (Bearer), never with a user session.
  * While the restaurant is open the request may wait up to ~25 s for new tickets.
  */

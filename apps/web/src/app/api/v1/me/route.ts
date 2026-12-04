@@ -1,4 +1,4 @@
-import { deleteAccountRequest, updateProfile } from "@dimsum/validation";
+import { deleteAccountRequest, updateProfile } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { env } from "@/server/env";
 import { deleteMyAccount, getMe, updateMe } from "@/server/services/account";
@@ -21,7 +21,7 @@ export const DELETE = apiRoute(
     const res = json({ ok: true });
     const secure = env().NODE_ENV === "production";
     for (const name of AUTH_COOKIES) {
-      res.cookies.set(`${secure ? "__Secure-" : ""}dimsum.${name}`, "", {
+      res.cookies.set(`${secure ? "__Secure-" : ""}lepalme.${name}`, "", {
         maxAge: 0,
         path: "/",
         httpOnly: true,

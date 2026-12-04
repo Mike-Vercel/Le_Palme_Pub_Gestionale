@@ -1,6 +1,6 @@
 "use client";
 
-import { dailyWindowLabel, isWithinDailyWindow } from "@dimsum/domain";
+import { dailyWindowLabel, isWithinDailyWindow } from "@lepalme/domain";
 import { useNow } from "@/lib/catalog";
 import { useOrderPrefs } from "@/lib/stores/order-prefs";
 import { useStorefront } from "./product-sheet/context";

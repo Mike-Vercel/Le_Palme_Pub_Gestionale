@@ -1,7 +1,7 @@
 "use client";
 
-import { ORDER_STATUS_LABELS, formatEuro } from "@dimsum/domain";
-import type { AdminOrderDetailDTO, AdminRiderDTO, KitchenOrderDTO } from "@dimsum/types";
+import { ORDER_STATUS_LABELS, formatEuro } from "@lepalme/domain";
+import type { AdminOrderDetailDTO, AdminRiderDTO, KitchenOrderDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Mail, MapPin, Phone, RotateCcw } from "lucide-react";
 import Link from "next/link";

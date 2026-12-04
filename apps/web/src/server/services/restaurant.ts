@@ -1,4 +1,4 @@
-import { BUSINESS_DETAILS } from "@dimsum/types";
+import { BUSINESS_DETAILS } from "@lepalme/types";
 import "server-only";
 import {
   DEFAULT_ETA_SETTINGS,
@@ -8,15 +8,11 @@ import {
   type LoyaltyConfig,
   type ScheduleConfig,
   type WeeklyRange,
-} from "@dimsum/domain";
-import type { FulfillmentType, RestaurantPublicDTO, ServiceStatusDTO, WeeklyHoursDTO } from "@dimsum/types";
+} from "@lepalme/domain";
+import type { FulfillmentType, RestaurantPublicDTO, ServiceStatusDTO, WeeklyHoursDTO } from "@lepalme/types";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "../db";
 import { features } from "../env";
-
-/** DIMSUM Palermo on Google: "write a review" page (used when the back office has none set). */
-export const DEFAULT_GOOGLE_REVIEW_URL =
-  "https://search.google.com/local/writereview?placeid=ChIJJejOTerlGRMRyMt0WMYutT0";
 
 export const SETTINGS_TAG = "settings";
 
@@ -90,7 +86,7 @@ export interface RestaurantConfig {
 
 const DEFAULT_LOYALTY: LoyaltyConfig = {
   enabled: false,
-  programName: "Dimsum Club",
+  programName: "Le Palme Club",
   pointsPerEuro: 1,
   tiers: [],
   expiryMonths: 12,
@@ -115,8 +111,8 @@ export async function loadRestaurantConfig(): Promise<RestaurantConfig> {
   return {
     name: s.name,
     tagline: s.tagline,
-    legalName: s.legalName ?? BUSINESS_DETAILS.legalName,
-    vatNumber: s.vatNumber ?? BUSINESS_DETAILS.vatNumber,
+    legalName: s.legalName ?? (BUSINESS_DETAILS.legalName || null),
+    vatNumber: s.vatNumber ?? (BUSINESS_DETAILS.vatNumber || null),
     phone: s.phone,
     email: s.email,
     supportEmail: s.supportEmail,
@@ -131,7 +127,7 @@ export async function loadRestaurantConfig(): Promise<RestaurantConfig> {
     },
     location: { lat: s.lat, lng: s.lng },
     googlePlaceId: s.googlePlaceId,
-    googleReviewUrl: s.googleReviewUrl ?? DEFAULT_GOOGLE_REVIEW_URL,
+    googleReviewUrl: s.googleReviewUrl,
     instagramUrl: s.instagramUrl,
     facebookUrl: s.facebookUrl,
     priceRange: s.priceRange,

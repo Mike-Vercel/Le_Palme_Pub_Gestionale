@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro, SUPPORT_CATEGORY_LABELS, SUPPORT_STATUS_LABELS } from "@dimsum/domain";
-import type { AdminSupportTicketDTO, KitchenItemDTO, SupportStatus } from "@dimsum/types";
+import { formatEuro, SUPPORT_CATEGORY_LABELS, SUPPORT_STATUS_LABELS } from "@lepalme/domain";
+import type { AdminSupportTicketDTO, KitchenItemDTO, SupportStatus } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Inbox, Mail, Phone, ReceiptText, Send, UserRound } from "lucide-react";
 import Link from "next/link";

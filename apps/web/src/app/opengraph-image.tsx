@@ -1,14 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
-import { LOGO } from "@/components/brand/logo-data";
 import { getCatalog } from "@/server/services/catalog";
 
-export const alt = "DIMSUM · Asian street food a Palermo";
+export const alt = "Le Palme Pub · Pub e pizzeria";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-/** Default social preview: the wordmark and three real dishes from the menu. */
+/** Default social preview: the name and three dishes from the menu. */
 export default async function Image() {
   const catalog = await getCatalog();
   const sharp = (await import("sharp")).default;
@@ -27,8 +26,6 @@ export default async function Image() {
       return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
     }),
   );
-  const x0 = LOGO.wordmark.x0 - 1;
-  const w = LOGO.wordmark.width - LOGO.wordmark.x0 + 2;
   return new ImageResponse(
     <div style={{ display: "flex", width: "100%", height: "100%", background: "#0e0d0c" }}>
       {photos.map((src, i) => (
@@ -53,13 +50,8 @@ export default async function Image() {
           background: "linear-gradient(180deg, rgba(14,13,12,0.2), rgba(14,13,12,0.85))",
         }}
       >
-        <svg viewBox={`${x0} -1 ${w} ${LOGO.wordmark.height + 2}`} width={620} height={82}>
-          <path d={LOGO.wordmark.d} fill="#ffffff" />
-          <path d={LOGO.seal.d} fill="#e8382b" />
-        </svg>
-        <div style={{ marginTop: 28, fontSize: 34, color: "#f6f1ea", letterSpacing: 6 }}>
-          ASIAN STREET FOOD · PALERMO
-        </div>
+        <div style={{ fontSize: 96, fontWeight: 900, color: "#ffffff", letterSpacing: -2 }}>LE PALME PUB</div>
+        <div style={{ marginTop: 28, fontSize: 34, color: "#f6f1ea", letterSpacing: 6 }}>PUB · PIZZERIA</div>
         <div style={{ marginTop: 18, fontSize: 28, color: "#ee5446", fontWeight: 700 }}>
           Ordina online: consegna o ritiro
         </div>

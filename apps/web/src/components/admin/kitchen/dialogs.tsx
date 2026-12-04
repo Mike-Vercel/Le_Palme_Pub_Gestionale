@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdminRiderDTO, KitchenOrderDTO } from "@dimsum/types";
+import type { AdminRiderDTO, KitchenOrderDTO } from "@lepalme/types";
 import { Bike, CircleDot } from "lucide-react";
 import { useState } from "react";
 import { Chip } from "@/components/ui/badge";

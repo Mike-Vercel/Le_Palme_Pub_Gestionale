@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProductDTO } from "@dimsum/types";
+import type { ProductDTO } from "@lepalme/types";
 import { Check, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";

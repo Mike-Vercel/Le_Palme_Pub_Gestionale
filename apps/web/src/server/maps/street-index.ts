@@ -1,6 +1,6 @@
 import "server-only";
-import { editDistance, haversineMeters, normalizeText, type LatLng } from "@dimsum/domain";
-import type { AddressSuggestionDTO, GeocodedAddressDTO } from "@dimsum/types";
+import { editDistance, haversineMeters, normalizeText, type LatLng } from "@lepalme/domain";
+import type { AddressSuggestionDTO, GeocodedAddressDTO } from "@lepalme/types";
 import json from "./street-index.json";
 
 /**

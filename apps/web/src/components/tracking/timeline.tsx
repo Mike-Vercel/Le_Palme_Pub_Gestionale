@@ -1,6 +1,6 @@
 "use client";
 
-import type { TimelineStepDTO } from "@dimsum/types";
+import type { TimelineStepDTO } from "@lepalme/types";
 import {
   Bike,
   Check,

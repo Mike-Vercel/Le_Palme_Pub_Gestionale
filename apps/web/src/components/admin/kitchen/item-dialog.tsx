@@ -1,7 +1,7 @@
 "use client";
 
-import { ALLERGEN_LABELS } from "@dimsum/domain";
-import type { KitchenItemDTO } from "@dimsum/types";
+import { ALLERGEN_LABELS } from "@lepalme/domain";
+import type { KitchenItemDTO } from "@lepalme/types";
 import { MessageSquareText, UtensilsCrossed } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 

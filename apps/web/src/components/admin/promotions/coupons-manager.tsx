@@ -1,9 +1,9 @@
 "use client";
 
 import { TZDate } from "@date-fns/tz";
-import { formatEuro } from "@dimsum/domain";
-import type { AdminCatalogDTO, AdminCouponDTO, CouponType, FulfillmentType } from "@dimsum/types";
-import type { CouponInput } from "@dimsum/validation";
+import { formatEuro } from "@lepalme/domain";
+import type { AdminCatalogDTO, AdminCouponDTO, CouponType, FulfillmentType } from "@lepalme/types";
+import type { CouponInput } from "@lepalme/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, TicketPercent } from "lucide-react";
 import { useState } from "react";

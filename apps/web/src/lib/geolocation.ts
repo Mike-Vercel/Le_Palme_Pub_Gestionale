@@ -1,6 +1,6 @@
 "use client";
 
-import type { GeoPoint } from "@dimsum/types";
+import type { GeoPoint } from "@lepalme/types";
 
 export type GeoPermission = "granted" | "denied" | "prompt" | "unavailable";
 

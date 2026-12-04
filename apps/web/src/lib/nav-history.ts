@@ -12,7 +12,7 @@ import { useCallback, useEffect } from "react";
  * (pop), anything else is a forward one (push). The stack lives in sessionStorage so it survives a
  * reload of the same tab.
  */
-const KEY = "dimsum-nav";
+const KEY = "lepalme-nav";
 let stack: string[] | null = null;
 
 function load(): string[] {

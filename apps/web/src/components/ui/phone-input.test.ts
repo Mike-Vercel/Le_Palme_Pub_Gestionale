@@ -1,4 +1,4 @@
-import { phone } from "@dimsum/validation";
+import { phone } from "@lepalme/validation";
 import { describe, expect, it } from "vitest";
 import { splitPhone } from "./phone-input";
 

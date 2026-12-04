@@ -1,6 +1,6 @@
 "use client";
 
-import type { FulfillmentType, ServiceStatusDTO } from "@dimsum/types";
+import type { FulfillmentType, ServiceStatusDTO } from "@lepalme/types";
 import { CalendarClock, Clock } from "lucide-react";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/feedback";

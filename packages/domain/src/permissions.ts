@@ -1,7 +1,7 @@
 /**
  * Role-based access control (least privilege). Shared by the API and any future native admin.
  */
-import type { Role } from "@dimsum/types";
+import type { Role } from "@lepalme/types";
 
 export type Permission =
   | "orders:read"

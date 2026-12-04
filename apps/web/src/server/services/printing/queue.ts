@@ -1,5 +1,5 @@
 import "server-only";
-import type { FulfillmentType } from "@dimsum/types";
+import type { FulfillmentType } from "@lepalme/types";
 import { db, type Prisma } from "../../db";
 import { logger } from "../../logger";
 import { publish } from "../../realtime/bus";

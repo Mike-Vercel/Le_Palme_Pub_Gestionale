@@ -1,8 +1,8 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { AdminRiderDTO, GeoPoint } from "@dimsum/types";
-import { riderInput } from "@dimsum/validation";
+import { formatEuro } from "@lepalme/domain";
+import type { AdminRiderDTO, GeoPoint } from "@lepalme/types";
+import { riderInput } from "@lepalme/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, Mail, Pencil, Phone, Plus } from "lucide-react";
 import { useState } from "react";

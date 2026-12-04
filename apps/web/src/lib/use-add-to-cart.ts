@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { ProductDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { ProductDTO } from "@lepalme/types";
 import { toast } from "@/components/ui/toaster";
 import { haptics } from "./haptics";
 import { useCart, type CartLine } from "./stores/cart";

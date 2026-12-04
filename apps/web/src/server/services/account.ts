@@ -6,7 +6,7 @@ import {
   resolveVariant,
   unitPrice,
   validateModifierSelection,
-} from "@dimsum/domain";
+} from "@lepalme/domain";
 import {
   CONSENT_TYPES,
   type CartLineInput,
@@ -16,8 +16,8 @@ import {
   type OrderSummaryDTO,
   type Paginated,
   type SavedAddressDTO,
-} from "@dimsum/types";
-import type { accountCartSync, savedAddressInput, updateProfile } from "@dimsum/validation";
+} from "@lepalme/types";
+import type { accountCartSync, savedAddressInput, updateProfile } from "@lepalme/validation";
 import type { z } from "zod";
 import { db, type Prisma } from "../db";
 import { AppError, notFound } from "../errors";

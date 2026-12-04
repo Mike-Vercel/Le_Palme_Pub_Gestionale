@@ -1,5 +1,5 @@
 import "server-only";
-import { firstNameOf } from "@dimsum/domain";
+import { firstNameOf } from "@lepalme/domain";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
@@ -36,13 +36,13 @@ function createAuth() {
   const secure = e.NODE_ENV === "production";
 
   return betterAuth({
-    appName: "DIMSUM",
+    appName: "Le Palme Pub",
     baseURL: e.BETTER_AUTH_URL ?? e.APP_URL,
     basePath: "/api/auth",
     secret: e.BETTER_AUTH_SECRET,
     database: prismaAdapter(getDb(), { provider: "postgresql" }),
     // The old address keeps working for devices that installed the app from it.
-    trustedOrigins: [...siteOrigins(e), "dimsum://"],
+    trustedOrigins: [...siteOrigins(e), "lepalme://"],
 
     emailAndPassword: {
       enabled: true,
@@ -149,7 +149,7 @@ function createAuth() {
     },
 
     advanced: {
-      cookiePrefix: "dimsum",
+      cookiePrefix: "lepalme",
       useSecureCookies: secure,
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure },
       database: { generateId: "uuid" },
@@ -261,10 +261,10 @@ function createAuth() {
 
 type Auth = ReturnType<typeof createAuth>;
 
-const globalForAuth = globalThis as unknown as { __dimsumAuth?: Auth };
+const globalForAuth = globalThis as unknown as { __lepalmeAuth?: Auth };
 
 /** Lazily created so that importing auth never requires the environment at build time. */
 export function getAuth(): Auth {
-  if (!globalForAuth.__dimsumAuth) globalForAuth.__dimsumAuth = createAuth();
-  return globalForAuth.__dimsumAuth;
+  if (!globalForAuth.__lepalmeAuth) globalForAuth.__lepalmeAuth = createAuth();
+  return globalForAuth.__lepalmeAuth;
 }

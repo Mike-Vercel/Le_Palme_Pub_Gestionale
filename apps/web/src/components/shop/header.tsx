@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro, isStaffRole } from "@dimsum/domain";
-import type { Role } from "@dimsum/types";
+import { formatEuro, isStaffRole } from "@lepalme/domain";
+import type { Role } from "@lepalme/types";
 import { LayoutDashboard, ShoppingBag, UserRound } from "lucide-react";
 import { motion, useAnimate } from "motion/react";
 import Link from "next/link";
@@ -153,7 +153,7 @@ export function ShopHeader() {
         <div className="min-w-0 flex-1">
           {/* The logo stays put while scrolling (no folding, no fading). */}
           <div className="h-[48px]">
-            <Link href="/menu" aria-label="DIMSUM, menu" className="block h-full w-fit max-w-full">
+            <Link href="/menu" aria-label="Le Palme Pub, menu" className="block h-full w-fit max-w-full">
               <Logo className="h-11 text-fg" />
             </Link>
           </div>
@@ -169,7 +169,7 @@ export function ShopHeader() {
 
       {/* Tablet & desktop */}
       <div className="mx-auto hidden h-18 max-w-7xl items-center gap-3 px-6 lg:flex xl:gap-6 xl:px-8">
-        <Link href="/" aria-label="DIMSUM, home" className="shrink-0">
+        <Link href="/" aria-label="Le Palme Pub, home" className="shrink-0">
           <Logo className="h-12 text-fg xl:h-14" />
         </Link>
         <nav aria-label="Principale" className="flex shrink-0 items-center gap-1">

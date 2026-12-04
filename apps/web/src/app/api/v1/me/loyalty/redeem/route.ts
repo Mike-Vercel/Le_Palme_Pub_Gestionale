@@ -1,4 +1,4 @@
-import { redeemRewardRequest } from "@dimsum/validation";
+import { redeemRewardRequest } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { redeemReward } from "@/server/services/loyalty";
 

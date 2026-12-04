@@ -74,10 +74,10 @@ const shutdown = () => {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-const dbUrl = new URL(process.env.DATABASE_URL ?? "postgresql://dimsum:dimsum@127.0.0.1:54329/dimsum");
+const dbUrl = new URL(process.env.DATABASE_URL ?? "postgresql://lepalme:lepalme@127.0.0.1:54339/lepalme");
 const local =
   ["127.0.0.1", "localhost"].includes(dbUrl.hostname) &&
-  dbUrl.port === (process.env.DEV_POSTGRES_PORT ?? "54329");
+  dbUrl.port === (process.env.DEV_POSTGRES_PORT ?? "54339");
 
 if (local) {
   background(process.execPath, [path.join(root, "packages/db/scripts/dev-postgres.mjs")]);
@@ -86,15 +86,15 @@ if (local) {
 
 await run(npm, ["run", "db:deploy"]);
 
-// First run: an empty database gets the real DIMSUM catalog, settings and bootstrap accounts.
+// First run: an empty database gets the starting catalog, settings and bootstrap accounts.
 const { default: pg } = await import("pg");
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 const { rows } = await client.query(`SELECT COUNT(*)::int AS n FROM "restaurant_settings"`);
 await client.end();
 if (rows[0].n === 0) {
-  console.log("[dev] database vuoto: importo il catalogo reale DIMSUM …");
+  console.log("[dev] database vuoto: importo il catalogo di partenza …");
   await run(npm, ["run", "db:seed"]);
 }
 
-background(npm, ["run", "dev", "-w", "@dimsum/web"]);
+background(npm, ["run", "dev", "-w", "@lepalme/web"]);

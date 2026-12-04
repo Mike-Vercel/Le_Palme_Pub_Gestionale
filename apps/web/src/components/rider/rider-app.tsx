@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { RiderActionKey, RiderDeliveryDTO, RiderHomeDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { RiderActionKey, RiderDeliveryDTO, RiderHomeDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Banknote,

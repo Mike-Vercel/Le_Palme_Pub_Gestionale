@@ -1,6 +1,6 @@
 import "server-only";
-import { couponValueLabel, normalizeCouponCode } from "@dimsum/domain";
-import type { CouponPublicDTO } from "@dimsum/types";
+import { couponValueLabel, normalizeCouponCode } from "@lepalme/domain";
+import type { CouponPublicDTO } from "@lepalme/types";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "../db";
 
@@ -49,7 +49,7 @@ export async function couponsForUser(userId: string): Promise<CouponPublicDTO[]>
   return [...usable.map(toCouponPublic), ...(await getPublicOffers())];
 }
 
-/** Campaign code from a shared link (dimsum.it/promo/CODE). Personal coupons are never exposed. */
+/** Campaign code from a shared link (lepalmepub.it/promo/CODE). Personal coupons are never exposed. */
 export async function findPromoByCode(raw: string, now = new Date()): Promise<CouponPublicDTO | null> {
   const code = normalizeCouponCode(raw);
   if (!/^[A-Z0-9-]{3,30}$/.test(code)) return null;

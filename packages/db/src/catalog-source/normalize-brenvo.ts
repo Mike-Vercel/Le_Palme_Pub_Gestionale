@@ -6,14 +6,14 @@
  * Nothing is invented: every field comes from the captured source. Editorial clean-ups (product
  * code extraction, ALL-CAPS names, unit spacing) keep the untouched source values next to them.
  *
- * Run: npm run catalog:normalize -w @dimsum/db
+ * Run: npm run catalog:normalize -w @lepalme/db
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { eurosToCents, slugify } from "@dimsum/domain";
-import type { Allergen, ProductTag } from "@dimsum/types";
+import { eurosToCents, slugify } from "@lepalme/domain";
+import type { Allergen, ProductTag } from "@lepalme/types";
 import type {
   NormalizedCatalog,
   NormalizedImage,
@@ -434,7 +434,7 @@ async function main() {
       capturedAt: new Date(fs.statSync(path.join(RAW, "menu.json")).mtime).toISOString(),
     },
     restaurant: {
-      name: "DIMSUM",
+      name: "Le Palme Pub",
       sourceName: String(page.branding.restaurant_name),
       phone: "+393762790995",
       address: {

@@ -28,24 +28,17 @@ const splash = [
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
   title: {
-    default: "DIMSUM · Asian street food a Palermo — Ordina online",
-    template: "%s · DIMSUM",
+    default: "Le Palme Pub · Pub e pizzeria",
+    template: "%s · Le Palme Pub",
   },
   description:
-    "Ravioli al vapore e alla piastra, bao, noodles e riso saltato. Ordina online da DIMSUM, Via Emerico Amari 47, Palermo: consegna a domicilio o ritiro al locale.",
-  applicationName: "DIMSUM",
-  keywords: [
-    "dim sum Palermo",
-    "ravioli cinesi Palermo",
-    "bao Palermo",
-    "noodles Palermo",
-    "consegna cibo asiatico Palermo",
-    "ristorante cinese Palermo",
-  ],
+    "Le Palme Pub: pub e pizzeria. Gestionale delle comande per la sala, il bancone e la pizzeria.",
+  applicationName: "Le Palme Pub",
+  keywords: ["Le Palme Pub", "pub", "pizzeria"],
   formatDetection: { telephone: false, address: false, email: false },
   appleWebApp: {
     capable: true,
-    title: "DIMSUM",
+    title: "Le Palme Pub",
     statusBarStyle: "black-translucent",
     startupImage: splash.map(([w, h, dw, dh, r]) => ({
       url: `/splash/splash-${w}x${h}.png`,
@@ -55,7 +48,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "it_IT",
-    siteName: "DIMSUM",
+    siteName: "Le Palme Pub",
   },
   twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true },

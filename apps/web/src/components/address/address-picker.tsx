@@ -6,7 +6,7 @@ import type {
   GeocodedAddressDTO,
   GeoPoint,
   SavedAddressDTO,
-} from "@dimsum/types";
+} from "@lepalme/types";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronDown, Home, LocateFixed, MapPin, PenLine, Search, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";

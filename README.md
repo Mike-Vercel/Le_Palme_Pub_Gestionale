@@ -1,9 +1,13 @@
-# DIMSUM — ordering, delivery e loyalty
+# Le Palme Pub — gestionale comande
 
-Piattaforma proprietaria di DIMSUM (Via Emerico Amari 47, Palermo): sito e PWA per i clienti,
-pannello per il ristorante con schermo cucina, app web per i rider e un'API versionata
-(`/api/v1`) pronta per le future app native. Il catalogo è quello reale del ristorante
-(117 prodotti, 16 categorie, foto originali), con 66 piatti aggiornati dal menu cartaceo.
+Gestionale di Le Palme Pub (pub e pizzeria). L'obiettivo è un pannello per il personale da cui
+i camerieri prendono le ordinazioni ai tavoli e la comanda esce da sola sulla stampante giusta:
+il registratore del **bancone** per le bevande, quello della **pizzeria** per le pizze.
+
+Il progetto nasce da una piattaforma esistente (sito clienti, consegne, rider, gestionale e
+stampa delle comande), già rinominata. **Ancora da sostituire:** il catalogo di partenza
+(menu, foto, orari, zone e promozione della piattaforma d'origine), i dati societari e il logo,
+che per ora è un segnaposto (palma e nome).
 
 ## Configurazione attuale
 
@@ -79,8 +83,8 @@ cp .env.example .env    # imposta BETTER_AUTH_SECRET e gli account SEED_* (vedi 
 npm run dev
 ```
 
-`npm run dev` avvia PostgreSQL sulla porta 54329 (dati in `.data/`), applica le migrazioni,
-carica il catalogo reale se il database è vuoto e avvia il sito su http://localhost:3000.
+`npm run dev` avvia PostgreSQL sulla porta 54339 (dati in `.data/`), applica le migrazioni,
+carica il catalogo di partenza se il database è vuoto e avvia il sito su http://localhost:3000.
 
 Gli account iniziali vengono creati dal seed con i valori `SEED_*` del `.env`:
 
@@ -133,7 +137,7 @@ quelle `NEXT_PUBLIC_*`. In produzione servono:
 
 | Area | Variabili |
 | --- | --- |
-| Base | `APP_URL` (es. `https://dimsum.it`); su Vercel, se manca, vale il dominio di produzione |
+| Base | `APP_URL` (es. `https://lepalmepub.it`); su Vercel, se manca, vale il dominio di produzione |
 | Database | `DATABASE_URL` (pooled), `DIRECT_DATABASE_URL` o `DATABASE_URL_UNPOOLED` (diretta: migrazioni e `LISTEN` del tempo reale) |
 | Accesso | `BETTER_AUTH_SECRET`; opzionali `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `APPLE_*` |
 | Pagamenti | Contanti/POS fisico: nessuna chiave Stripe richiesta. Applicare migrazioni e seed. |
@@ -180,7 +184,7 @@ quelle `NEXT_PUBLIC_*`. In produzione servono:
 8. **E-mail (Brevo).** In Brevo, Senders, Domains & Dedicated IPs → Domains, autentica il dominio
    del mittente aggiungendo nel DNS i record che Brevo indica (codice Brevo, DKIM, DMARC). Poi
    SMTP & API → API Keys → genera una chiave e imposta su Vercel `EMAIL_PROVIDER=brevo`,
-   `BREVO_API_KEY` e `EMAIL_FROM` con un indirizzo di quel dominio (es. `DIMSUM <ordini@tuodominio.it>`).
+   `BREVO_API_KEY` e `EMAIL_FROM` con un indirizzo di quel dominio (es. `Le Palme Pub <ordini@tuodominio.it>`).
    Le e-mail inviate e gli errori sono nel log Brevo e, per ogni ordine, nel dettaglio dell'admin.
 
 ## Test
@@ -209,7 +213,7 @@ carrello e indirizzo, pagamento, ordine nello storico.
 
 ## Sicurezza e privacy
 
-- Sessioni Better Auth in cookie `httpOnly` e `secure` (prefisso `dimsum.`), salvate nel database.
+- Sessioni Better Auth in cookie `httpOnly` e `secure` (prefisso `lepalme.`), salvate nel database.
   Account disattivabili, verifica dell'e-mail, rate limiting su accesso, checkout e API sensibili.
   I limiti sono per IP, letto da `x-forwarded-for`, che Vercel imposta su ogni richiesta. Fuori da
   Vercel va messo davanti un proxy che sovrascriva l'header, altrimenti un client potrebbe
@@ -236,6 +240,6 @@ carrello e indirizzo, pagamento, ordine nello storico.
   lo schermo bloccato o l'app in background il browser la sospende. L'app rider la invia ogni
   10 secondi (30 con batteria bassa) mentre è aperta. Per il tracciamento in background serve
   l'app nativa, che può usare la stessa API (`/api/v1/rider/location`).
-- **Dimsum Club.** Il programma fedeltà è completo ma spento fino al lancio: si attiva da
+- **Le Palme Club.** Il programma fedeltà è completo ma spento fino al lancio: si attiva da
   `/admin/club`. Finché è spento, il sito ne mostra solo l'anteprima.
 - **Sign in with Apple** è predisposto ma richiede un account Apple Developer e le variabili `APPLE_*`.

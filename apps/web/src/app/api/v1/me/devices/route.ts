@@ -1,4 +1,4 @@
-import { deviceTokenInput } from "@dimsum/validation";
+import { deviceTokenInput } from "@lepalme/validation";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { apiRoute } from "@/server/http";

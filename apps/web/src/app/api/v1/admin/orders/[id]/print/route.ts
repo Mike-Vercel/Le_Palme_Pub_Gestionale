@@ -1,4 +1,4 @@
-import { orderPrintInput } from "@dimsum/validation";
+import { orderPrintInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { listOrderPrints, reprintOrder } from "@/server/services/printing/admin";
 

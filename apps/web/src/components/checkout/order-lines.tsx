@@ -1,6 +1,6 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { useState } from "react";
 import { FoodImage } from "@/components/shop/food-image";
 import { useCart } from "@/lib/stores/cart";

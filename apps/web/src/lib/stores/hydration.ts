@@ -39,8 +39,8 @@ export function useHydrated(): boolean {
 export function useCrossTabSync() {
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "dimsum.cart") void useCart.persist.rehydrate();
-      if (e.key === "dimsum.order-prefs") void useOrderPrefs.persist.rehydrate();
+      if (e.key === "lepalme.cart") void useCart.persist.rehydrate();
+      if (e.key === "lepalme.order-prefs") void useOrderPrefs.persist.rehydrate();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

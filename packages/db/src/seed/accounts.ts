@@ -26,9 +26,9 @@ function fromEnv(prefix: string, role: Role, fallbackName: string): SeedAccount 
 
 export async function seedAccounts(db: Database): Promise<string[]> {
   const accounts = [
-    fromEnv("SEED_ADMIN", "SUPER_ADMIN", "Amministratore DIMSUM"),
-    fromEnv("SEED_STAFF", "STAFF", "Cucina DIMSUM"),
-    fromEnv("SEED_RIDER", "RIDER", "Rider DIMSUM"),
+    fromEnv("SEED_ADMIN", "SUPER_ADMIN", "Amministratore Le Palme"),
+    fromEnv("SEED_STAFF", "STAFF", "Sala Le Palme"),
+    fromEnv("SEED_RIDER", "RIDER", "Rider Le Palme"),
   ].filter((a): a is SeedAccount => a !== null);
 
   const created: string[] = [];

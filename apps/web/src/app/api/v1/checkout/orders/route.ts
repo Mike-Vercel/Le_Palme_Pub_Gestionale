@@ -1,4 +1,4 @@
-import { checkoutRequest } from "@dimsum/validation";
+import { checkoutRequest } from "@lepalme/validation";
 import { AppError } from "@/server/errors";
 import { apiRoute } from "@/server/http";
 import { placeOrder } from "@/server/services/checkout";

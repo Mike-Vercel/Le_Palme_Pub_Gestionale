@@ -1,4 +1,4 @@
-import { categoryInput } from "@dimsum/validation";
+import { categoryInput } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { getAdminCatalog, saveCategory } from "@/server/services/admin/catalog";
 

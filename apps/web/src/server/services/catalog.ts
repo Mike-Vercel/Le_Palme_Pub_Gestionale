@@ -1,5 +1,5 @@
 import "server-only";
-import type { CatalogDTO, CategoryDTO, ImageDTO, ProductDTO } from "@dimsum/types";
+import type { CatalogDTO, CategoryDTO, ImageDTO, ProductDTO } from "@lepalme/types";
 import { cacheLife, cacheTag } from "next/cache";
 import { db, type Prisma } from "../db";
 
@@ -103,7 +103,11 @@ export function toProductDTO(p: ProductRow): ProductDTO {
     excludedFromDiscounts: p.excludedFromDiscounts,
     combo: p.isCombo
       ? {
-          items: p.comboItems.map((i) => ({ productId: i.productId, name: i.product.name, quantity: i.quantity })),
+          items: p.comboItems.map((i) => ({
+            productId: i.productId,
+            name: i.product.name,
+            quantity: i.quantity,
+          })),
           valueCents: p.comboItems.reduce((sum, i) => sum + ownPriceCents(i.product) * i.quantity, 0),
         }
       : null,

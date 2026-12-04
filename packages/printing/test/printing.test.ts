@@ -65,7 +65,7 @@ const order: TicketOrder = {
 };
 
 const ctx = {
-  restaurantName: "DIMSUM",
+  restaurantName: "Le Palme Pub",
   station: "Cucina",
   showPrices: false,
   categoryIds: null,
@@ -270,7 +270,7 @@ describe("ESC/POS", () => {
 
   it("repeats copies, each with its cut", () => {
     const doc = testTicket({
-      restaurantName: "DIMSUM",
+      restaurantName: "Le Palme Pub",
       printerName: "Cucina",
       modelName: "Epson TM-T20III",
       connection: "192.168.1.50:9100",

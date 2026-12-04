@@ -1,5 +1,5 @@
-import { BUSINESS_DETAILS } from "@dimsum/types";
-import { ALLERGEN_DISCLAIMER } from "@dimsum/domain";
+import { BUSINESS_DETAILS } from "@lepalme/types";
+import { ALLERGEN_DISCLAIMER } from "@lepalme/domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocument, LegalSection } from "@/components/legal/legal-document";
@@ -9,7 +9,7 @@ import { getRestaurantConfig } from "@/server/services/restaurant";
 export const metadata: Metadata = {
   title: "Termini e condizioni",
   description:
-    "Condizioni di vendita per gli ordini online di DIMSUM: prezzi, consegna, pagamenti, annullamenti e rimborsi.",
+    "Condizioni di vendita per gli ordini online di Le Palme Pub: prezzi, consegna, pagamenti, annullamenti e rimborsi.",
   alternates: { canonical: "/termini" },
 };
 
@@ -17,13 +17,13 @@ export default async function TermsPage() {
   const config = await getRestaurantConfig();
   const seller = [
     BUSINESS_DETAILS.legalName,
-    `Sede legale: ${BUSINESS_DETAILS.legalAddress}`,
-    `P.IVA ${BUSINESS_DETAILS.vatNumber}`,
-    `REA ${BUSINESS_DETAILS.rea}`,
+    BUSINESS_DETAILS.legalAddress && `Sede legale: ${BUSINESS_DETAILS.legalAddress}`,
+    BUSINESS_DETAILS.vatNumber && `P.IVA ${BUSINESS_DETAILS.vatNumber}`,
+    BUSINESS_DETAILS.rea && `REA ${BUSINESS_DETAILS.rea}`,
   ]
     .filter(Boolean)
     .join(" · ");
-  const contact = config.supportEmail ?? config.email ?? BUSINESS_DETAILS.pec;
+  const contact = config.supportEmail ?? config.email ?? (BUSINESS_DETAILS.pec || null);
   return (
     <LegalDocument
       title="Termini e condizioni di vendita"
@@ -126,8 +126,8 @@ export default async function TermsPage() {
 
       <LegalSection title="10. Foto e descrizioni">
         <p>
-          Le foto dei piatti sono indicative: presentazione, porzioni e decorazioni possono variare. Fanno fede
-          nome, descrizione, ingredienti e prezzo indicati nella scheda del prodotto.
+          Le foto dei piatti sono indicative: presentazione, porzioni e decorazioni possono variare. Fanno
+          fede nome, descrizione, ingredienti e prezzo indicati nella scheda del prodotto.
         </p>
       </LegalSection>
 
@@ -141,8 +141,8 @@ export default async function TermsPage() {
 
       <LegalSection title="12. Modifiche alle condizioni">
         <p>
-          Possiamo aggiornare queste condizioni; a ogni ordine si applica la versione pubblicata nel momento in
-          cui lo invii.
+          Possiamo aggiornare queste condizioni; a ogni ordine si applica la versione pubblicata nel momento
+          in cui lo invii.
         </p>
       </LegalSection>
 

@@ -2,7 +2,7 @@
  * Coarse customer segments for offers. Only order history is used (no tracking, no third-party
  * data); personalised offers are shown only to customers who consented to PERSONALIZATION.
  */
-import type { CustomerSegment } from "@dimsum/types";
+import type { CustomerSegment } from "@lepalme/types";
 
 export interface SegmentInput {
   now: Date;

@@ -1,6 +1,6 @@
 import "server-only";
-import { firstNameOf } from "@dimsum/domain";
-import type { AdminSupportTicketDTO, Paginated, SupportStatus } from "@dimsum/types";
+import { firstNameOf } from "@lepalme/domain";
+import type { AdminSupportTicketDTO, Paginated, SupportStatus } from "@lepalme/types";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
 import { db, type Prisma } from "../../db";

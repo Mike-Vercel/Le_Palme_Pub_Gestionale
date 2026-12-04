@@ -1,6 +1,6 @@
 "use client";
 
-import type { LoyaltySummaryDTO } from "@dimsum/types";
+import type { LoyaltySummaryDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gift, Sparkles } from "lucide-react";
 import Link from "next/link";
@@ -161,7 +161,7 @@ export function ClubComingSoon({ programName }: { programName: string }) {
         {programName} sta per arrivare
       </h1>
       <p className="mt-3 max-w-lg text-body text-white/75">
-        Stiamo preparando il programma fedeltà di DIMSUM: punti sugli ordini e premi per chi ci sceglie
+        Stiamo preparando il programma fedeltà di Le Palme Pub: punti sugli ordini e premi per chi ci sceglie
         spesso. Quando sarà attivo lo troverai qui.
       </p>
       <Button asChild size="lg" className="mt-6">

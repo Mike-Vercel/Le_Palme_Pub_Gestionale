@@ -4,8 +4,8 @@ import { db } from "@/server/db";
 import { getRestaurantConfig } from "@/server/services/restaurant";
 
 export const metadata: Metadata = {
-  title: "Dimsum Club",
-  description: "Il programma fedeltà di DIMSUM Palermo.",
+  title: "Le Palme Club",
+  description: "Il programma fedeltà di Le Palme Pub Palermo.",
   alternates: { canonical: "/club" },
 };
 

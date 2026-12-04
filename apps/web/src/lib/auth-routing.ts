@@ -1,5 +1,5 @@
-import { isStaffRole } from "@dimsum/domain";
-import type { Role } from "@dimsum/types";
+import { isStaffRole } from "@lepalme/domain";
+import type { Role } from "@lepalme/types";
 
 /** Only same-site paths are accepted as post-login destinations (no open redirects). */
 export function safeNext(value: string | null | undefined): string | null {

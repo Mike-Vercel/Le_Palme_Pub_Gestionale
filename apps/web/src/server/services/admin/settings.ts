@@ -1,12 +1,12 @@
 import "server-only";
-import type { AdminHoursDTO, AdminZoneDTO } from "@dimsum/types";
+import type { AdminHoursDTO, AdminZoneDTO } from "@lepalme/types";
 import type {
   closureInput,
   deliveryZoneInput,
   openingHoursInput,
   pauseOrdersInput,
   settingsInput,
-} from "@dimsum/validation";
+} from "@lepalme/validation";
 import type { z } from "zod";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
@@ -101,7 +101,10 @@ export async function updateSettings(
     );
   }
   if (input.onlinePaymentsEnabled) {
-    throw new AppError("VALIDATION_FAILED", "DIMSUM accetta solo contanti o POS alla consegna e al ritiro.");
+    throw new AppError(
+      "VALIDATION_FAILED",
+      "Le Palme Pub accetta solo contanti o POS alla consegna e al ritiro.",
+    );
   }
   if (!input.cashOnDeliveryEnabled && !input.cashOnPickupEnabled) {
     throw new AppError("VALIDATION_FAILED", "Serve almeno un metodo di pagamento attivo.");

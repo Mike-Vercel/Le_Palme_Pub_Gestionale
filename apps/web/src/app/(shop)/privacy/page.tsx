@@ -1,4 +1,4 @@
-import { BUSINESS_DETAILS } from "@dimsum/types";
+import { BUSINESS_DETAILS } from "@lepalme/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalDocument, LegalSection } from "@/components/legal/legal-document";
@@ -9,7 +9,7 @@ import { getRestaurantConfig } from "@/server/services/restaurant";
 export const metadata: Metadata = {
   title: "Informativa privacy",
   description:
-    "Come DIMSUM tratta i dati personali di clienti e rider: finalità, basi giuridiche, conservazione e diritti.",
+    "Come Le Palme Pub tratta i dati personali di clienti e rider: finalità, basi giuridiche, conservazione e diritti.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -19,13 +19,13 @@ export default async function PrivacyPage() {
   const e = env();
   const controller = [
     BUSINESS_DETAILS.legalName,
-    `Sede legale: ${BUSINESS_DETAILS.legalAddress}`,
-    `P.IVA ${BUSINESS_DETAILS.vatNumber}`,
-    `REA ${BUSINESS_DETAILS.rea}`,
+    BUSINESS_DETAILS.legalAddress && `Sede legale: ${BUSINESS_DETAILS.legalAddress}`,
+    BUSINESS_DETAILS.vatNumber && `P.IVA ${BUSINESS_DETAILS.vatNumber}`,
+    BUSINESS_DETAILS.rea && `REA ${BUSINESS_DETAILS.rea}`,
   ]
     .filter(Boolean)
     .join(" · ");
-  const contact = config.supportEmail ?? config.email ?? BUSINESS_DETAILS.pec;
+  const contact = config.supportEmail ?? config.email ?? (BUSINESS_DETAILS.pec || null);
   const maps =
     f.mapsProvider === "google"
       ? "Google Ireland Ltd. (Google Maps Platform) per la ricerca degli indirizzi e il calcolo dei percorsi"
@@ -39,9 +39,9 @@ export default async function PrivacyPage() {
       version={POLICY_VERSION}
       intro={
         <p>
-          Questa informativa spiega quali dati raccogliamo quando ordini da DIMSUM sul sito, sull&apos;app o
-          lavori con noi come rider, perché lo facciamo e come puoi esercitare i tuoi diritti (artt. 13 e 14
-          del Regolamento UE 2016/679, &quot;GDPR&quot;).
+          Questa informativa spiega quali dati raccogliamo quando ordini da Le Palme Pub sul sito,
+          sull&apos;app o lavori con noi come rider, perché lo facciamo e come puoi esercitare i tuoi diritti
+          (artt. 13 e 14 del Regolamento UE 2016/679, &quot;GDPR&quot;).
         </p>
       }
     >
@@ -81,8 +81,8 @@ export default async function PrivacyPage() {
           <li>
             <strong>Assistente virtuale Dim</strong> (facoltativo): i messaggi che scrivi nella chat, per
             risponderti. Non servono dati personali: evita di scrivere recapiti o dati sulla salute oltre a
-            quanto ti serve chiedere (ad esempio un&apos;allergia). La conversazione resta solo nella scheda del
-            browser e non la conserviamo sui nostri server.
+            quanto ti serve chiedere (ad esempio un&apos;allergia). La conversazione resta solo nella scheda
+            del browser e non la conserviamo sui nostri server.
           </li>
           <li>
             <strong>Notifiche</strong>: l&apos;identificativo tecnico del dispositivo per le notifiche push,
@@ -99,9 +99,9 @@ export default async function PrivacyPage() {
           </li>
         </ul>
         <p>
-          I dati dell&apos;ordine (nome, recapiti e, per la consegna, l&apos;indirizzo) sono necessari: senza non
-          possiamo preparare e consegnare l&apos;ordine. L&apos;account, il consenso alle offerte e le notifiche
-          sono facoltativi e puoi ordinare anche senza.
+          I dati dell&apos;ordine (nome, recapiti e, per la consegna, l&apos;indirizzo) sono necessari: senza
+          non possiamo preparare e consegnare l&apos;ordine. L&apos;account, il consenso alle offerte e le
+          notifiche sono facoltativi e puoi ordinare anche senza.
         </p>
       </LegalSection>
 
@@ -139,8 +139,8 @@ export default async function PrivacyPage() {
             </tr>
             <tr>
               <td>
-                E-mail di ringraziamento pochi minuti dopo la consegna, con l&apos;invito facoltativo a lasciare
-                una recensione
+                E-mail di ringraziamento pochi minuti dopo la consegna, con l&apos;invito facoltativo a
+                lasciare una recensione
               </td>
               <td>
                 Legittimo interesse (art. 6.1.f): puoi opporti in ogni momento rispondendo all&apos;e-mail o
@@ -149,7 +149,10 @@ export default async function PrivacyPage() {
             </tr>
             <tr>
               <td>Rispondere alle domande che fai all&apos;assistente virtuale Dim</td>
-              <td>Esecuzione di misure richieste da te (art. 6.1.b); per le allergie che scegli di indicare, il tuo consenso esplicito (art. 9.2.a)</td>
+              <td>
+                Esecuzione di misure richieste da te (art. 6.1.b); per le allergie che scegli di indicare, il
+                tuo consenso esplicito (art. 9.2.a)
+              </td>
             </tr>
             <tr>
               <td>Offerte e novità via e-mail o notifica</td>
@@ -181,8 +184,8 @@ export default async function PrivacyPage() {
           <li>{maps};</li>
           {e.ANTHROPIC_API_KEY ? (
             <li>
-              Anthropic PBC (Stati Uniti), per le risposte dell&apos;assistente virtuale Dim, solo con i messaggi
-              che scrivi nella chat;
+              Anthropic PBC (Stati Uniti), per le risposte dell&apos;assistente virtuale Dim, solo con i
+              messaggi che scrivi nella chat;
             </li>
           ) : null}
           {f.googleAuth ? <li>Google Ireland Ltd., se scegli di accedere con Google;</li> : null}
@@ -190,8 +193,8 @@ export default async function PrivacyPage() {
             <li>Apple Distribution International Ltd., se scegli di accedere con Apple;</li>
           ) : null}
           <li>
-            i servizi di notifica del tuo browser o sistema operativo (ad esempio Google, Apple o Mozilla), solo se
-            attivi le notifiche push;
+            i servizi di notifica del tuo browser o sistema operativo (ad esempio Google, Apple o Mozilla),
+            solo se attivi le notifiche push;
           </li>
           <li>
             i rider che effettuano la consegna, limitatamente a nome, telefono e indirizzo dell&apos;ordine

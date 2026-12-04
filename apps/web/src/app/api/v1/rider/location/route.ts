@@ -1,4 +1,4 @@
-import { riderLocationInput } from "@dimsum/validation";
+import { riderLocationInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { recordRiderLocation } from "@/server/services/rider";
 

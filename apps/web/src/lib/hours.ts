@@ -1,4 +1,4 @@
-import type { WeeklyHoursDTO } from "@dimsum/types";
+import type { WeeklyHoursDTO } from "@lepalme/types";
 
 const DAYS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
 

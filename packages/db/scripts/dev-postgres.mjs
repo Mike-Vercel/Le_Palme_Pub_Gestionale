@@ -15,8 +15,8 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const dataDir = path.join(root, ".data", "postgres");
-const port = Number(process.env.DEV_POSTGRES_PORT ?? 54329);
-const databases = ["dimsum", "dimsum_test"];
+const port = Number(process.env.DEV_POSTGRES_PORT ?? 54339);
+const databases = ["lepalme", "lepalme_test"];
 
 function portInUse(p) {
   return new Promise((resolve) => {
@@ -36,8 +36,8 @@ if (await portInUse(port)) {
 
 const pg = new EmbeddedPostgres({
   databaseDir: dataDir,
-  user: "dimsum",
-  password: "dimsum",
+  user: "lepalme",
+  password: "lepalme",
   port,
   persistent: true,
   initdbFlags: ["--encoding=UTF8", "--locale=C"],
@@ -59,7 +59,9 @@ for (const name of databases) {
     // already exists
   }
 }
-console.log(`[db] PostgreSQL ready on postgresql://dimsum:dimsum@127.0.0.1:${port}/dimsum (Ctrl+C to stop)`);
+console.log(
+  `[db] PostgreSQL ready on postgresql://lepalme:lepalme@127.0.0.1:${port}/lepalme (Ctrl+C to stop)`,
+);
 
 let stopping = false;
 const shutdown = async () => {

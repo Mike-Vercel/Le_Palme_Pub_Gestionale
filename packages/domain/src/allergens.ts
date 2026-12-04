@@ -1,4 +1,4 @@
-import type { Allergen, ProductTag } from "@dimsum/types";
+import type { Allergen, ProductTag } from "@lepalme/types";
 
 /** Italian names of the 14 EU allergens (Reg. UE 1169/2011, Allegato II). */
 export const ALLERGEN_LABELS: Record<Allergen, string> = {

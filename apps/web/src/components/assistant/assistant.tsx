@@ -1,6 +1,6 @@
 "use client";
 
-import type { AssistantReplyDTO } from "@dimsum/types";
+import type { AssistantReplyDTO } from "@lepalme/types";
 import { ArrowUp, ChevronRight, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,8 +17,8 @@ import { cn } from "@/lib/cn";
  * (sessionStorage), so it follows the visitor from page to page.
  */
 
-const OPEN_EVENT = "dimsum:assistant";
-const STORE_KEY = "dimsum-assistant";
+const OPEN_EVENT = "lepalme:assistant";
+const STORE_KEY = "lepalme-assistant";
 
 /** Opens Dim from anywhere (e.g. the mascot in the footer), optionally sending a first question. */
 export function openAssistant(prompt?: string) {
@@ -29,7 +29,12 @@ type Turn =
   | { role: "user"; content: string }
   | { role: "assistant"; content: string; reply?: AssistantReplyDTO; offline?: boolean };
 
-const WELCOME_SUGGESTIONS = ["Cosa mi consigli?", "Ho un'allergia", "Come funziona l'ordine?", "Piatti vegetariani?"];
+const WELCOME_SUGGESTIONS = [
+  "Cosa mi consigli?",
+  "Ho un'allergia",
+  "Come funziona l'ordine?",
+  "Piatti vegetariani?",
+];
 
 /** Pages where the floating launcher would get in the way (the chat still opens from the footer). */
 const HIDE_LAUNCHER = ["/cart", "/checkout", "/order/", "/login", "/registrati", "/admin", "/rider"];
@@ -93,7 +98,8 @@ export function AssistantWidget({ launcher = true, low = false }: { launcher?: b
       const reply = await api.assistant.ask(history);
       setTurns((t) => [...t, { role: "assistant", content: reply.reply, reply }]);
     } catch (e) {
-      const off = e instanceof ApiError && (e.details as { code?: string } | undefined)?.code === "ASSISTANT_OFF";
+      const off =
+        e instanceof ApiError && (e.details as { code?: string } | undefined)?.code === "ASSISTANT_OFF";
       setTurns((t) => [
         ...t,
         {
@@ -186,24 +192,35 @@ export function AssistantWidget({ launcher = true, low = false }: { launcher?: b
             type="button"
             onClick={() => setOpen(true)}
             className="dim-launcher-face"
-            aria-label="Chiedi a Dim, l'assistente di DIMSUM"
+            aria-label="Chiedi a Dim, l'assistente di Le Palme Pub"
           >
-            <span className="dim-sprite dim-sprite-wave" style={{ backgroundImage: `url(${TIP_MASCOT_SPRITE})` }} />
+            <span
+              className="dim-sprite dim-sprite-wave"
+              style={{ backgroundImage: `url(${TIP_MASCOT_SPRITE})` }}
+            />
           </button>
         </div>
       ) : null}
 
       {open ? (
-        <div className="dim-root" role="dialog" aria-modal="false" aria-label="Dim, l'assistente di DIMSUM">
+        <div
+          className="dim-root"
+          role="dialog"
+          aria-modal="false"
+          aria-label="Dim, l'assistente di Le Palme Pub"
+        >
           <div className="dim-panel">
             <header className="dim-head">
               <span className="dim-avatar" aria-hidden>
-                <span className="dim-sprite dim-sprite-blink" style={{ backgroundImage: `url(${TIP_MASCOT_SPRITE})` }} />
+                <span
+                  className="dim-sprite dim-sprite-blink"
+                  style={{ backgroundImage: `url(${TIP_MASCOT_SPRITE})` }}
+                />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-body font-extrabold leading-tight">Dim</p>
+                <p className="text-body leading-tight font-extrabold">Dim</p>
                 <p className="flex items-center gap-1.5 text-caption text-fg-muted">
-                  <span className="dim-dot" /> Il tuo amico DIMSUM · risponde subito
+                  <span className="dim-dot" /> Il tuo amico Le Palme Pub · risponde subito
                 </p>
               </div>
               {turns.length ? (
@@ -244,7 +261,12 @@ export function AssistantWidget({ launcher = true, low = false }: { launcher?: b
                             onClick={() => window.matchMedia("(max-width: 639px)").matches && setOpen(false)}
                             className="dim-dish"
                           >
-                            <span className={cn("dim-dish-img", d.image?.backdrop === "LIGHT" ? "bg-white" : "bg-ink-900")}>
+                            <span
+                              className={cn(
+                                "dim-dish-img",
+                                d.image?.backdrop === "LIGHT" ? "bg-white" : "bg-ink-900",
+                              )}
+                            >
                               {d.image ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
@@ -256,7 +278,9 @@ export function AssistantWidget({ launcher = true, low = false }: { launcher?: b
                               ) : null}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="line-clamp-2 block text-body-sm font-semibold leading-snug">{d.name}</span>
+                              <span className="line-clamp-2 block text-body-sm leading-snug font-semibold">
+                                {d.name}
+                              </span>
                               <span className="text-caption text-fg-muted tabular-nums">
                                 {d.fromPrice ? "da " : ""}
                                 {d.price}

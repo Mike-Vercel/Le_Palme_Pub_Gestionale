@@ -7,8 +7,8 @@ import {
   unitPrice,
   validateModifierSelection,
   type PricedProduct,
-} from "@dimsum/domain";
-import type { ProductDTO } from "@dimsum/types";
+} from "@lepalme/domain";
+import type { ProductDTO } from "@lepalme/types";
 import { Clock, Minus, Plus, Wine } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";

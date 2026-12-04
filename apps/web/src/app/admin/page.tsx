@@ -1,4 +1,4 @@
-import { firstNameOf } from "@dimsum/domain";
+import { firstNameOf } from "@lepalme/domain";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Dashboard } from "@/components/admin/dashboard";

@@ -1,4 +1,4 @@
-import { accountCartSync } from "@dimsum/validation";
+import { accountCartSync } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getAccountCart, saveAccountCart } from "@/server/services/account";
 

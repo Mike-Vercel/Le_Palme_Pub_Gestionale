@@ -1,7 +1,7 @@
 import "server-only";
-import { SUPPORT_CATEGORY_LABELS, firstNameOf } from "@dimsum/domain";
-import type { SupportTicketDTO } from "@dimsum/types";
-import type { supportTicketInput } from "@dimsum/validation";
+import { SUPPORT_CATEGORY_LABELS, firstNameOf } from "@lepalme/domain";
+import type { SupportTicketDTO } from "@lepalme/types";
+import type { supportTicketInput } from "@lepalme/validation";
 import type { z } from "zod";
 import type { Viewer } from "../auth/session";
 import { runAfter } from "../background";

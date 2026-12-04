@@ -1,6 +1,6 @@
 import { INTRO_SPRITE } from "./sprite";
 
-export const INTRO_SEEN_KEY = "dimsum-intro";
+export const INTRO_SEEN_KEY = "lepalme-intro";
 
 /**
  * Runs before the first paint (see the script below): decides whether the opening plays, so the

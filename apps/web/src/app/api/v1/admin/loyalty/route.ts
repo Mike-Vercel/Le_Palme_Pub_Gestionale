@@ -1,4 +1,4 @@
-import { loyaltyConfigInput } from "@dimsum/validation";
+import { loyaltyConfigInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getLoyaltyAdmin, updateLoyaltyConfig } from "@/server/services/admin/promotions";
 

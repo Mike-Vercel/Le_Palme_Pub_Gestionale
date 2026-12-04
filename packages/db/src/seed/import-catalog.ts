@@ -1,5 +1,5 @@
 /**
- * Imports the real DIMSUM catalog (data/brenvo/catalog.json) into the database.
+ * Imports the starting catalog (data/brenvo/catalog.json) into the database.
  *
  *   npm run catalog:import            # creates missing rows, never touches admin edits
  *   npm run catalog:import -- --sync  # also re-applies names, prices and descriptions from the source

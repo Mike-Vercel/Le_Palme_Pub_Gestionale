@@ -9,7 +9,7 @@ import { audioUnlocked, unlockAudio, type AlertSound } from "@/lib/admin/alert-s
 import { isActionable, kitchenKey, useNewOrderAlerts } from "@/lib/admin/orders";
 import { cn } from "@/lib/cn";
 
-const MUTE_KEY = "dimsum.kitchen.muted";
+const MUTE_KEY = "lepalme.kitchen.muted";
 const noop = () => () => {};
 
 function readMuted(): boolean {

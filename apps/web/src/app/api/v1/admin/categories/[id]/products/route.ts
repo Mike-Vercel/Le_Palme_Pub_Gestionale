@@ -1,4 +1,4 @@
-import { reorderInput } from "@dimsum/validation";
+import { reorderInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { getAdminCatalog, reorderProducts } from "@/server/services/admin/catalog";
 

@@ -48,7 +48,7 @@ async function upstashLimiter(): Promise<Limiter> {
       rl = new Ratelimit({
         redis,
         limiter: Ratelimit.fixedWindow(limit, `${windowSeconds} s`),
-        prefix: "dimsum:rl",
+        prefix: "lepalme:rl",
       });
       cache.set(id, rl);
     }

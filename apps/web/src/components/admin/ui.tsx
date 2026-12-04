@@ -1,7 +1,7 @@
 "use client";
 
-import { ORDER_STATUS_LABELS, formatEuro } from "@dimsum/domain";
-import type { CollectionState, FulfillmentType, OrderStatus } from "@dimsum/types";
+import { ORDER_STATUS_LABELS, formatEuro } from "@lepalme/domain";
+import type { CollectionState, FulfillmentType, OrderStatus } from "@lepalme/types";
 import { Bike, Store } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";

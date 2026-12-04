@@ -1,7 +1,7 @@
 "use client";
 
-import type { PrinterDTO, PrinterRole, PrintingOverviewDTO } from "@dimsum/types";
-import type { printerInput } from "@dimsum/validation";
+import type { PrinterDTO, PrinterRole, PrintingOverviewDTO } from "@lepalme/types";
+import type { printerInput } from "@lepalme/validation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";

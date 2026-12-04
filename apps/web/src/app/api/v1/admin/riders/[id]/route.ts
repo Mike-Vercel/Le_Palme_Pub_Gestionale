@@ -1,4 +1,4 @@
-import { riderUpdateInput } from "@dimsum/validation";
+import { riderUpdateInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { listRiders, updateRider } from "@/server/services/admin/riders";
 

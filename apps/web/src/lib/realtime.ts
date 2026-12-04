@@ -1,6 +1,6 @@
 "use client";
 
-import type { RealtimeEvent } from "@dimsum/types";
+import type { RealtimeEvent } from "@lepalme/types";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 export type RealtimeStatus = "connecting" | "open" | "reconnecting";

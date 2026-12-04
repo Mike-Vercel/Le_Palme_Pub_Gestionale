@@ -1,7 +1,8 @@
-import { BUSINESS_DETAILS } from "@dimsum/types";
+import { BUSINESS_DETAILS } from "@lepalme/types";
 /**
- * Reference data and restaurant configuration taken from the real DIMSUM source.
- * Idempotent: existing rows edited from the admin are never overwritten.
+ * Reference data and restaurant configuration. Identity, address and contacts are Le Palme Pub's;
+ * hours, zones and promotions still come from the starting catalog snapshot until the restaurant's
+ * own data replaces it. Idempotent: existing rows edited from the admin are never overwritten.
  */
 import type { Database } from "../client";
 import type { NormalizedCatalog } from "../catalog-source/types";
@@ -42,24 +43,27 @@ export async function seedReference(db: Database, catalog: NormalizedCatalog): P
     await db.restaurantSettings.create({
       data: {
         id: "default",
-        name: r.name,
-        legalName: BUSINESS_DETAILS.legalName,
-        vatNumber: BUSINESS_DETAILS.vatNumber,
+        name: "Le Palme Pub",
+        legalName: BUSINESS_DETAILS.legalName || null,
+        vatNumber: BUSINESS_DETAILS.vatNumber || null,
         onlinePaymentsEnabled: false,
-        tagline: "Asian street food · Palermo",
-        phone: r.phone,
-        street: r.address.street,
-        streetNumber: r.address.streetNumber,
-        postalCode: r.address.postalCode,
-        city: r.address.city,
-        province: r.address.province,
-        country: r.address.country,
-        formattedAddress: r.address.formatted,
-        lat: r.location.lat,
-        lng: r.location.lng,
-        googlePlaceId: r.googlePlaceId,
-        googleReviewUrl: r.googleReviewUrl,
-        priceRange: r.priceRange,
+        tagline: "Pub · Pizzeria",
+        orderNumberPrefix: "LP",
+        // Le Palme Pub's public details (menu site and Google Maps listing).
+        phone: "+393899332024",
+        street: "Via Giuseppe Garibaldi",
+        streetNumber: "282",
+        postalCode: "90020",
+        city: "Ventimiglia di Sicilia",
+        province: "PA",
+        country: "IT",
+        formattedAddress: "Via Giuseppe Garibaldi 282, 90020 Ventimiglia di Sicilia PA",
+        lat: 37.9222637,
+        lng: 13.5744134,
+        instagramUrl: "https://www.instagram.com/le_palme_pub/",
+        googlePlaceId: null,
+        googleReviewUrl: null,
+        priceRange: "€10–20 a persona",
         timezone: r.timezone,
         deliveryLeadMinutes: r.deliveryLeadMinutes,
         pickupLeadMinutes: r.pickupLeadMinutes,
@@ -71,7 +75,7 @@ export async function seedReference(db: Database, catalog: NormalizedCatalog): P
         cashOnPickupEnabled: true,
         loyalty: {
           enabled: false,
-          programName: "Dimsum Club",
+          programName: "Le Palme Club",
           pointsPerEuro: 1,
           tiers: [],
           expiryMonths: 12,
@@ -83,12 +87,13 @@ export async function seedReference(db: Database, catalog: NormalizedCatalog): P
   }
 
   // Fill missing public legal fields without overwriting admin edits.
-  if (existing && (!existing.legalName || !existing.vatNumber)) {
+  const hasLegal = Boolean(BUSINESS_DETAILS.legalName || BUSINESS_DETAILS.vatNumber);
+  if (hasLegal && existing && (!existing.legalName || !existing.vatNumber)) {
     await db.restaurantSettings.update({
       where: { id: "default" },
       data: {
-        legalName: existing.legalName || BUSINESS_DETAILS.legalName,
-        vatNumber: existing.vatNumber || BUSINESS_DETAILS.vatNumber,
+        legalName: existing.legalName || BUSINESS_DETAILS.legalName || null,
+        vatNumber: existing.vatNumber || BUSINESS_DETAILS.vatNumber || null,
       },
     });
   }

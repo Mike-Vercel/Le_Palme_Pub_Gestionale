@@ -1,5 +1,5 @@
-import { isStaffRole } from "@dimsum/domain";
-import { pushSubscriptionInput } from "@dimsum/validation";
+import { isStaffRole } from "@lepalme/domain";
+import { pushSubscriptionInput } from "@lepalme/validation";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { AppError } from "@/server/errors";

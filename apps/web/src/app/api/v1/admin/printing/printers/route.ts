@@ -1,4 +1,4 @@
-import { printerInput } from "@dimsum/validation";
+import { printerInput } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { savePrinter } from "@/server/services/printing/admin";
 

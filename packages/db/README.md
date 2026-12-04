@@ -1,7 +1,7 @@
-# @dimsum/db
+# @lepalme/db
 
 Schema PostgreSQL (Prisma 7 con adapter `pg`), migrazioni, client condiviso, seed e import del
-catalogo reale di DIMSUM.
+catalogo di partenza (da sostituire con il menu di Le Palme Pub).
 
 ```
 prisma/schema.prisma        modello dati
@@ -18,8 +18,8 @@ scripts/dev-postgres.mjs    PostgreSQL 17 incorporato per sviluppo e test
 
 ## Database locale
 
-`npm run db:start` (dalla radice) avvia PostgreSQL 17 sulla porta 54329, con i dati in
-`.data/postgres`, e crea i database `dimsum` e `dimsum_test`. `npm run dev` lo avvia da solo.
+`npm run db:start` (dalla radice) avvia PostgreSQL 17 sulla porta 54339, con i dati in
+`.data/postgres`, e crea i database `lepalme` e `lepalme_test`. `npm run dev` lo avvia da solo.
 
 ## Migrazioni
 
@@ -31,9 +31,12 @@ scripts/dev-postgres.mjs    PostgreSQL 17 incorporato per sviluppo e test
   le riceve una sola volta.
 - `npm run db:reset` cancella il database: solo in locale.
 
-## Il catalogo reale
+## Il catalogo di partenza
 
-La fonte è il menu pubblico di DIMSUM sulla piattaforma di ordinazione precedente (Brenvo,
+> **Da sostituire.** Questo catalogo è ereditato dalla piattaforma da cui è nato il progetto e non
+> è il menu di Le Palme Pub: va rimpiazzato con il menu del locale.
+
+La fonte è un menu pubblico sulla piattaforma di ordinazione Brenvo (
 ristorante `8L3E9`), catturato il 4 ottobre 2026: 116 prodotti in 16 categorie, tutti con foto,
 più orari, zone di consegna, la promozione attiva e i dati del locale. Non esiste contenuto
 demo: se un dato non è nella fonte, il campo resta vuoto.
@@ -41,11 +44,11 @@ demo: se un dato non è nella fonte, il campo resta vuoto.
 La pipeline ha tre passi. Nessuno ricontatta l'API della piattaforma precedente: le risposte
 catturate in `data/brenvo/raw/` sono la fonte.
 
-1. **Foto originali.** `npm run catalog:photos -w @dimsum/db` scarica in
+1. **Foto originali.** `npm run catalog:photos -w @lepalme/db` scarica in
    `data/brenvo/originals/<id>.jpg` le foto a piena risoluzione indicate in
    `raw/dish-pics.json`. Sono URL pubblici del CDN delle immagini, senza il parametro che chiede
    la miniatura. I file già presenti vengono saltati.
-2. **Normalizzazione.** `npm run catalog:normalize -w @dimsum/db` scrive `data/brenvo/catalog.json`
+2. **Normalizzazione.** `npm run catalog:normalize -w @lepalme/db` scrive `data/brenvo/catalog.json`
    e genera le foto ottimizzate in `apps/web/public/menu/*.webp`, con segnaposto sfocato e
    riconoscimento dello sfondo. Le correzioni editoriali (codice cassa separato dal nome, nomi
    in maiuscolo, spazi nelle unità di misura) conservano accanto i valori originali

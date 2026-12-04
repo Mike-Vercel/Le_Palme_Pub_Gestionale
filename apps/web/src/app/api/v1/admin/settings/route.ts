@@ -1,4 +1,4 @@
-import { settingsInput } from "@dimsum/validation";
+import { settingsInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getSettings, updateSettings } from "@/server/services/admin/settings";
 

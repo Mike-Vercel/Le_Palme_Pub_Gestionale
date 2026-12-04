@@ -1,6 +1,6 @@
 "use client";
 
-import type { CartQuoteDTO } from "@dimsum/types";
+import type { CartQuoteDTO } from "@lepalme/types";
 import { CircleCheck, TicketPercent, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";

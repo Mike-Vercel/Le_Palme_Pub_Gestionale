@@ -25,14 +25,14 @@ export function windowsInstaller(origin: string, scriptPath: string, token: stri
   const lines = [
     "@echo off",
     "setlocal",
-    "title DIMSUM Stampa - installazione",
+    "title Le Palme Stampa - installazione",
     "net session >nul 2>&1",
     "if %errorlevel% neq 0 (",
     "  echo Servono i permessi di amministratore: conferma la richiesta di Windows.",
     `  powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"`,
     "  exit /b",
     ")",
-    "echo Installazione di DIMSUM Stampa in corso: non chiudere questa finestra.",
+    "echo Installazione di Le Palme Stampa in corso: non chiudere questa finestra.",
     `powershell -NoProfile -ExecutionPolicy Bypass -Command "${ps}"`,
     "if %errorlevel% neq 0 (",
     "  echo.",
@@ -57,8 +57,8 @@ export function windowsCommands(origin: string, scriptPath: string, token: strin
 
 export function linuxCommands(origin: string, scriptPath: string, token: string): string {
   return [
-    `curl -fsSL -o dimsum-stampa.mjs ${origin}${scriptPath}`,
-    `sudo node dimsum-stampa.mjs installa --server ${origin} --chiave ${token}`,
+    `curl -fsSL -o lepalme-stampa.mjs ${origin}${scriptPath}`,
+    `sudo node lepalme-stampa.mjs installa --server ${origin} --chiave ${token}`,
   ].join("\n");
 }
 

@@ -1,5 +1,5 @@
 import "server-only";
-import type { AdminComboDTO, Allergen, ProductTag } from "@dimsum/types";
+import type { AdminComboDTO, Allergen, ProductTag } from "@lepalme/types";
 import { z } from "zod";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
@@ -51,7 +51,10 @@ const comboInclude = {
 type ComboRow = Awaited<ReturnType<typeof loadCombo>>;
 
 async function loadCombo(id: string) {
-  return db.product.findFirstOrThrow({ where: { id, isCombo: true, deletedAt: null }, include: comboInclude });
+  return db.product.findFirstOrThrow({
+    where: { id, isCombo: true, deletedAt: null },
+    include: comboInclude,
+  });
 }
 
 function toAdminCombo(p: NonNullable<ComboRow>): AdminComboDTO {
@@ -119,7 +122,10 @@ export async function saveCombo(
     ...(some("ALCOHOLIC") ? (["ALCOHOLIC"] as const) : []),
     ...(some("CONTAINS_COLOURANTS") ? (["CONTAINS_COLOURANTS"] as const) : []),
   ];
-  const valueCents = items.reduce((sum, i) => sum + ownPriceCents({ ...i.dish, variants: [] }) * i.quantity, 0);
+  const valueCents = items.reduce(
+    (sum, i) => sum + ownPriceCents({ ...i.dish, variants: [] }) * i.quantity,
+    0,
+  );
   if (input.priceCents >= valueCents && valueCents > 0)
     throw new AppError(
       "VALIDATION_FAILED",
@@ -160,19 +166,34 @@ export async function saveCombo(
       id = existing.id;
       await tx.product.update({
         where: { id },
-        data: { ...fields, ...(existing.name !== input.name ? { slug: await uniqueSlug(tx, input.name, id) } : {}) },
+        data: {
+          ...fields,
+          ...(existing.name !== input.name ? { slug: await uniqueSlug(tx, input.name, id) } : {}),
+        },
       });
     } else {
-      const last = await tx.product.aggregate({ where: { categoryId: category.id }, _max: { position: true } });
+      const last = await tx.product.aggregate({
+        where: { categoryId: category.id },
+        _max: { position: true },
+      });
       id = (
         await tx.product.create({
-          data: { ...fields, slug: await uniqueSlug(tx, input.name), position: (last._max.position ?? -1) + 1 },
+          data: {
+            ...fields,
+            slug: await uniqueSlug(tx, input.name),
+            position: (last._max.position ?? -1) + 1,
+          },
         })
       ).id;
     }
     await tx.comboItem.deleteMany({ where: { comboId: id } });
     await tx.comboItem.createMany({
-      data: items.map((i, position) => ({ comboId: id, productId: i.productId, quantity: i.quantity, position })),
+      data: items.map((i, position) => ({
+        comboId: id,
+        productId: i.productId,
+        quantity: i.quantity,
+        position,
+      })),
     });
     await tx.productAllergen.deleteMany({ where: { productId: id } });
     const allergenRows = [
@@ -202,10 +223,17 @@ export async function deleteCombo(comboId: string, actor: Viewer): Promise<void>
   await db.$transaction(async (tx) => {
     await tx.product.update({
       where: { id: comboId },
-      data: { deletedAt: new Date(), isVisible: false, slug: `${p.slug}-eliminato-${newPublicId(6).toLowerCase()}` },
+      data: {
+        deletedAt: new Date(),
+        isVisible: false,
+        slug: `${p.slug}-eliminato-${newPublicId(6).toLowerCase()}`,
+      },
     });
     await tx.favorite.deleteMany({ where: { productId: comboId } });
-    await audit({ actor, action: "combo.deleted", entityType: "Product", entityId: comboId, before: { name: p.name } }, tx);
+    await audit(
+      { actor, action: "combo.deleted", entityType: "Product", entityId: comboId, before: { name: p.name } },
+      tx,
+    );
   });
   await catalogChanged();
 }

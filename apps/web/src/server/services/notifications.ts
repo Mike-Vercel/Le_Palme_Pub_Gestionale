@@ -1,6 +1,6 @@
 import "server-only";
-import { firstNameOf, formatEuro, formatTime } from "@dimsum/domain";
-import type { NotificationType } from "@dimsum/types";
+import { firstNameOf, formatEuro, formatTime } from "@lepalme/domain";
+import type { NotificationType } from "@lepalme/types";
 import { db } from "../db";
 import {
   brandContext,
@@ -113,7 +113,7 @@ function customerMessage(
 ): CustomerMessage | null {
   const n = `#${o.displayNumber}`;
   // The restaurant delivers, whoever drives: customers never see a rider's (or the owner's) name.
-  const by = "DIMSUM";
+  const by = "Le Palme Pub";
   switch (type) {
     case "ORDER_RECEIVED":
       return {
@@ -164,7 +164,7 @@ function customerMessage(
         title:
           o.fulfillmentType === "DELIVERY" ? "Consegnato. Buon appetito!" : "Ordine ritirato. Buon appetito!",
         // No e-mail now: "grazie + recensione" follows 5 minutes later (sendReviewRequest).
-        body: `Grazie per aver ordinato da DIMSUM.`,
+        body: `Grazie per aver ordinato da Le Palme Pub.`,
       };
     case "ORDER_CANCELLED":
       return {

@@ -1,5 +1,5 @@
 import "server-only";
-import type { ConsentType } from "@dimsum/types";
+import type { ConsentType } from "@lepalme/types";
 import { db, type Prisma } from "../db";
 import { privacyHash } from "../security";
 

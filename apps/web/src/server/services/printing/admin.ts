@@ -1,5 +1,5 @@
 import "server-only";
-import { CODE_PAGES, PRINTER_MODELS } from "@dimsum/printing";
+import { CODE_PAGES, PRINTER_MODELS } from "@lepalme/printing";
 import type {
   PrintAgentDTO,
   PrintAgentKeyDTO,
@@ -9,9 +9,9 @@ import type {
   PrintingOverviewDTO,
   PrintJobDTO,
   PrintPreviewDTO,
-} from "@dimsum/types";
-import type { printerInput } from "@dimsum/validation";
-import type { PrintAgent, Printer, PrinterStatus, Prisma } from "@dimsum/db";
+} from "@lepalme/types";
+import type { printerInput } from "@lepalme/validation";
+import type { PrintAgent, Printer, PrinterStatus, Prisma } from "@lepalme/db";
 import type { z } from "zod";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
@@ -30,7 +30,7 @@ import {
 import { nudgeAgents, queueReprint, queueTest } from "./queue";
 import { previewText, printerProfile } from "./render";
 
-export const AGENT_SCRIPT_PATH = "/stampa/dimsum-stampa.mjs";
+export const AGENT_SCRIPT_PATH = "/stampa/lepalme-stampa.mjs";
 
 const STATUS_MESSAGE: Record<PrinterStatus, string> = {
   UNKNOWN: "Stato sconosciuto",
@@ -504,7 +504,7 @@ export async function getPrinterCheck(since: Date, now = new Date()): Promise<Pr
     if (!canCheck(a.version)) {
       if (a.version && !canSelfUpdate(a.version))
         problems.push(
-          `"${a.name}" ha una versione vecchia di DIMSUM Stampa: reinstallala da Stampanti → Rinnova chiave.`,
+          `"${a.name}" ha una versione vecchia di Le Palme Stampa: reinstallala da Stampanti → Rinnova chiave.`,
         );
       continue;
     }

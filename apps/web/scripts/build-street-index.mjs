@@ -62,7 +62,7 @@ async function overpass(query) {
           method: "POST",
           headers: {
             "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "DIMSUM-Ordering/1.0 (street index)",
+            "User-Agent": "LePalmePub-Ordering/1.0 (street index)",
           },
           body: new URLSearchParams({ data: query }),
           signal: AbortSignal.timeout(180_000),

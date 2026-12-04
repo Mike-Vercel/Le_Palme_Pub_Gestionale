@@ -1,4 +1,4 @@
-import { reverseGeocodeQuery } from "@dimsum/validation";
+import { reverseGeocodeQuery } from "@lepalme/validation";
 import { AppError } from "@/server/errors";
 import { apiRoute } from "@/server/http";
 import { reverseGeocode } from "@/server/maps";

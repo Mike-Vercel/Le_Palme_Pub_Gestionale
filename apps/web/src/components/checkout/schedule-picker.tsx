@@ -1,6 +1,6 @@
 "use client";
 
-import type { FulfillmentType } from "@dimsum/types";
+import type { FulfillmentType } from "@lepalme/types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Chip } from "@/components/ui/badge";
@@ -11,9 +11,12 @@ import type { Schedule } from "@/lib/stores/order-prefs";
 
 /** "lun 23 nov" for a "YYYY-MM-DD" day (noon UTC: the same calendar day in any time zone). */
 function shortDate(key: string): string {
-  return new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(`${key}T12:00:00Z`),
-  );
+  return new Intl.DateTimeFormat("it-IT", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${key}T12:00:00Z`));
 }
 
 /** Day chips + time slots for scheduled orders ("Programma"). Slots come from the server rules. */
@@ -57,7 +60,9 @@ export function SchedulePicker({
             onClick={() => setDay(d.date)}
             className="capitalize"
           >
-            {d.label === shortDate(d.date) || /\d/.test(d.label) ? d.label : `${d.label} · ${shortDate(d.date)}`}
+            {d.label === shortDate(d.date) || /\d/.test(d.label)
+              ? d.label
+              : `${d.label} · ${shortDate(d.date)}`}
           </Chip>
         ))}
       </div>

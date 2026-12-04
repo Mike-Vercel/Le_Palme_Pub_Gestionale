@@ -1,4 +1,4 @@
-import { can } from "@dimsum/domain";
+import { can } from "@lepalme/domain";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { AppError } from "@/server/errors";

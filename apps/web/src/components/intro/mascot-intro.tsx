@@ -2,7 +2,7 @@ import { INTRO_SEEN_KEY } from "./gate";
 import { introRunnerScript } from "./runner";
 
 /**
- * Opening of the web app: a white blanket covers the page; the DIMSUM mascot walks in from the
+ * Opening of the web app: a white blanket covers the page; the Le Palme Pub mascot walks in from the
  * right, looks at us and waves, walks up, grabs the blanket's top edge and pulls it all the way
  * down, revealing the home. Tap anywhere to skip.
  *
@@ -14,15 +14,15 @@ export function MascotIntro() {
   return (
     <>
       <div
-        id="dimsum-intro"
-        className="dimsum-intro fixed inset-0 z-[95] touch-none overflow-hidden select-none"
+        id="lepalme-intro"
+        className="lepalme-intro fixed inset-0 z-[95] touch-none overflow-hidden select-none"
         aria-hidden="true"
         suppressHydrationWarning
       >
         {/* The white blanket (below its top edge; clipped by the script). */}
         <div
           data-k="curtain"
-          className="dimsum-blanket absolute inset-0 will-change-[clip-path]"
+          className="lepalme-blanket absolute inset-0 will-change-[clip-path]"
           suppressHydrationWarning
         >
           {/* Printed on the blanket: moves down with it. */}
@@ -33,8 +33,8 @@ export function MascotIntro() {
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/brand/dimsum-lockup.svg"
-              alt="DIMSUM"
+              src="/brand/lepalme-lockup.svg"
+              alt="Le Palme Pub"
               width={220}
               height={37}
               className="h-10 w-auto opacity-90"
@@ -45,16 +45,16 @@ export function MascotIntro() {
         {/* Folds of the blanket and its rolled top edge. */}
         <svg className="pointer-events-none absolute inset-0 size-full" aria-hidden suppressHydrationWarning>
           <defs>
-            <clipPath id="dimsum-intro-cloth">
+            <clipPath id="lepalme-intro-cloth">
               <path data-k="clip" d="" suppressHydrationWarning />
             </clipPath>
-            <filter id="dimsum-intro-soft" x="-20%" y="-20%" width="140%" height="140%">
+            <filter id="lepalme-intro-soft" x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="10" />
             </filter>
-            <filter id="dimsum-intro-blur" x="-10%" y="-50%" width="120%" height="200%">
+            <filter id="lepalme-intro-blur" x="-10%" y="-50%" width="120%" height="200%">
               <feGaussianBlur stdDeviation="6" />
             </filter>
-            <linearGradient id="dimsum-intro-hem" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="lepalme-intro-hem" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#ffffff" />
               <stop offset="0.6" stopColor="#f3efe8" />
               <stop offset="1" stopColor="#ddd5c9" />
@@ -68,15 +68,15 @@ export function MascotIntro() {
             stroke="#2b1d14"
             strokeOpacity="0.28"
             strokeWidth="22"
-            filter="url(#dimsum-intro-blur)"
+            filter="url(#lepalme-intro-blur)"
             suppressHydrationWarning
           />
-          <g clipPath="url(#dimsum-intro-cloth)">
+          <g clipPath="url(#lepalme-intro-cloth)">
             <path
               data-k="shade"
               d=""
               fill="#6b5f52"
-              filter="url(#dimsum-intro-soft)"
+              filter="url(#lepalme-intro-soft)"
               opacity="0"
               suppressHydrationWarning
             />
@@ -84,7 +84,7 @@ export function MascotIntro() {
               data-k="light"
               d=""
               fill="#ffffff"
-              filter="url(#dimsum-intro-soft)"
+              filter="url(#lepalme-intro-soft)"
               opacity="0"
               suppressHydrationWarning
             />
@@ -96,7 +96,7 @@ export function MascotIntro() {
               stroke="#8a7d6e"
               strokeOpacity="0.18"
               strokeWidth="20"
-              filter="url(#dimsum-intro-blur)"
+              filter="url(#lepalme-intro-blur)"
               suppressHydrationWarning
             />
           </g>
@@ -104,7 +104,7 @@ export function MascotIntro() {
             data-k="hem"
             d=""
             fill="none"
-            stroke="url(#dimsum-intro-hem)"
+            stroke="url(#lepalme-intro-hem)"
             strokeWidth="16"
             strokeLinecap="round"
             suppressHydrationWarning
@@ -178,7 +178,7 @@ export function MascotIntro() {
           data-k="skip"
           type="button"
           tabIndex={-1}
-          className="absolute left-1/2 bottom-[calc(var(--safe-bottom)+16px)] -translate-x-1/2 rounded-full bg-black/5 px-4 py-2 text-caption font-semibold text-[#6b635b] ring-1 ring-black/10"
+          className="absolute bottom-[calc(var(--safe-bottom)+16px)] left-1/2 -translate-x-1/2 rounded-full bg-black/5 px-4 py-2 text-caption font-semibold text-[#6b635b] ring-1 ring-black/10"
           suppressHydrationWarning
         >
           Salta

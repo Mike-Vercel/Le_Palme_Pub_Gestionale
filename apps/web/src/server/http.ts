@@ -1,6 +1,6 @@
 import "server-only";
-import { can, type Permission } from "@dimsum/domain";
-import type { ApiErrorBody } from "@dimsum/types";
+import { can, type Permission } from "@lepalme/domain";
+import type { ApiErrorBody } from "@lepalme/types";
 import { NextResponse, type NextRequest } from "next/server";
 import { z, type ZodType } from "zod";
 import { Prisma } from "./db";
@@ -102,7 +102,7 @@ export function apiRoute<P = Record<string, never>>(
     try {
       const ip = clientIp(req.headers);
       const bearer = req.headers.get("authorization")?.startsWith("Bearer ");
-      const hasSessionCookie = (req.headers.get("cookie") ?? "").includes("dimsum.session_token");
+      const hasSessionCookie = (req.headers.get("cookie") ?? "").includes("lepalme.session_token");
 
       // CSRF: browsers attach the session cookie automatically, so cookie-authenticated writes must
       // come from our own origin. Native apps authenticate with a bearer token instead.

@@ -1,4 +1,4 @@
-import { productInput } from "@dimsum/validation";
+import { productInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { deleteProduct, saveProduct } from "@/server/services/admin/catalog";
 

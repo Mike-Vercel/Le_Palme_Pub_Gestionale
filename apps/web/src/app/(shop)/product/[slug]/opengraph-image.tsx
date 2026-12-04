@@ -1,15 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { ImageResponse } from "next/og";
-import { LOGO } from "@/components/brand/logo-data";
 import { getProductBySlug } from "@/server/services/catalog";
 
-export const alt = "Piatto del menu DIMSUM";
+export const alt = "Piatto del menu Le Palme Pub";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-/** Social preview: real dish photo, name, price and the DIMSUM wordmark. */
+/** Social preview: dish photo, name, price and the Le Palme Pub name. */
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const found = await getProductBySlug(slug);
@@ -24,8 +23,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       .toBuffer();
     photo = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   }
-  const x0 = LOGO.wordmark.x0 - 1;
-  const w = LOGO.wordmark.width - LOGO.wordmark.x0 + 2;
   return new ImageResponse(
     <div style={{ display: "flex", width: "100%", height: "100%", background: "#0e0d0c", color: "white" }}>
       <div
@@ -37,13 +34,10 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           padding: 56,
         }}
       >
-        <svg viewBox={`${x0} -1 ${w} ${LOGO.wordmark.height + 2}`} width={260} height={34}>
-          <path d={LOGO.wordmark.d} fill="#ffffff" />
-          <path d={LOGO.seal.d} fill="#e8382b" />
-        </svg>
+        <div style={{ fontSize: 34, fontWeight: 900, letterSpacing: -0.5 }}>LE PALME PUB</div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 50, fontWeight: 800, lineHeight: 1.08, letterSpacing: -1 }}>
-            {found?.product.name ?? "DIMSUM"}
+            {found?.product.name ?? "Le Palme Pub"}
           </div>
           {found ? (
             <div style={{ marginTop: 18, fontSize: 34, fontWeight: 700, color: "#ee5446" }}>
@@ -51,7 +45,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             </div>
           ) : null}
         </div>
-        <div style={{ fontSize: 22, color: "#b8b0a6" }}>Asian street food · Palermo · Ordina online</div>
+        <div style={{ fontSize: 22, color: "#b8b0a6" }}>Pub · Pizzeria</div>
       </div>
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- rendered by ImageResponse, not the browser

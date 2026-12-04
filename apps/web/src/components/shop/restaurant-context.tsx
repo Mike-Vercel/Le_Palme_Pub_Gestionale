@@ -1,6 +1,6 @@
 "use client";
 
-import type { RestaurantPublicDTO } from "@dimsum/types";
+import type { RestaurantPublicDTO } from "@lepalme/types";
 import { createContext, useContext, type ReactNode } from "react";
 
 /** Restaurant data configured in the admin (name, address, checkout options), for client components. */

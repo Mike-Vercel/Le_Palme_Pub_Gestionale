@@ -4,10 +4,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "DIMSUM · Asian street food Palermo",
-    short_name: "DIMSUM",
-    description:
-      "Ordina ravioli, bao e noodles da DIMSUM Palermo: consegna a domicilio o ritiro, con tracking in tempo reale.",
+    name: "Le Palme Pub · Pub e pizzeria",
+    short_name: "Le Palme Pub",
+    description: "Le Palme Pub: pub e pizzeria.",
     start_url: "/app?source=pwa",
     scope: "/",
     display: "standalone",

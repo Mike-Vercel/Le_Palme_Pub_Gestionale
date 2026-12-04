@@ -1,8 +1,8 @@
 "use client";
 
-import { SUPPORT_CATEGORY_LABELS } from "@dimsum/domain";
-import type { OrderItemDTO, SupportCategory, SupportTicketDTO } from "@dimsum/types";
-import { supportTicketInput } from "@dimsum/validation";
+import { SUPPORT_CATEGORY_LABELS } from "@lepalme/domain";
+import type { OrderItemDTO, SupportCategory, SupportTicketDTO } from "@lepalme/types";
+import { supportTicketInput } from "@lepalme/validation";
 import { Bike, CircleCheck, CreditCard, MessageCircleQuestion, PackageX, ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";

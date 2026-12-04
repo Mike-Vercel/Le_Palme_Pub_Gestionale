@@ -1,6 +1,6 @@
 "use client";
 
-import type { CartQuoteDTO } from "@dimsum/types";
+import type { CartQuoteDTO } from "@lepalme/types";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";

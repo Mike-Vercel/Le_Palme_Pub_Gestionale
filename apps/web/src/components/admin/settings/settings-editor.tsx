@@ -1,7 +1,7 @@
 "use client";
 
-import type { AdminSettingsResponse } from "@dimsum/api-client";
-import type { SettingsInput } from "@dimsum/validation";
+import type { AdminSettingsResponse } from "@lepalme/api-client";
+import type { SettingsInput } from "@lepalme/validation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Volume2 } from "lucide-react";
 import { useState, type ReactNode } from "react";

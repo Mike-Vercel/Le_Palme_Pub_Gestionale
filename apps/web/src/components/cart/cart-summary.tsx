@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { CartQuoteDTO, CouponPublicDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { CartQuoteDTO, CouponPublicDTO } from "@lepalme/types";
 import { useQuery } from "@tanstack/react-query";
 import { BadgePercent, Bike } from "lucide-react";
 import { Skeleton } from "@/components/ui/feedback";

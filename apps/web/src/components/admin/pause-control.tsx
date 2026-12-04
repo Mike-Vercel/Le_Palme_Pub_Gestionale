@@ -1,6 +1,6 @@
 "use client";
 
-import type { ServiceStatusDTO } from "@dimsum/types";
+import type { ServiceStatusDTO } from "@lepalme/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
 import { useState } from "react";

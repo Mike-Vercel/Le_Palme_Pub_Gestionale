@@ -1,8 +1,8 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import { email as emailSchema, personName, phone as phoneSchema } from "@dimsum/validation";
-import type { CartQuoteDTO, CheckoutResultDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import { email as emailSchema, personName, phone as phoneSchema } from "@lepalme/validation";
+import type { CartQuoteDTO, CheckoutResultDTO } from "@lepalme/types";
 import { Banknote, CalendarClock, CreditCard, MapPin, Pencil, ShieldCheck, Store, Wine } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";

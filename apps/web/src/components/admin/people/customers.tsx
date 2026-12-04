@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { AdminCustomerDetailDTO, AdminCustomerListItemDTO, Paginated } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { AdminCustomerDetailDTO, AdminCustomerListItemDTO, Paginated } from "@lepalme/types";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, Mail, Phone, Search, UserPlus } from "lucide-react";
 import Link from "next/link";
@@ -207,8 +207,16 @@ export function CustomerDetail({
 }
 
 const PROMOTE_ROLES = [
-  { value: "SUPER_ADMIN", label: "Titolare", hint: "Tutto, compresa la gestione del team: come il proprietario." },
-  { value: "ADMIN", label: "Amministratore", hint: "Tutto tranne il team: menu, prezzi, zone, orari, coupon, statistiche." },
+  {
+    value: "SUPER_ADMIN",
+    label: "Titolare",
+    hint: "Tutto, compresa la gestione del team: come il proprietario.",
+  },
+  {
+    value: "ADMIN",
+    label: "Amministratore",
+    hint: "Tutto tranne il team: menu, prezzi, zone, orari, coupon, statistiche.",
+  },
   { value: "STAFF", label: "Staff", hint: "Cucina, ordini, disponibilità del menu, rider e assistenza." },
 ] as const;
 

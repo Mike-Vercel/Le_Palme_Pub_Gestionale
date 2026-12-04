@@ -1,4 +1,4 @@
-import { updateConsents } from "@dimsum/validation";
+import { updateConsents } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { updateMyConsents } from "@/server/services/account";
 

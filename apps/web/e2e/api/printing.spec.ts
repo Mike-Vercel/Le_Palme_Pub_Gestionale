@@ -7,12 +7,12 @@ import { startFakePrinter, type FakePrinter } from "../../test/fake-printer";
 import { admin, DISHES, expect, ORIGIN, signInApi, test } from "../helpers";
 
 /**
- * Restaurant printing end to end: the real local print service (public/stampa/dimsum-stampa.mjs)
+ * Restaurant printing end to end: the real local print service (public/stampa/lepalme-stampa.mjs)
  * talks to this server and prints on a fake Epson TM-T20III on the network.
  */
 
 const json = { "Content-Type": "application/json", Origin: ORIGIN };
-const SCRIPT = path.resolve(__dirname, "../../public/stampa/dimsum-stampa.mjs");
+const SCRIPT = path.resolve(__dirname, "../../public/stampa/lepalme-stampa.mjs");
 
 async function ok<T>(res: Awaited<ReturnType<APIRequestContext["get"]>>): Promise<T> {
   expect(res.ok(), `${res.url()} → ${res.status()} ${await res.text()}`).toBeTruthy();
@@ -110,7 +110,7 @@ test.describe("Stampa delle comande", () => {
     });
     expect(refused.status()).toBe(401);
 
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "dimsum-stampa-e2e-"));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "lepalme-stampa-e2e-"));
     fs.writeFileSync(
       path.join(dir, "config.json"),
       JSON.stringify({
@@ -122,7 +122,7 @@ test.describe("Stampa delle comande", () => {
       }),
     );
     agent = spawn(process.execPath, [SCRIPT, "servizio"], {
-      env: { ...process.env, DIMSUM_STAMPA_DIR: dir },
+      env: { ...process.env, LEPALME_STAMPA_DIR: dir },
       stdio: "ignore",
     });
     const printed = () => fake.printed().toString("latin1");

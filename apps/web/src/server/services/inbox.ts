@@ -1,5 +1,5 @@
 import "server-only";
-import type { NotificationDTO, Paginated } from "@dimsum/types";
+import type { NotificationDTO, Paginated } from "@lepalme/types";
 import { db, type Prisma } from "../db";
 
 type NotificationRow = Prisma.NotificationGetPayload<object>;

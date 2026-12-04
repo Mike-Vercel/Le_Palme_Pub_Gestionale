@@ -1,4 +1,4 @@
-import { can } from "@dimsum/domain";
+import { can } from "@lepalme/domain";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RidersManager } from "@/components/admin/riders/riders-manager";

@@ -1,7 +1,7 @@
 "use client";
 
-import { MAX_CART_LINES, MAX_LINE_QUANTITY, signatureOf } from "@dimsum/domain";
-import type { CartLineInput, CartQuoteDTO, ImageBackdrop } from "@dimsum/types";
+import { MAX_CART_LINES, MAX_LINE_QUANTITY, signatureOf } from "@lepalme/domain";
+import type { CartLineInput, CartQuoteDTO, ImageBackdrop } from "@lepalme/types";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -124,7 +124,7 @@ export const useCart = create<CartState>()(
       },
     }),
     {
-      name: "dimsum.cart",
+      name: "lepalme.cart",
       version: 1,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,

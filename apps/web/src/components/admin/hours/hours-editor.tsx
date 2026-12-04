@@ -1,7 +1,7 @@
 "use client";
 
 import { TZDate } from "@date-fns/tz";
-import type { AdminHoursDTO, FulfillmentType, ServiceStatusDTO } from "@dimsum/types";
+import type { AdminHoursDTO, FulfillmentType, ServiceStatusDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarOff, Copy, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";

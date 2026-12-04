@@ -1,4 +1,4 @@
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
   const found = await getProductBySlug(slug);
   if (!found) return { title: "Prodotto non trovato" };
   const { product, category } = found;
-  const description = `${product.description ?? category.name} — ${formatEuro(product.priceCents)}. Ordina online da DIMSUM Palermo: consegna o ritiro.`;
+  const description = `${product.description ?? category.name} — ${formatEuro(product.priceCents)}. Ordina online da Le Palme Pub Palermo: consegna o ritiro.`;
   return {
     title: `${product.name} · ${category.name}`,
     description,

@@ -1,6 +1,6 @@
 "use client";
 
-import { signatureOf } from "@dimsum/domain";
+import { signatureOf } from "@lepalme/domain";
 import { useEffect, useRef } from "react";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";

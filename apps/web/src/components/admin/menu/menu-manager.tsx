@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { AdminCatalogDTO, AdminModifierGroupDTO, AdminProductDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { AdminCatalogDTO, AdminModifierGroupDTO, AdminProductDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, EyeOff, Pencil, Plus, Search, SlidersHorizontal, Star } from "lucide-react";
 import Image from "next/image";
@@ -173,7 +173,9 @@ function CategoryEditor({
           <label className="flex items-center justify-between gap-3 text-body-sm font-medium">
             <span>
               Solo in certi orari
-              <span className="block text-caption font-normal text-fg-muted">Es. piatti fatti solo a cena</span>
+              <span className="block text-caption font-normal text-fg-muted">
+                Es. piatti fatti solo a cena
+              </span>
             </span>
             <Switch checked={timed} onCheckedChange={setTimed} />
           </label>
@@ -186,8 +188,8 @@ function CategoryEditor({
                 {(p) => <Input {...p} type="time" value={until} onChange={(e) => setUntil(e.target.value)} />}
               </Field>
               <p className="col-span-2 text-caption text-fg-muted">
-                Fuori orario la categoria resta visibile con l&apos;orario indicato, ma i piatti non si possono
-                ordinare (si può però programmare l&apos;ordine per quell&apos;orario).
+                Fuori orario la categoria resta visibile con l&apos;orario indicato, ma i piatti non si
+                possono ordinare (si può però programmare l&apos;ordine per quell&apos;orario).
               </p>
             </div>
           ) : null}

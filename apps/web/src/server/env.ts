@@ -56,7 +56,7 @@ const schema = z.object({
   ANTHROPIC_API_KEY: optional,
 
   EMAIL_PROVIDER: z.enum(["brevo", "resend", "smtp", "outbox"]).default("outbox"),
-  EMAIL_FROM: z.string().default("DIMSUM <ordini@dimsum.it>"),
+  EMAIL_FROM: z.string().default("Le Palme Pub <ordini@lepalmepub.it>"),
   EMAIL_REPLY_TO: optional,
   BREVO_API_KEY: optional,
   RESEND_API_KEY: optional,
@@ -73,7 +73,7 @@ const schema = z.object({
   UPSTASH_REDIS_REST_TOKEN: optional,
 
   CRON_SECRET: optional,
-  HASH_SALT: z.string().min(16).default("dimsum-development-salt"),
+  HASH_SALT: z.string().min(16).default("lepalme-development-salt"),
 
   APPLE_TEAM_ID: optional,
   IOS_BUNDLE_ID: optional,
@@ -93,7 +93,7 @@ export function env(): ServerEnv {
     throw new Error(`Invalid server environment:\n${issues}`);
   }
   const e = parsed.data;
-  if (e.NODE_ENV === "production" && e.HASH_SALT === "dimsum-development-salt") {
+  if (e.NODE_ENV === "production" && e.HASH_SALT === "lepalme-development-salt") {
     throw new Error("HASH_SALT must be set in production");
   }
   cached = e;

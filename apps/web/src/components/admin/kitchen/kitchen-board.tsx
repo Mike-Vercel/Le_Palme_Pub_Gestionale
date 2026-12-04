@@ -1,6 +1,6 @@
 "use client";
 
-import type { KitchenBoardDTO, KitchenColumnKey, KitchenItemDTO, KitchenOrderDTO } from "@dimsum/types";
+import type { KitchenBoardDTO, KitchenColumnKey, KitchenItemDTO, KitchenOrderDTO } from "@lepalme/types";
 import {
   BellRing,
   CalendarClock,
@@ -33,8 +33,8 @@ const COLUMNS: { key: KitchenColumnKey; title: string; empty: string }[] = [
   { key: "OUT", title: "In consegna", empty: "—" },
 ];
 
-const MUTE_KEY = "dimsum.kitchen.muted";
-const OPEN_KEY = "dimsum.kitchen.open";
+const MUTE_KEY = "lepalme.kitchen.muted";
+const OPEN_KEY = "lepalme.kitchen.open";
 
 /** Expanded/collapsed tickets chosen by hand, remembered on this device. */
 function readOpen(): Record<string, boolean> {
@@ -151,7 +151,7 @@ export function KitchenBoard({ initial, timeZone }: { initial: KitchenBoardDTO; 
     muted,
     sound,
     now,
-    title: "Cucina · Gestionale DIMSUM",
+    title: "Cucina · Gestionale Le Palme",
   });
 
   // Sound: unlocked by the first tap anywhere (browsers require a gesture), resumed when the tablet

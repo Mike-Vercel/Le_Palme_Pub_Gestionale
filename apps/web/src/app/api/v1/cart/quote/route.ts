@@ -1,4 +1,4 @@
-import { cartQuoteRequest } from "@dimsum/validation";
+import { cartQuoteRequest } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { quoteCart } from "@/server/services/quote";
 import { getRestaurantConfig } from "@/server/services/restaurant";

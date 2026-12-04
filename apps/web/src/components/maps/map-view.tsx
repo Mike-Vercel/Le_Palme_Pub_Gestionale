@@ -1,7 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { bearingDegrees, haversineMeters, type LatLng } from "@dimsum/domain";
+import { bearingDegrees, haversineMeters, type LatLng } from "@lepalme/domain";
 import {
   AttributionControl,
   LngLatBounds,
@@ -11,7 +11,6 @@ import {
   setWorkerUrl,
 } from "maplibre-gl";
 import { useEffect, useRef } from "react";
-import { LOGO } from "@/components/brand/logo-data";
 import { publicEnv } from "@/lib/public-env";
 
 setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
@@ -51,6 +50,9 @@ export interface MapViewProps {
   ariaLabel?: string;
 }
 
+/** The restaurant: the provisional Le Palme Pub palm (lucide "tree-palm"). */
+const PALM_SVG = (size: number) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4"/><path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3"/><path d="M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35"/><path d="M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14"/></svg>`;
 const RIDER_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>`;
 
 function markerElement(m: MapMarker): HTMLElement {
@@ -59,13 +61,13 @@ function markerElement(m: MapMarker): HTMLElement {
   if (m.kind === "restaurant") {
     el.setAttribute("aria-label", m.label ?? "Ristorante");
     const size = m.compact ? 28 : 44;
-    el.innerHTML = `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:#0e0d0c;display:grid;place-items:center;box-shadow:0 6px 18px rgba(14,13,12,.35);border:${m.compact ? 2 : 3}px solid #fff"><svg viewBox="${LOGO.seal.x} 0 ${LOGO.seal.width} ${LOGO.seal.height}" height="${m.compact ? 14 : 24}" fill="#e8382b"><path d="${LOGO.seal.d}"/></svg></div>`;
+    el.innerHTML = `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:#0e0d0c;display:grid;place-items:center;box-shadow:0 6px 18px rgba(14,13,12,.35);border:${m.compact ? 2 : 3}px solid #fff">${PALM_SVG(m.compact ? 16 : 26)}</div>`;
   } else if (m.kind === "destination") {
     el.setAttribute("aria-label", m.label ?? "Destinazione");
     el.innerHTML = `<svg width="40" height="50" viewBox="0 0 40 50" style="filter:drop-shadow(0 6px 10px rgba(14,13,12,.3));transform:translateY(-22px)"><path d="M20 49c0 0 18-17.4 18-29.2A18 18 0 0 0 2 19.8C2 31.6 20 49 20 49z" fill="#d82a1e" stroke="#fff" stroke-width="3"/><circle cx="20" cy="20" r="6.5" fill="#fff"/></svg>`;
   } else {
     el.setAttribute("aria-label", m.label ?? "Rider");
-    el.innerHTML = `<div class="dimsum-rider" style="position:relative;width:48px;height:48px;display:grid;place-items:center"><span style="position:absolute;inset:0;border-radius:9999px;background:rgba(216,42,30,.22);animation:dimsum-pulse 1.8s cubic-bezier(.22,1,.36,1) infinite"></span><div data-heading style="position:absolute;inset:-6px;transition:transform .8s cubic-bezier(.22,1,.36,1)"><svg viewBox="0 0 60 60" width="60" height="60"><path d="M30 2 l7 10 h-14z" fill="#d82a1e"/></svg></div><div style="position:relative;width:40px;height:40px;border-radius:9999px;background:#d82a1e;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 8px 20px rgba(216,42,30,.45)">${RIDER_SVG}</div></div>`;
+    el.innerHTML = `<div class="lepalme-rider" style="position:relative;width:48px;height:48px;display:grid;place-items:center"><span style="position:absolute;inset:0;border-radius:9999px;background:rgba(216,42,30,.22);animation:lepalme-pulse 1.8s cubic-bezier(.22,1,.36,1) infinite"></span><div data-heading style="position:absolute;inset:-6px;transition:transform .8s cubic-bezier(.22,1,.36,1)"><svg viewBox="0 0 60 60" width="60" height="60"><path d="M30 2 l7 10 h-14z" fill="#d82a1e"/></svg></div><div style="position:relative;width:40px;height:40px;border-radius:9999px;background:#d82a1e;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 8px 20px rgba(216,42,30,.45)">${RIDER_SVG}</div></div>`;
   }
   return el;
 }

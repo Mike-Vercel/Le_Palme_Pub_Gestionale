@@ -1,4 +1,4 @@
-import { couponInput } from "@dimsum/validation";
+import { couponInput } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { listCoupons, saveCoupon } from "@/server/services/admin/promotions";
 

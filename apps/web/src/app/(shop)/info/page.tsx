@@ -1,4 +1,4 @@
-import { ALLERGEN_DISCLAIMER } from "@dimsum/domain";
+import { ALLERGEN_DISCLAIMER } from "@lepalme/domain";
 import { Bike, Clock, CreditCard, Mail, MapPin, Phone, Star } from "lucide-react";
 import type { Metadata } from "next";
 import { DeliveryAreaMap } from "@/components/address/delivery-area-map";
@@ -10,7 +10,7 @@ import { getRestaurantConfig, toRestaurantInfo } from "@/server/services/restaur
 export const metadata: Metadata = {
   title: "Il locale: orari, indirizzo e contatti",
   description:
-    "DIMSUM, asian street food a Palermo: dove siamo, orari del locale e degli ordini online, contatti.",
+    "Le Palme Pub, asian street food a Palermo: dove siamo, orari del locale e degli ordini online, contatti.",
   alternates: { canonical: "/info" },
 };
 

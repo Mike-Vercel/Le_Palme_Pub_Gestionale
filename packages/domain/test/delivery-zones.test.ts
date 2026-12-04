@@ -8,7 +8,7 @@ import {
   type LatLng,
 } from "../src";
 
-/** The real DIMSUM zones imported from the previous platform. */
+/** The zones of the starting snapshot, imported from the previous platform. */
 const realZones: DeliveryZoneRule[] = catalog.deliveryZones.map((z) => ({
   id: z.sourceId,
   name: z.name,
@@ -36,7 +36,7 @@ const places = {
 const noLimits = { maxRouteDistanceMeters: null, maxTravelSeconds: null };
 const routeTo = (p: LatLng) => ({ ...estimateUrbanTravel(restaurant, p), source: "estimate" as const });
 
-describe("resolveDeliveryZone with the real DIMSUM zones", () => {
+describe("resolveDeliveryZone with the starting snapshot zones", () => {
   it("prefers the cheapest, innermost zone where zones overlap", () => {
     const r = resolveDeliveryZone(realZones, places.restaurant, routeTo(places.restaurant), noLimits);
     expect(r.deliverable && r.zone.deliveryFeeCents).toBe(200);

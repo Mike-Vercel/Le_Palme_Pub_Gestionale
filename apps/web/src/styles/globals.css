@@ -29,7 +29,7 @@
   --color-ink-900: #141210;
   --color-ink-950: #0e0d0c;
 
-  /* DIMSUM red: 500 for fills with white text (4.9:1), 600 for red text on cream (5.2:1) */
+  /* Le Palme Pub red: 500 for fills with white text (4.9:1), 600 for red text on cream (5.2:1) */
   --color-red-50: #fdeeec;
   --color-red-100: #fbd6d2;
   --color-red-200: #f6aea6;
@@ -374,7 +374,7 @@
 }
 
 /* Keyframes used by DOM elements created outside React (map markers). */
-@keyframes dimsum-pulse {
+@keyframes lepalme-pulse {
   0% {
     transform: scale(0.85);
     opacity: 0.85;
@@ -397,17 +397,17 @@
 }
 
 /* Opening animation (components/intro): visible only when the gate script decided to play it. */
-.dimsum-intro {
+.lepalme-intro {
   display: none;
 }
-html[data-intro="play"] .dimsum-intro {
+html[data-intro="play"] .lepalme-intro {
   display: block;
 }
 html[data-intro="play"] body {
   overflow: hidden;
 }
 /* The intro's white blanket: soft cotton with a faint weave and gentle vertical folds. */
-.dimsum-blanket {
+.lepalme-blanket {
   background-color: #fbf9f5;
   background-image:
     radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.9), transparent 60%),

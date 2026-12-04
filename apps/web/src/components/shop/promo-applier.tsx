@@ -1,6 +1,6 @@
 "use client";
 
-import type { CouponPublicDTO } from "@dimsum/types";
+import type { CouponPublicDTO } from "@lepalme/types";
 import { TicketPercent } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";

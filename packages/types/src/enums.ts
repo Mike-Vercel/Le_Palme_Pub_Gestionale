@@ -1,6 +1,6 @@
 /**
  * Domain enums shared by every client (web, PWA, rider app, future native apps).
- * Values are kept identical to the PostgreSQL enums defined in `@dimsum/db`.
+ * Values are kept identical to the PostgreSQL enums defined in `@lepalme/db`.
  */
 
 const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];

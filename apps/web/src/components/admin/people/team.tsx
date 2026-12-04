@@ -1,7 +1,7 @@
 "use client";
 
-import type { AdminStaffDTO, AuditEntryDTO, Paginated, Role } from "@dimsum/types";
-import { staffInput } from "@dimsum/validation";
+import type { AdminStaffDTO, AuditEntryDTO, Paginated, Role } from "@lepalme/types";
+import { staffInput } from "@lepalme/validation";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Plus, UserCog } from "lucide-react";
 import { useState } from "react";

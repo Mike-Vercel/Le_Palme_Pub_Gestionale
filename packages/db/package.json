@@ -1,9 +1,9 @@
 {
-  "name": "@dimsum/db",
+  "name": "@lepalme/db",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Schema PostgreSQL (Prisma), migrazioni, client e import del catalogo reale DIMSUM.",
+  "description": "Schema PostgreSQL (Prisma), migrazioni, client e import del catalogo.",
   "exports": {
     ".": "./src/index.ts",
     "./catalog": "./src/catalog-source/types.ts"
@@ -21,8 +21,8 @@
     "catalog:normalize": "tsx src/catalog-source/normalize-brenvo.ts"
   },
   "dependencies": {
-    "@dimsum/domain": "*",
-    "@dimsum/types": "*",
+    "@lepalme/domain": "*",
+    "@lepalme/types": "*",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
     "pg": "^8.23.1"

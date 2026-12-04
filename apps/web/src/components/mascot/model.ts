@@ -8,9 +8,9 @@ export type MascotModel = { root: THREE.Group; parts: MascotPart[]; dispose: () 
 
 // World units: sole y=0, crown y=4. Front +Z, character left +X.
 // Observed front silhouette; depth and back are inferred from the single illustration.
-export function createDimsumMascot(): MascotModel {
+export function createLePalmeMascot(): MascotModel {
   const root = new THREE.Group();
-  root.name = "dimsum-mascot";
+  root.name = "lepalme-mascot";
   const parts: MascotPart[] = [];
   const clay = new THREE.MeshStandardMaterial({ color: "#e6d4cb", roughness: 0.67 });
   function part(id: string, label: string, position: [number, number, number]) {

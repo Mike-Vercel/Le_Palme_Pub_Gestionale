@@ -1,6 +1,6 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
+import { formatEuro } from "@lepalme/domain";
 import { FlaskConical, Lock } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";

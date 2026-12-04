@@ -1,4 +1,4 @@
-import { placeDetailsQuery } from "@dimsum/validation";
+import { placeDetailsQuery } from "@lepalme/validation";
 import { AppError } from "@/server/errors";
 import { apiRoute } from "@/server/http";
 import { placeDetails } from "@/server/maps";

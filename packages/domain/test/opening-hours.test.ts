@@ -13,7 +13,7 @@ import {
 
 const TZ = "Europe/Rome";
 
-/** Real DIMSUM ordering windows: every day 11:30–14:30 and 18:30–22:30. */
+/** Ordering windows of the starting snapshot: every day 11:30–14:30 and 18:30–22:30. */
 const config: ScheduleConfig = {
   timezone: TZ,
   delivery: catalog.restaurant.deliveryHours,

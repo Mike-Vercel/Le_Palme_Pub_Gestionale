@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/feedback";
 import { requireStaffPage } from "@/server/auth/session";
 
-export const metadata: Metadata = { title: "Dimsum Club" };
+export const metadata: Metadata = { title: "Le Palme Club" };
 
 async function Content() {
   await requireStaffPage("/admin/club", "loyalty:manage");

@@ -1,7 +1,7 @@
 "use client";
 
-import type { KitchenBoardDTO, KitchenOrderDTO } from "@dimsum/types";
-import type { OrderCommandRequest } from "@dimsum/validation";
+import type { KitchenBoardDTO, KitchenOrderDTO } from "@lepalme/types";
+import type { OrderCommandRequest } from "@lepalme/validation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toaster";

@@ -1,4 +1,4 @@
-import { listQuery } from "@dimsum/validation";
+import { listQuery } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { listCustomers } from "@/server/services/admin/team";
 

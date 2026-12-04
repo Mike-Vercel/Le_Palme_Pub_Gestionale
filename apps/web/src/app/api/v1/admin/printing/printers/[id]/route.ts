@@ -1,4 +1,4 @@
-import { printerInput } from "@dimsum/validation";
+import { printerInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { deletePrinter, savePrinter } from "@/server/services/printing/admin";
 

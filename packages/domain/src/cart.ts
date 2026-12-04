@@ -2,7 +2,7 @@
  * Cart composition rules shared by every client. The cart only stores intent (product, options,
  * quantity, notes); prices are always recomputed by the server quote.
  */
-import type { CartLineInput } from "@dimsum/types";
+import type { CartLineInput } from "@lepalme/types";
 import { lineSignature } from "./catalog";
 
 export const MAX_LINE_QUANTITY = 30;

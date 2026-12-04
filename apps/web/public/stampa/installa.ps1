@@ -1,16 +1,16 @@
 <#
-  DIMSUM Stampa - installazione completa per Windows.
+  Le Palme Stampa - installazione completa per Windows.
 
   Non serve installare niente prima: questo script scarica il motore Node.js portatile dal sito
-  ufficiale (nodejs.org, con verifica dell'impronta SHA-256), scarica il programma DIMSUM Stampa,
-  lo collega a DIMSUM con la chiave del computer e lo installa perche' parta a ogni accensione.
+  ufficiale (nodejs.org, con verifica dell'impronta SHA-256), scarica il programma Le Palme Stampa,
+  lo collega a Le Palme Pub con la chiave del computer e lo installa perche' parta a ogni accensione.
 
-  Lo avvia il file "Installa DIMSUM Stampa.cmd" scaricato dal gestionale (Stampanti).
+  Lo avvia il file "Installa Le Palme Stampa.cmd" scaricato dal gestionale (Stampanti).
 #>
 param(
   [Parameter(Mandatory = $true)][string]$Server,
   [Parameter(Mandatory = $true)][string]$Chiave,
-  [string]$Cartella = (Join-Path $env:ProgramData 'DIMSUM Stampa'),
+  [string]$Cartella = (Join-Path $env:ProgramData 'Le Palme Stampa'),
   [string]$NodeDist = 'https://nodejs.org/dist/latest-v24.x',
   [switch]$SenzaAvvioAutomatico
 )
@@ -37,7 +37,7 @@ function Esegui([scriptblock]$comando) {
   try { & $comando } finally { $ErrorActionPreference = $prima }
 }
 
-Write-Host 'DIMSUM Stampa - installazione' -ForegroundColor White
+Write-Host 'Le Palme Stampa - installazione' -ForegroundColor White
 $Server = $Server.TrimEnd('/')
 if ($Chiave -notlike 'dps_*') { Fallito 'Chiave non valida: scarica di nuovo l''installazione dal gestionale (Stampanti).' }
 
@@ -85,13 +85,13 @@ if ($scaricaNode) {
     Fallito 'Il file di Node.js scaricato non corrisponde all''impronta ufficiale: riprova.'
   }
 
-  $temp = Join-Path $env:TEMP ('dimsum-node-' + [guid]::NewGuid())
+  $temp = Join-Path $env:TEMP ('lepalme-node-' + [guid]::NewGuid())
   Expand-Archive -Path $zip -DestinationPath $temp -Force
   $estratta = Get-ChildItem -Path $temp -Directory | Select-Object -First 1
   if (-not $estratta) { Fallito 'Archivio di Node.js non valido.' }
 
   # A service already installed is stopped before its engine is replaced.
-  Esegui { schtasks.exe /End /TN 'DIMSUM Stampa' *> $null }
+  Esegui { schtasks.exe /End /TN 'Le Palme Stampa' *> $null }
   Start-Sleep -Seconds 2
   if (Test-Path $nodeDir) { Remove-Item $nodeDir -Recurse -Force }
   Move-Item -Path $estratta.FullName -Destination $nodeDir
@@ -101,23 +101,23 @@ if ($scaricaNode) {
   Write-Host "    Node.js $versione pronto in $nodeDir"
 }
 
-# ------------------------------------------------------------------ 2. DIMSUM Stampa
-Passo 'Scarico DIMSUM Stampa'
-$programma = Join-Path $Cartella 'dimsum-stampa.mjs'
+# ------------------------------------------------------------------ 2. Le Palme Stampa
+Passo 'Scarico Le Palme Stampa'
+$programma = Join-Path $Cartella 'lepalme-stampa.mjs'
 try {
-  (New-Object Net.WebClient).DownloadFile("$Server/stampa/dimsum-stampa.mjs", $programma)
+  (New-Object Net.WebClient).DownloadFile("$Server/stampa/lepalme-stampa.mjs", $programma)
 } catch {
   Fallito "Non riesco a scaricare il programma da $Server. ($($_.Exception.Message))"
 }
 
 # ------------------------------------------------------------------ 3. Connect, install, start
-Passo 'Collego questo computer a DIMSUM e avvio il servizio'
-$env:DIMSUM_STAMPA_DIR = $Cartella
+Passo 'Collego questo computer a Le Palme Pub e avvio il servizio'
+$env:LEPALME_STAMPA_DIR = $Cartella
 $argomenti = @($programma, 'installa', '--server', $Server, '--chiave', $Chiave)
 if ($SenzaAvvioAutomatico) { $argomenti += '--senza-avvio-automatico' }
 Esegui { & $node @argomenti }
 if ($LASTEXITCODE -ne 0) { Fallito 'Installazione non completata: leggi il messaggio qui sopra.' }
 
 Write-Host ''
-Write-Host 'Fatto! Torna nel gestionale DIMSUM (Stampanti): tra pochi secondi il computer risulta' -ForegroundColor Green
+Write-Host 'Fatto! Torna nel gestionale Le Palme Pub (Stampanti): tra pochi secondi il computer risulta' -ForegroundColor Green
 Write-Host 'Collegato e compaiono le stampanti trovate in rete.' -ForegroundColor Green

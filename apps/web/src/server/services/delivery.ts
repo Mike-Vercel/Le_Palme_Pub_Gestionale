@@ -5,8 +5,8 @@ import {
   type DeliveryZoneRule,
   type LatLng,
   type RouteInfo,
-} from "@dimsum/domain";
-import type { DeliveryAreaDTO, DeliveryQuoteDTO, DeliveryZoneDTO, GeoPoint } from "@dimsum/types";
+} from "@lepalme/domain";
+import type { DeliveryAreaDTO, DeliveryQuoteDTO, DeliveryZoneDTO, GeoPoint } from "@lepalme/types";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "../db";
 import { routeBetween } from "../maps";

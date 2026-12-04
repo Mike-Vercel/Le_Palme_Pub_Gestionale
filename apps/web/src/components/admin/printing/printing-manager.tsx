@@ -7,7 +7,7 @@ import type {
   PrinterStatus,
   PrintingOverviewDTO,
   PrintJobDTO,
-} from "@dimsum/types";
+} from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -155,7 +155,7 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
   );
 }
 
-const INSTALLER_NAME = "Installa DIMSUM Stampa.cmd";
+const INSTALLER_NAME = "Installa Le Palme Stampa.cmd";
 
 function Spinner() {
   return <Loader2 className="size-4 animate-spin" />;
@@ -231,7 +231,7 @@ function InstallDialog({
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Installa DIMSUM Stampa su "${created.agent.name}"`}
+      title={`Installa Le Palme Stampa su "${created.agent.name}"`}
       description="Sul computer del locale, collegato alla stessa rete delle stampanti. Non serve installare altro: il file scarica tutto quello che serve."
       size="lg"
       footer={
@@ -257,7 +257,7 @@ function InstallDialog({
           </Step>
           <Step done={connected} active={!connected} n={2} title="Si installa da solo">
             <p className="mt-0.5 text-fg-muted">
-              Scarica il motore Node.js dal sito ufficiale e DIMSUM Stampa, si collega e da ora parte a ogni
+              Scarica il motore Node.js dal sito ufficiale e Le Palme Stampa, si collega e da ora parte a ogni
               accensione. Ci vuole circa un minuto.
             </p>
             <p className="mt-2 flex items-center gap-2 font-semibold">
@@ -392,7 +392,7 @@ function NewAgentDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Collega un computer del locale"
-      description="DIMSUM è su internet e non vede la rete del ristorante: un computer del locale (anche quello della cassa) fa da ponte verso le stampanti."
+      description="Le Palme Pub è su internet e non vede la rete del ristorante: un computer del locale (anche quello della cassa) fa da ponte verso le stampanti."
       size="md"
       footer={
         <div className="flex justify-end gap-2.5">
@@ -790,7 +790,7 @@ export function PrintingManager({ initial, timeZone }: { initial: PrintingOvervi
 
         <Panel
           title="Computer di stampa"
-          description="I computer del locale con DIMSUM Stampa installato: ricevono le comande e le mandano alle stampanti."
+          description="I computer del locale con Le Palme Stampa installato: ricevono le comande e le mandano alle stampanti."
           actions={
             <Button size="sm" variant="secondary" onClick={() => setNewAgent(true)}>
               <Plus className="size-4" /> Collega
@@ -1011,7 +1011,7 @@ export function PrintingManager({ initial, timeZone }: { initial: PrintingOvervi
             ? "Non riceverà più comande. Lo storico delle sue stampe viene cancellato."
             : confirm?.kind === "agent"
               ? "La sua chiave smette di funzionare e le sue stampanti restano senza computer finché non ne scegli un altro."
-              : "La chiave attuale smette subito di funzionare: dovrai reinstallare DIMSUM Stampa con quella nuova."
+              : "La chiave attuale smette subito di funzionare: dovrai reinstallare Le Palme Stampa con quella nuova."
         }
         confirmLabel={
           confirm?.kind === "printer"

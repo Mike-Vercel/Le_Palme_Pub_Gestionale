@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { ProductDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { ProductDTO } from "@lepalme/types";
 import { useStorefront } from "./product-sheet/context";
 import { AddButton } from "./add-button";
 import { cn } from "@/lib/cn";
@@ -18,7 +18,9 @@ export function ComboShowcase({ comboIds }: { comboIds: string[] }) {
   return (
     <section aria-labelledby="combo-title" className="space-y-5">
       <div>
-        <p className="text-caption font-bold tracking-[0.18em] text-brand uppercase">Più piatti, un prezzo speciale</p>
+        <p className="text-caption font-bold tracking-[0.18em] text-brand uppercase">
+          Più piatti, un prezzo speciale
+        </p>
         <h2 id="combo-title" className="text-headline font-extrabold">
           Le combo
         </h2>
@@ -66,7 +68,10 @@ function ComboCard({ product, featured }: { product: ProductDTO; featured: boole
               "radial-gradient(70% 60% at 50% 55%, #ffd36b 0%, #ff9a3c 45%, #e2452f 80%, #b8231f 100%)",
           }}
         />
-        <span aria-hidden className="absolute inset-0 -z-10 opacity-25 [background:repeating-linear-gradient(115deg,transparent_0_18px,rgba(255,255,255,.18)_18px_20px)]" />
+        <span
+          aria-hidden
+          className="absolute inset-0 -z-10 opacity-25 [background:repeating-linear-gradient(115deg,transparent_0_18px,rgba(255,255,255,.18)_18px_20px)]"
+        />
         {product.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -104,7 +109,9 @@ function ComboCard({ product, featured }: { product: ProductDTO; featured: boole
           >
             <span className="leading-none">
               <span className="block text-[11px] font-extrabold uppercase">Risparmi</span>
-              <span className="block text-[17px] font-black tabular-nums">{formatEuro(saving, { compact: true })}</span>
+              <span className="block text-[17px] font-black tabular-nums">
+                {formatEuro(saving, { compact: true })}
+              </span>
             </span>
           </span>
         ) : null}
@@ -117,14 +124,19 @@ function ComboCard({ product, featured }: { product: ProductDTO; featured: boole
 
       <div className={cn("flex flex-1 flex-col gap-3 p-5", featured && "sm:justify-center sm:p-7")}>
         <div>
-          <h3 className={cn("font-extrabold leading-tight", featured ? "text-headline" : "text-title-lg")}>
+          <h3 className={cn("leading-tight font-extrabold", featured ? "text-headline" : "text-title-lg")}>
             {product.name}
           </h3>
-          {product.description ? <p className="mt-1 text-body-sm text-fg-muted">{product.description}</p> : null}
+          {product.description ? (
+            <p className="mt-1 text-body-sm text-fg-muted">{product.description}</p>
+          ) : null}
         </div>
         <ul className="flex flex-wrap gap-1.5">
           {combo.items.map((i) => (
-            <li key={i.productId} className="rounded-full bg-surface-2 px-2.5 py-1 text-caption font-semibold">
+            <li
+              key={i.productId}
+              className="rounded-full bg-surface-2 px-2.5 py-1 text-caption font-semibold"
+            >
               {i.quantity}× {i.name}
             </li>
           ))}
@@ -132,9 +144,13 @@ function ComboCard({ product, featured }: { product: ProductDTO; featured: boole
         <div className="mt-auto flex items-end justify-between gap-3 pt-1">
           <p className="leading-none tabular-nums">
             {saving > 0 ? (
-              <span className="mb-1 block text-body-sm text-fg-subtle line-through">{formatEuro(combo.valueCents)}</span>
+              <span className="mb-1 block text-body-sm text-fg-subtle line-through">
+                {formatEuro(combo.valueCents)}
+              </span>
             ) : null}
-            <span className="text-[34px] font-black tracking-tight text-brand">{formatEuro(product.priceCents)}</span>
+            <span className="text-[34px] font-black tracking-tight text-brand">
+              {formatEuro(product.priceCents)}
+            </span>
           </p>
           <AddButton product={product} disabled={!product.isAvailable} />
         </div>

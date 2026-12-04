@@ -1,4 +1,4 @@
-import { deliveryZoneInput } from "@dimsum/validation";
+import { deliveryZoneInput } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { listZones, saveZone } from "@/server/services/admin/settings";
 

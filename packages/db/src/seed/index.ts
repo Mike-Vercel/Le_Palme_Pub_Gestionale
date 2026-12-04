@@ -1,6 +1,7 @@
 /**
- * Seeds a fresh database with the REAL DIMSUM data: restaurant settings, opening hours,
- * delivery zones, the live promotion and the full catalog with photos. No demo content.
+ * Seeds a fresh database: restaurant settings, opening hours, delivery zones, promotions and the
+ * catalog with photos. The catalog is still the starting snapshot (data/brenvo/catalog.json) until
+ * Le Palme Pub's own menu replaces it.
  *
  *   npm run db:seed
  */

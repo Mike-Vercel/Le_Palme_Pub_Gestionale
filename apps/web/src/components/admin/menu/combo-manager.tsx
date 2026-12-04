@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { AdminCatalogDTO, AdminComboDTO, ImageDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { AdminCatalogDTO, AdminComboDTO, ImageDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EyeOff, Layers, Minus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useDeferredValue, useState } from "react";
@@ -19,10 +19,26 @@ import { AdminPage } from "../ui";
 const key = ["admin", "combos"] as const;
 
 /** Combo photo, or the dishes inside side by side when it has none. */
-function ComboVisual({ image, items, className }: { image: ImageDTO | null; items: { image: ImageDTO | null }[]; className?: string }) {
-  const photos = items.map((i) => i.image).filter((i): i is ImageDTO => !!i).slice(0, 3);
+function ComboVisual({
+  image,
+  items,
+  className,
+}: {
+  image: ImageDTO | null;
+  items: { image: ImageDTO | null }[];
+  className?: string;
+}) {
+  const photos = items
+    .map((i) => i.image)
+    .filter((i): i is ImageDTO => !!i)
+    .slice(0, 3);
   return (
-    <div className={cn("relative overflow-hidden bg-gradient-to-br from-amber-100 via-orange-100 to-red-100", className)}>
+    <div
+      className={cn(
+        "relative overflow-hidden bg-gradient-to-br from-amber-100 via-orange-100 to-red-100",
+        className,
+      )}
+    >
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={image.url} alt="" className="size-full object-cover" />
@@ -96,7 +112,8 @@ export function ComboManager({
           </span>
           <p className="text-title font-bold">Nessuna combo per ora</p>
           <p className="max-w-sm text-body-sm text-fg-muted">
-            Crea un menu completo (es. ravioli + noodles + bibita) a un prezzo più basso dei piatti presi da soli.
+            Crea un menu completo (es. ravioli + noodles + bibita) a un prezzo più basso dei piatti presi da
+            soli.
           </p>
           {canEdit ? (
             <Button onClick={() => setEditing({ combo: null, version: Date.now() })}>
@@ -128,7 +145,7 @@ export function ComboManager({
                 </div>
                 <div className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-title font-extrabold leading-tight">{c.name}</h2>
+                    <h2 className="text-title leading-tight font-extrabold">{c.name}</h2>
                     <div className="text-right tabular-nums">
                       <p className="text-title font-extrabold text-brand">{formatEuro(c.priceCents)}</p>
                       <p className="text-caption text-fg-subtle line-through">{formatEuro(c.valueCents)}</p>
@@ -217,7 +234,9 @@ function ComboEditor({
     .flatMap((c) => c.productIds.map((id) => ({ category: c.name, product: catalog.products[id]! })))
     .filter((d) => d.product);
   const results = search
-    ? dishes.filter((d) => d.product.name.toLowerCase().includes(search) || d.category.toLowerCase().includes(search))
+    ? dishes.filter(
+        (d) => d.product.name.toLowerCase().includes(search) || d.category.toLowerCase().includes(search),
+      )
     : dishes;
   const priceOf = (id: string) => catalog.products[id]?.priceCents ?? 0;
   const valueCents = items.reduce((sum, i) => sum + priceOf(i.productId) * i.quantity, 0);
@@ -233,7 +252,11 @@ function ComboEditor({
   const change = (productId: string, delta: number) =>
     setItems((list) =>
       list.flatMap((i) =>
-        i.productId !== productId ? [i] : i.quantity + delta <= 0 ? [] : [{ ...i, quantity: Math.min(10, i.quantity + delta) }],
+        i.productId !== productId
+          ? [i]
+          : i.quantity + delta <= 0
+            ? []
+            : [{ ...i, quantity: Math.min(10, i.quantity + delta) }],
       ),
     );
 
@@ -249,7 +272,9 @@ function ComboEditor({
       return combo ? api.admin.combos.update(combo.id, input) : api.admin.combos.create(input);
     },
     onSuccess: () => {
-      toast.success(combo ? "Combo aggiornata" : "Combo creata", { description: "La trovi in Offerte e nel menu." });
+      toast.success(combo ? "Combo aggiornata" : "Combo creata", {
+        description: "La trovi in Offerte e nel menu.",
+      });
       onSaved();
     },
     onError: (e) => {
@@ -294,7 +319,14 @@ function ComboEditor({
     >
       <div className="space-y-6 px-5 pb-4 sm:px-6">
         <Field label="Nome" error={errors.name}>
-          {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Es. Menu Dim per 2" />}
+          {(p) => (
+            <Input
+              {...p}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Es. Menu Dim per 2"
+            />
+          )}
         </Field>
         <Field label="Descrizione" optional hint="Una frase che fa venire fame.">
           {(p) => (
@@ -304,7 +336,7 @@ function ComboEditor({
               maxLength={300}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Es. Il meglio di DIMSUM in un solo ordine: ravioli, noodles e il dolce."
+              placeholder="Es. Il meglio di Le Palme Pub in un solo ordine: ravioli, noodles e il dolce."
             />
           )}
         </Field>
@@ -312,7 +344,9 @@ function ComboEditor({
         <section className="space-y-3">
           <div className="flex items-baseline justify-between">
             <h3 className="font-bold">Cosa c&apos;è dentro</h3>
-            {errors.items ? <span className="text-caption font-semibold text-danger">{errors.items}</span> : null}
+            {errors.items ? (
+              <span className="text-caption font-semibold text-danger">{errors.items}</span>
+            ) : null}
           </div>
           {items.length ? (
             <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
@@ -321,8 +355,12 @@ function ComboEditor({
                 return (
                   <li key={i.productId} className="flex items-center gap-3 px-3 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-body-sm font-semibold">{p?.name ?? "Piatto rimosso"}</span>
-                      <span className="text-caption text-fg-muted tabular-nums">{formatEuro(priceOf(i.productId))} cad.</span>
+                      <span className="block truncate text-body-sm font-semibold">
+                        {p?.name ?? "Piatto rimosso"}
+                      </span>
+                      <span className="text-caption text-fg-muted tabular-nums">
+                        {formatEuro(priceOf(i.productId))} cad.
+                      </span>
                     </span>
                     <span className="flex items-center gap-1 rounded-full bg-surface-2 p-1">
                       <button
@@ -354,7 +392,12 @@ function ComboEditor({
           )}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-fg-subtle" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca un piatto da aggiungere" className="pl-10" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cerca un piatto da aggiungere"
+              className="pl-10"
+            />
           </div>
           <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-2xl ring-1 ring-line">
             {results.slice(0, 60).map(({ category, product }) => (
@@ -368,7 +411,9 @@ function ComboEditor({
                     <span className="block truncate text-body-sm font-semibold">{product.name}</span>
                     <span className="text-caption text-fg-muted">{category}</span>
                   </span>
-                  <span className="text-body-sm tabular-nums text-fg-muted">{formatEuro(product.priceCents)}</span>
+                  <span className="text-body-sm text-fg-muted tabular-nums">
+                    {formatEuro(product.priceCents)}
+                  </span>
                   <Plus className="size-4 text-brand" />
                 </button>
               </li>
@@ -378,7 +423,15 @@ function ComboEditor({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Prezzo della combo (€)" error={errors.priceCents}>
-            {(p) => <Input {...p} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0,00" />}
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="0,00"
+              />
+            )}
           </Field>
           <label className="flex items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line sm:self-end">
             <span>
@@ -389,8 +442,8 @@ function ComboEditor({
           </label>
         </div>
         <p className="text-caption text-fg-muted">
-          Allergeni ed etichette (vegetariano, piccante…) si calcolano dai piatti inclusi. La foto è facoltativa:
-          senza, mostriamo i piatti inclusi; puoi caricarne una da Menu → Combo.
+          Allergeni ed etichette (vegetariano, piccante…) si calcolano dai piatti inclusi. La foto è
+          facoltativa: senza, mostriamo i piatti inclusi; puoi caricarne una da Menu → Combo.
         </p>
       </div>
     </Dialog>

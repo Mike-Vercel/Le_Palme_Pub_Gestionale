@@ -1,5 +1,5 @@
-import { searchCatalog } from "@dimsum/domain";
-import { productSearchQuery } from "@dimsum/validation";
+import { searchCatalog } from "@lepalme/domain";
+import { productSearchQuery } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getCatalog } from "@/server/services/catalog";
 

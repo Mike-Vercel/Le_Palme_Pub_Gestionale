@@ -1,4 +1,4 @@
-import { availabilityBatchInput } from "@dimsum/validation";
+import { availabilityBatchInput } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { setAvailability } from "@/server/services/admin/catalog";
 

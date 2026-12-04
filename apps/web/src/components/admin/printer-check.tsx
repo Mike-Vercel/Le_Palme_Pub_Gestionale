@@ -1,6 +1,6 @@
 "use client";
 
-import type { PrinterCheckDTO } from "@dimsum/types";
+import type { PrinterCheckDTO } from "@lepalme/types";
 import { CircleAlert, CircleCheck, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 /** Once per app launch (a new window of the installed app = a new session). */
-const SESSION_KEY = "dimsum:printer-check";
+const SESSION_KEY = "lepalme:printer-check";
 const POLL_MS = 1_000;
 /** The print computer answers within seconds; after this the states known so far are shown. */
 const GIVE_UP_MS = 15_000;

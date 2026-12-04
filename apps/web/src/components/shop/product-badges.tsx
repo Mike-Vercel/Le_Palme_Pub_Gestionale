@@ -1,5 +1,5 @@
-import { PRODUCT_TAG_LABELS, SPICY_LEVEL_LABELS } from "@dimsum/domain";
-import type { ProductDTO } from "@dimsum/types";
+import { PRODUCT_TAG_LABELS, SPICY_LEVEL_LABELS } from "@lepalme/domain";
+import type { ProductDTO } from "@lepalme/types";
 import { Flame, Leaf, Sparkles, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";

@@ -1,6 +1,6 @@
 import "server-only";
-import { computeEta, isTerminal, type LatLng } from "@dimsum/domain";
-import type { EtaDTO } from "@dimsum/types";
+import { computeEta, isTerminal, type LatLng } from "@lepalme/domain";
+import type { EtaDTO } from "@lepalme/types";
 import { db } from "../../db";
 import { routeBetween } from "../../maps";
 import { publish } from "../../realtime/bus";

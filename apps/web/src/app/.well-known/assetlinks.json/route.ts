@@ -1,6 +1,6 @@
 import { env } from "@/server/env";
 
-/** Android App Links: lets the future Android app open dimsum.it/product, /order and /promo links. */
+/** Android App Links: lets the future Android app open lepalmepub.it/product, /order and /promo links. */
 export function GET() {
   const e = env();
   const fingerprints =

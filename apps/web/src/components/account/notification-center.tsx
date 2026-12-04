@@ -1,6 +1,6 @@
 "use client";
 
-import type { NotificationDTO, Paginated } from "@dimsum/types";
+import type { NotificationDTO, Paginated } from "@lepalme/types";
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { Bell, BellOff, BellRing } from "lucide-react";
 import Link from "next/link";
@@ -39,7 +39,7 @@ function DevicePush() {
     },
     unsupported: {
       title: "Notifiche non disponibili",
-      body: "Questo browser non supporta le notifiche. Su iPhone aggiungi DIMSUM alla schermata Home.",
+      body: "Questo browser non supporta le notifiche. Su iPhone aggiungi Le Palme Pub alla schermata Home.",
     },
   };
   const Icon = current === "granted" ? BellRing : current === "default" ? Bell : BellOff;

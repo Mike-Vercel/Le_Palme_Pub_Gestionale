@@ -10,7 +10,7 @@ export const GET = apiRoute(
     return new Response(JSON.stringify(data, null, 2), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="dimsum-dati-personali-${date}.json"`,
+        "Content-Disposition": `attachment; filename="lepalme-dati-personali-${date}.json"`,
         "Cache-Control": "no-store",
       },
     });

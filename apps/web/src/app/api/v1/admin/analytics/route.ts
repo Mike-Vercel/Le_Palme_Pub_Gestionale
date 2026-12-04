@@ -1,4 +1,4 @@
-import { analyticsQuery } from "@dimsum/validation";
+import { analyticsQuery } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { getAnalytics } from "@/server/services/admin/reports";
 

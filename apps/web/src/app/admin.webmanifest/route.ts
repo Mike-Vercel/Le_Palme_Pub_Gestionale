@@ -1,13 +1,13 @@
 /**
  * Separate installable app for the restaurant: "Installa app" from any back-office page installs
- * "DIMSUM Gestionale", which opens straight on the dashboard (the customer app opens the menu).
+ * "Le Palme Gestionale", which opens straight on the dashboard (the customer app opens the menu).
  */
 export function GET() {
   return Response.json(
     {
-      name: "DIMSUM Gestionale",
+      name: "Le Palme Gestionale",
       short_name: "Gestionale",
-      description: "Cucina, ordini, menu, stampanti e impostazioni di DIMSUM.",
+      description: "Cucina, ordini, menu, stampanti e impostazioni di Le Palme Pub.",
       id: "/admin",
       start_url: "/admin",
       // Whole site: the sign-in page and "Vai al sito" stay inside the app window.

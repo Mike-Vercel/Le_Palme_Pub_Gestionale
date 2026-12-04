@@ -1,4 +1,4 @@
-import { closureInput } from "@dimsum/validation";
+import { closureInput } from "@lepalme/validation";
 import { apiRoute, json } from "@/server/http";
 import { addClosure } from "@/server/services/admin/settings";
 

@@ -1,6 +1,12 @@
 import "server-only";
-import { acceptableFrom, applyCommand, isAcceptableNow, type Actor, type OrderCommand } from "@dimsum/domain";
-import type { NotificationType, OrderStatus, Role } from "@dimsum/types";
+import {
+  acceptableFrom,
+  applyCommand,
+  isAcceptableNow,
+  type Actor,
+  type OrderCommand,
+} from "@lepalme/domain";
+import type { NotificationType, OrderStatus, Role } from "@lepalme/types";
 import { audit } from "../../audit";
 import { runAfter } from "../../background";
 import { db, type Prisma } from "../../db";

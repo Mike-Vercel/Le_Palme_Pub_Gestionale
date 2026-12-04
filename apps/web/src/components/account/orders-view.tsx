@@ -1,6 +1,6 @@
 "use client";
 
-import type { OrderSummaryDTO, Paginated } from "@dimsum/types";
+import type { OrderSummaryDTO, Paginated } from "@lepalme/types";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ReceiptText } from "lucide-react";
 import Link from "next/link";

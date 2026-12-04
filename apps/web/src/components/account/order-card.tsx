@@ -1,7 +1,7 @@
 "use client";
 
-import { ORDER_STATUS_LABELS, formatEuro, isActive } from "@dimsum/domain";
-import type { OrderStatus, OrderSummaryDTO } from "@dimsum/types";
+import { ORDER_STATUS_LABELS, formatEuro, isActive } from "@lepalme/domain";
+import type { OrderStatus, OrderSummaryDTO } from "@lepalme/types";
 import { ChevronRight, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRestaurant } from "@/components/shop/restaurant-context";

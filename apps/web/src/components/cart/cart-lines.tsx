@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { CartQuoteDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { CartQuoteDTO } from "@lepalme/types";
 import { AnimatePresence, motion } from "motion/react";
 import { FoodImage } from "@/components/shop/food-image";
 import { Badge } from "@/components/ui/badge";

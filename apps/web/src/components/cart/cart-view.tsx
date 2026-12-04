@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { CartQuoteDTO, CheckoutBlocker } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { CartQuoteDTO, CheckoutBlocker } from "@lepalme/types";
 import { ArrowLeft, ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

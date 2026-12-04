@@ -1,6 +1,6 @@
 "use client";
 
-import { checkoutCustomer } from "@dimsum/validation";
+import { checkoutCustomer } from "@lepalme/validation";
 import { Mail, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -225,7 +225,8 @@ export function StepIdentity({ google, onContinue }: { google: ProviderButton; o
           className="mt-0.5"
         />
         <span>
-          Voglio ricevere via e-mail offerte e novità di DIMSUM (facoltativo, puoi annullare quando vuoi).
+          Voglio ricevere via e-mail offerte e novità di Le Palme Pub (facoltativo, puoi annullare quando
+          vuoi).
         </span>
       </label>
       <Button type="submit" size="xl" block className="h-14">

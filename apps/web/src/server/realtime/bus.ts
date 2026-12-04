@@ -1,5 +1,5 @@
 import "server-only";
-import type { RealtimeEvent } from "@dimsum/types";
+import type { RealtimeEvent } from "@lepalme/types";
 import pg from "pg";
 import { db } from "../db";
 import { env } from "../env";
@@ -35,7 +35,7 @@ interface Envelope {
 
 type Listener = (envelope: Envelope) => void;
 
-const PG_CHANNEL = "dimsum_realtime";
+const PG_CHANNEL = "lepalme_realtime";
 
 class Hub {
   private client: pg.Client | null = null;
@@ -124,8 +124,8 @@ class Hub {
   }
 }
 
-const globalForHub = globalThis as unknown as { __dimsumRealtimeHub?: Hub };
-export const hub = (globalForHub.__dimsumRealtimeHub ??= new Hub());
+const globalForHub = globalThis as unknown as { __lepalmeRealtimeHub?: Hub };
+export const hub = (globalForHub.__lepalmeRealtimeHub ??= new Hub());
 
 export async function publish(channels: Channel[], event: RealtimeEvent): Promise<void> {
   const envelope: Envelope = { id: crypto.randomUUID(), channels, event, at: Date.now() };

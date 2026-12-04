@@ -1,7 +1,7 @@
 import "server-only";
-import { applyCommand, firstNameOf, haversineMeters, type OrderCommand } from "@dimsum/domain";
-import type { RiderActionKey, RiderDeliveryDTO, RiderHomeDTO } from "@dimsum/types";
-import type { RiderDeliveryAction, riderLocationInput } from "@dimsum/validation";
+import { applyCommand, firstNameOf, haversineMeters, type OrderCommand } from "@lepalme/domain";
+import type { RiderActionKey, RiderDeliveryDTO, RiderHomeDTO } from "@lepalme/types";
+import type { RiderDeliveryAction, riderLocationInput } from "@lepalme/validation";
 import type { z } from "zod";
 import { runAfter } from "../background";
 import { db, type Prisma } from "../db";

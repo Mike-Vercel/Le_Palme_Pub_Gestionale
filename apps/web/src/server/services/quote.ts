@@ -1,5 +1,6 @@
 import "server-only";
-import { computeTotals,
+import {
+  computeTotals,
   deliveryFeeFor,
   getAvailability,
   isAvailableNow,
@@ -11,7 +12,10 @@ import { computeTotals,
   type DeliveryZoneRule,
   type PricedProduct,
   type RouteInfo,
-  type Totals, dailyWindowLabel, isWithinDailyWindow } from "@dimsum/domain";
+  type Totals,
+  dailyWindowLabel,
+  isWithinDailyWindow,
+} from "@lepalme/domain";
 import type {
   Allergen,
   CartIssueDTO,
@@ -20,8 +24,8 @@ import type {
   DeliveryQuoteDTO,
   FulfillmentType,
   ImageDTO,
-} from "@dimsum/types";
-import type { CartLine } from "@dimsum/validation";
+} from "@lepalme/types";
+import type { CartLine } from "@lepalme/validation";
 import { loadProductsForPricing, toImageDTO, type PricingProductRow, comboContents } from "./catalog";
 import { decideCoupon, type CouponCustomer } from "./coupons";
 import { resolveDelivery } from "./delivery";
@@ -158,7 +162,10 @@ export async function quoteCart(
       row.comboItems.every(
         (i) =>
           !i.product.deletedAt &&
-          isAvailableNow({ isAvailable: i.product.isAvailable, unavailableUntil: i.product.unavailableUntil }, now),
+          isAvailableNow(
+            { isAvailable: i.product.isAvailable, unavailableUntil: i.product.unavailableUntil },
+            now,
+          ),
       );
     const variant = resolveVariant(product, line.variantId);
     const mods = validateModifierSelection(product, line.modifiers);

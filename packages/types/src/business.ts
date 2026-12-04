@@ -1,8 +1,11 @@
-/** Public company details supplied by the restaurant, verified on 21 November 2026. */
+/**
+ * Public company details of Le Palme Pub. Still to be supplied by the restaurant: until then they
+ * stay empty and the pages that show them leave the lines out.
+ */
 export const BUSINESS_DETAILS = {
-  legalName: "HOTPOT X - RAMEN II SOCIETA’ A RESPONSABILITA’ LIMITATA",
-  vatNumber: "07309830821",
-  legalAddress: "Via Emerico Amari 47-49-53, 90139 Palermo (PA)",
-  pec: "hotpotxramensrl@pec.it",
-  rea: "PA - 450733",
+  legalName: "",
+  vatNumber: "",
+  legalAddress: "",
+  pec: "",
+  rea: "",
 } as const;

@@ -1,4 +1,4 @@
-/* DIMSUM service worker.
+/* Le Palme Pub service worker.
  *
  * Caching rules (deliberately conservative):
  *  - pages, API, prices, availability, payments and order status: ALWAYS from the network;
@@ -7,8 +7,8 @@
  * Push: order updates for customers, new orders for the kitchen, assignments for riders.
  */
 const DEV = new URL(self.location.href).searchParams.get("mode") === "development";
-const SHELL = "dimsum-shell-v1";
-const ASSETS = "dimsum-assets-v1";
+const SHELL = "lepalme-shell-v1";
+const ASSETS = "lepalme-assets-v1";
 const MAX_ASSETS = 300;
 const OFFLINE_URL = "/offline";
 
@@ -83,11 +83,11 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "DIMSUM", body: event.data ? event.data.text() : "" };
+    data = { title: "Le Palme Pub", body: event.data ? event.data.text() : "" };
   }
   const kitchen = data.kind === "staff-new-order";
   event.waitUntil(
-    self.registration.showNotification(data.title || "DIMSUM", {
+    self.registration.showNotification(data.title || "Le Palme Pub", {
       body: data.body || "",
       icon: data.icon || "/icons/app-192.png",
       badge: data.badge || "/icons/badge-96.png",

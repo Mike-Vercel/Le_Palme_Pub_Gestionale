@@ -1,5 +1,5 @@
 import "server-only";
-import type { CatalogDTO } from "@dimsum/types";
+import type { CatalogDTO } from "@lepalme/types";
 import { appUrl } from "./env";
 import type { RestaurantConfig } from "./services/restaurant";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { FulfillmentType } from "@dimsum/types";
+import type { FulfillmentType } from "@lepalme/types";
 import { Bike, Store } from "lucide-react";
 import { Segmented } from "@/components/ui/segmented";
 import { useHydrated } from "@/lib/stores/hydration";

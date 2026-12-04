@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * DIMSUM Stampa — servizio locale che stampa automaticamente le comande di DIMSUM sulle stampanti
+ * Le Palme Stampa — servizio locale che stampa automaticamente le comande di Le Palme Pub sulle stampanti
  * del ristorante (Epson TM-T20III e altre stampanti termiche ESC/POS).
  *
- * Perché serve: DIMSUM vive nel cloud e non può entrare nella rete del locale. Questo programma gira
- * su un computer del ristorante (Windows, Linux o Raspberry Pi), chiede a DIMSUM le comande da
+ * Perché serve: Le Palme Pub vive nel cloud e non può entrare nella rete del locale. Questo programma gira
+ * su un computer del ristorante (Windows, Linux o Raspberry Pi), chiede a Le Palme Pub le comande da
  * stampare e le manda alle stampanti in rete (porta 9100) o condivise.
  *
  * Comandi:
- *   node dimsum-stampa.mjs installa --server https://… --chiave dps_…   installa e avvia il servizio
- *   node dimsum-stampa.mjs cerca                         cerca le stampanti nella rete locale
- *   node dimsum-stampa.mjs prova 192.168.1.50 [9100]     stampa una prova senza passare da DIMSUM
- *   node dimsum-stampa.mjs stato 192.168.1.50 [9100]     legge lo stato (carta, coperchio)
- *   node dimsum-stampa.mjs avvia                          avvia il servizio in questa finestra
- *   node dimsum-stampa.mjs disinstalla                    toglie l'avvio automatico
+ *   node lepalme-stampa.mjs installa --server https://… --chiave dps_…   installa e avvia il servizio
+ *   node lepalme-stampa.mjs cerca                         cerca le stampanti nella rete locale
+ *   node lepalme-stampa.mjs prova 192.168.1.50 [9100]     stampa una prova senza passare da Le Palme Pub
+ *   node lepalme-stampa.mjs stato 192.168.1.50 [9100]     legge lo stato (carta, coperchio)
+ *   node lepalme-stampa.mjs avvia                          avvia il servizio in questa finestra
+ *   node lepalme-stampa.mjs disinstalla                    toglie l'avvio automatico
  *
  * Nessuna dipendenza esterna: serve solo Node.js 18 o successivo.
  */
@@ -28,11 +28,11 @@ import { fileURLToPath } from "node:url";
 
 export const VERSION = "1.4.0";
 const SCRIPT = fileURLToPath(import.meta.url);
-const SCRIPT_NAME = "dimsum-stampa.mjs";
-const TASK_NAME = "DIMSUM Stampa";
-const SYSTEMD_UNIT = "dimsum-stampa";
+const SCRIPT_NAME = "lepalme-stampa.mjs";
+const TASK_NAME = "Le Palme Stampa";
+const SYSTEMD_UNIT = "lepalme-stampa";
 const DEFAULT_STATUS_PORT = 47913;
-/** A failed self-update is retried after this long (not at every contact with DIMSUM). */
+/** A failed self-update is retried after this long (not at every contact with Le Palme Pub). */
 const UPDATE_RETRY_MS = 6 * 60 * 60_000;
 /** Exit codes understood by the supervisor. */
 const EXIT_UPDATED = 75;
@@ -61,17 +61,17 @@ const LEARN_EVERY_MS = 10 * 60_000;
 /* ================================================================== paths, config, logging */
 
 function defaultDir() {
-  if (process.env.DIMSUM_STAMPA_DIR) return process.env.DIMSUM_STAMPA_DIR;
+  if (process.env.LEPALME_STAMPA_DIR) return process.env.LEPALME_STAMPA_DIR;
   if (process.platform === "win32")
-    return path.join(process.env.ProgramData || "C:\\ProgramData", "DIMSUM Stampa");
+    return path.join(process.env.ProgramData || "C:\\ProgramData", "Le Palme Stampa");
   if (process.platform === "darwin")
-    return path.join(os.homedir(), "Library", "Application Support", "DIMSUM Stampa");
-  return process.getuid?.() === 0 ? "/opt/dimsum-stampa" : path.join(os.homedir(), ".dimsum-stampa");
+    return path.join(os.homedir(), "Library", "Application Support", "Le Palme Stampa");
+  return process.getuid?.() === 0 ? "/opt/lepalme-stampa" : path.join(os.homedir(), ".lepalme-stampa");
 }
 
 /** Where config, journal and logs live: next to the installed script, or the default folder. */
 function dataDir() {
-  if (process.env.DIMSUM_STAMPA_DIR) return process.env.DIMSUM_STAMPA_DIR;
+  if (process.env.LEPALME_STAMPA_DIR) return process.env.LEPALME_STAMPA_DIR;
   const here = path.dirname(SCRIPT);
   if (fs.existsSync(path.join(here, "config.json"))) return here;
   return defaultDir();
@@ -344,7 +344,7 @@ export async function printTcp(printer, bytes, onStatus) {
 }
 
 function printWindowsShare(printer, bytes, jobId) {
-  const tmp = path.join(os.tmpdir(), `dimsum-stampa-${jobId}.bin`);
+  const tmp = path.join(os.tmpdir(), `lepalme-stampa-${jobId}.bin`);
   fs.writeFileSync(tmp, bytes);
   const dest = printer.target.startsWith("\\\\") ? printer.target : `\\\\localhost\\${printer.target}`;
   return new Promise((resolve, reject) => {
@@ -446,7 +446,7 @@ async function fpMatePost(printer, xml) {
   return r;
 }
 
-/** Prints the non-fiscal documents prepared by DIMSUM (one per copy). Confirmed by the printer. */
+/** Prints the non-fiscal documents prepared by Le Palme Pub (one per copy). Confirmed by the printer. */
 export async function printFpMate(printer, bytes, onStatus) {
   let documents;
   try {
@@ -490,7 +490,7 @@ function printBytes(printer, bytes, jobId, onStatus) {
   }
   if (printer.transport === "device") return printDevice(printer, bytes);
   throw new PrintError(
-    `Collegamento "${printer.transport}" non supportato da questa versione: aggiorna DIMSUM Stampa.`,
+    `Collegamento "${printer.transport}" non supportato da questa versione: aggiorna Le Palme Stampa.`,
     {
       retryable: false,
     },
@@ -581,7 +581,7 @@ export function blockOf(host) {
 
 /* ================================================================== local journal */
 
-/** Printed tickets (to never print one twice) and results not yet delivered to DIMSUM. */
+/** Printed tickets (to never print one twice) and results not yet delivered to Le Palme Pub. */
 class Store {
   constructor(dir) {
     this.file = path.join(dir, "state.json");
@@ -647,7 +647,7 @@ export class Service {
     this.flushing = null;
     this.flushTimer = null;
     this.wakeLoop = null;
-    /** Network search result not yet delivered to DIMSUM. */
+    /** Network search result not yet delivered to Le Palme Pub. */
     this.discovery = null;
     this.scanning = false;
     /** No new self-update attempt before this time (after a failed one). */
@@ -664,7 +664,7 @@ export class Service {
     this.macReports = [];
     this.reportedMacs = new Set();
     this.lastLearn = new Map();
-    /** Printers found again at a new address, until DIMSUM has them (printer id → move). */
+    /** Printers found again at a new address, until Le Palme Pub has them (printer id → move). */
     this.moves = new Map();
     this.unreachableSince = new Map();
     this.lastRecover = new Map();
@@ -683,7 +683,7 @@ export class Service {
       headers: {
         Authorization: `Bearer ${this.config.token}`,
         "Content-Type": "application/json",
-        "User-Agent": `dimsum-stampa/${VERSION}`,
+        "User-Agent": `lepalme-stampa/${VERSION}`,
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
@@ -764,7 +764,7 @@ export class Service {
         let p = received;
         const move = this.moves.get(p.id);
         if (move) {
-          if (p.host === move.host) this.moves.delete(p.id); // DIMSUM has the new address
+          if (p.host === move.host) this.moves.delete(p.id); // Le Palme Pub has the new address
           else if (p.host === move.from) p = { ...p, host: move.host }; // not yet: keep the one found
           else this.moves.delete(p.id); // changed by hand in the meantime: that one wins
         }
@@ -787,7 +787,7 @@ export class Service {
     }
     if (response.agent?.name && response.agent.name !== this.agentName) {
       this.agentName = response.agent.name;
-      log("INFO", `Collegato a DIMSUM come "${this.agentName}".`);
+      log("INFO", `Collegato a Le Palme Pub come "${this.agentName}".`);
     }
     this.lastSync = new Date();
     this.lastError = null;
@@ -847,7 +847,7 @@ export class Service {
     const label = job.kind === "TEST" ? "prova di stampa" : `comanda ${job.id.slice(-6)}`;
     let result;
     if (this.store.printed(job.id)) {
-      // Printed already, the result had not reached DIMSUM: confirm without printing again.
+      // Printed already, the result had not reached Le Palme Pub: confirm without printing again.
       result = { jobId: job.id, ok: true, duplicate: true };
       log("INFO", `${label}: già stampata, non la ristampo.`);
     } else if (!printer) {
@@ -889,7 +889,7 @@ export class Service {
     this.flushSoon();
   }
 
-  /** Finds the printers on the restaurant network and tells DIMSUM (shown in "Aggiungi stampante"). */
+  /** Finds the printers on the restaurant network and tells Le Palme Pub (shown in "Aggiungi stampante"). */
   async searchNetwork() {
     if (this.scanning || this.stopping) return;
     this.scanning = true;
@@ -949,7 +949,7 @@ export class Service {
     this.macReports.push({ printerId, host, mac });
   }
 
-  /** What DIMSUM knows (e.g. after a reinstall) and what it is missing. */
+  /** What Le Palme Pub knows (e.g. after a reinstall) and what it is missing. */
   adoptMac(p) {
     if (p.transport !== "tcp") return;
     const local = this.macs.get(p.id);
@@ -978,7 +978,7 @@ export class Service {
 
   /**
    * The router gave the printer a new address (after a power cut, a new router…): it is found
-   * again by its network card and DIMSUM is updated, with no one touching anything. Only a
+   * again by its network card and Le Palme Pub is updated, with no one touching anything. Only a
    * connection is opened to the addresses of the network: nothing is sent to other devices.
    */
   async maybeRecover(printer, { asked = false } = {}) {
@@ -1017,7 +1017,7 @@ export class Service {
       this.saveMacs();
       this.unreachableSince.delete(printer.id);
       this.statuses.delete(printer.id);
-      log("INFO", `${printer.name}: ha cambiato indirizzo (${from} → ${hit.host}), ritrovata dalla scheda di rete. Aggiorno DIMSUM.`);
+      log("INFO", `${printer.name}: ha cambiato indirizzo (${from} → ${hit.host}), ritrovata dalla scheda di rete. Aggiorno Le Palme Pub.`);
       await this.probeOne(moved);
       this.flushSoon();
       return true;
@@ -1085,13 +1085,13 @@ export class Service {
         } else if (failures === 1 || failures % 10 === 0) {
           log(
             "WARN",
-            `DIMSUM non raggiungibile (${error.message}): riprovo. Le stampe in attesa non si perdono.`,
+            `Le Palme Pub non raggiungibile (${error.message}): riprovo. Le stampe in attesa non si perdono.`,
           );
         }
         await this.pause(delay);
         continue;
       }
-      if (failures > 0) log("INFO", "Di nuovo collegato a DIMSUM.");
+      if (failures > 0) log("INFO", "Di nuovo collegato a Le Palme Pub.");
       failures = 0;
       this.absorb(sent, response);
       // Just installed: look for the printers on the network right away.
@@ -1149,8 +1149,8 @@ export class Service {
     if (path.resolve(path.dirname(SCRIPT)) !== path.resolve(this.dir)) return;
     this.updating = true;
     // The new copy keeps the .mjs extension: "node --check" refuses files it cannot classify
-    // (versions up to 1.2.0 wrote "dimsum-stampa.mjs.new" and could never update).
-    const next = path.join(path.dirname(SCRIPT), "dimsum-stampa.next.mjs");
+    // (versions up to 1.2.0 wrote "lepalme-stampa.mjs.new" and could never update).
+    const next = path.join(path.dirname(SCRIPT), "lepalme-stampa.next.mjs");
     try {
       const url = new URL(`/stampa/${SCRIPT_NAME}`, this.config.server);
       const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
@@ -1214,10 +1214,10 @@ export class Service {
         .join("");
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="10">
-<title>DIMSUM Stampa</title><body style="font:15px system-ui;margin:24px;max-width:860px">
-<h1>DIMSUM Stampa ${esc(data.versione)}</h1>
+<title>Le Palme Stampa</title><body style="font:15px system-ui;margin:24px;max-width:860px">
+<h1>Le Palme Stampa ${esc(data.versione)}</h1>
 <p>Computer: <b>${esc(data.computer ?? "in collegamento…")}</b> · ${esc(data.modalita)}</p>
-<p>Ultimo contatto con DIMSUM: ${esc(data.ultimoContatto ?? "mai")}${data.ultimoErrore ? ` · <span style="color:#b00">${esc(data.ultimoErrore)}</span>` : ""}</p>
+<p>Ultimo contatto con Le Palme Pub: ${esc(data.ultimoContatto ?? "mai")}${data.ultimoErrore ? ` · <span style="color:#b00">${esc(data.ultimoErrore)}</span>` : ""}</p>
 <table border="1" cellpadding="8" style="border-collapse:collapse;width:100%"><tr><th>Stampante</th><th>Collegamento</th><th>Stato</th><th>Dettaglio</th></tr>${rows || '<tr><td colspan="4">Nessuna stampante assegnata a questo computer nel gestionale.</td></tr>'}</table>
 <p style="color:#666">Esiti da inviare: ${data.esitiDaInviare} · In stampa: ${data.inStampa} · Pagina aggiornata ogni 10 secondi.</p>`);
     });
@@ -1232,12 +1232,12 @@ export class Service {
       this.httpServer = await this.startStatusServer();
     } catch (error) {
       if (error.code === "EADDRINUSE") {
-        log("WARN", "DIMSUM Stampa è già in esecuzione su questo computer.");
+        log("WARN", "Le Palme Stampa è già in esecuzione su questo computer.");
         process.exit(EXIT_ALREADY_RUNNING);
       }
       log("WARN", `Pagina di stato non disponibile (${error.message}).`);
     }
-    log("INFO", `DIMSUM Stampa ${VERSION} avviato. Server: ${this.config.server}. Cartella: ${this.dir}.`);
+    log("INFO", `Le Palme Stampa ${VERSION} avviato. Server: ${this.config.server}. Cartella: ${this.dir}.`);
     log("INFO", `Stato: http://localhost:${Number(this.config.statusPort) || DEFAULT_STATUS_PORT}`);
     void this.probeLoop();
     await this.syncLoop();
@@ -1285,14 +1285,14 @@ async function supervise() {
     child = spawn(process.execPath, [SCRIPT, "servizio"], {
       stdio: "inherit",
       windowsHide: true,
-      env: { ...process.env, DIMSUM_STAMPA_SUPERVISOR: String(process.pid) },
+      env: { ...process.env, LEPALME_STAMPA_SUPERVISOR: String(process.pid) },
     });
     const code = await new Promise((resolve) => child.once("exit", (c) => resolve(c ?? 0)));
     if (stopping) break;
     if (code === EXIT_ALREADY_RUNNING) {
       // Right after a reinstall the previous copy may still be closing: wait a little for it.
       if (++alreadyRunning > 6) {
-        console.error("DIMSUM Stampa è già in esecuzione: chiudo questa copia.");
+        console.error("Le Palme Stampa è già in esecuzione: chiudo questa copia.");
         process.exit(0);
       }
       await sleep(5_000);
@@ -1352,7 +1352,7 @@ function writeShortcuts(dir, script) {
 async function installWindows(dir, script) {
   const xml = `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>DIMSUM Stampa: stampa automatica delle comande DIMSUM.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Le Palme Stampa: stampa automatica delle comande Le Palme Pub.</Description></RegistrationInfo>
   <Triggers><BootTrigger><Enabled>true</Enabled><Delay>PT20S</Delay></BootTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
   <Settings>
@@ -1397,7 +1397,7 @@ async function installWindows(dir, script) {
 
 async function installLinux(dir, script) {
   const unit = `[Unit]
-Description=DIMSUM Stampa (stampa automatica delle comande)
+Description=Le Palme Stampa (stampa automatica delle comande)
 After=network-online.target
 Wants=network-online.target
 
@@ -1431,7 +1431,7 @@ async function install(args) {
   const server = argValue(args, "--server");
   const token = argValue(args, "--chiave", "--token");
   if (!server || !token) {
-    console.error("Uso: node dimsum-stampa.mjs installa --server https://… --chiave dps_…");
+    console.error("Uso: node lepalme-stampa.mjs installa --server https://… --chiave dps_…");
     process.exit(2);
   }
   const url = new URL(server);
@@ -1440,7 +1440,7 @@ async function install(args) {
   if (!token.startsWith("dps_"))
     throw new Error("La chiave deve iniziare con dps_ (copiala dal gestionale).");
 
-  console.log("Verifico il collegamento con DIMSUM…");
+  console.log("Verifico il collegamento con Le Palme Pub…");
   const probe = new Service({ server: url.origin, token }, os.tmpdir());
   const res = await probe.call({ agent: { version: VERSION }, claim: false, wait: false }, SHORT_TIMEOUT_MS);
   console.log(`OK: collegato come "${res.agent?.name ?? "computer di stampa"}".`);
@@ -1467,7 +1467,7 @@ async function install(args) {
     return;
   }
   console.log("");
-  console.log("Installato e avviato. DIMSUM Stampa partirà da solo a ogni accensione del computer.");
+  console.log("Installato e avviato. Le Palme Stampa partirà da solo a ogni accensione del computer.");
   console.log(`Cartella: ${dir}`);
   console.log(`Stato delle stampanti: http://localhost:${DEFAULT_STATUS_PORT}`);
   console.log("Ora torna nel gestionale (Stampanti) e premi «Stampa di prova».");
@@ -1539,7 +1539,7 @@ export function localTestPage(host, port) {
     ESC,
     0x74,
     19,
-    ...line("DIMSUM", { center: true, big: true, bold: true }),
+    ...line("Le Palme Pub", { center: true, big: true, bold: true }),
     ...line("Prova dal computer", { center: true, bold: true }),
     ...line(""),
     ...line(`Stampante: ${host}:${port}`),
@@ -1548,7 +1548,7 @@ export function localTestPage(host, port) {
     ...line("Accenti: à è é ì ò ù €"),
     ...line(""),
     ...line("Il computer raggiunge la stampante.", { center: true }),
-    ...line("Ora collegala nel gestionale DIMSUM.", { center: true }),
+    ...line("Ora collegala nel gestionale Le Palme Pub.", { center: true }),
     ESC,
     0x61,
     0,
@@ -1694,18 +1694,18 @@ async function scan(port = 9100) {
       `  ${f.host}${f.kind === "fpmate" ? "  stampante fiscale Epson (RT)" : `:${f.port}  stampante di rete`}`,
     );
   console.log("");
-  console.log("Per sapere se è la stampante delle comande:  node dimsum-stampa.mjs stato <IP>");
+  console.log("Per sapere se è la stampante delle comande:  node lepalme-stampa.mjs stato <IP>");
   console.log("(oppure stampa il foglio di stato: pulsantino sul retro della stampante, premuto 3 secondi).");
 }
 
 /* ================================================================== main */
 
 function help() {
-  console.log(`DIMSUM Stampa ${VERSION}
+  console.log(`Le Palme Stampa ${VERSION}
 
   installa --server URL --chiave CHIAVE   installa e avvia il servizio (avvio automatico)
   cerca                                   cerca le stampanti nella rete locale
-  prova IP [PORTA]                        stampa una prova direttamente (senza DIMSUM)
+  prova IP [PORTA]                        stampa una prova direttamente (senza Le Palme Pub)
   stato IP [PORTA]                        mostra lo stato della stampante
   avvia                                   avvia il servizio in questa finestra
   disinstalla                             toglie l'avvio automatico
@@ -1720,7 +1720,7 @@ async function runService() {
     process.exit(2);
   }
   fs.mkdirSync(path.join(dir, "logs"), { recursive: true });
-  logFile = path.join(dir, "logs", "dimsum-stampa.log");
+  logFile = path.join(dir, "logs", "lepalme-stampa.log");
   // Left behind by the failed self-updates of versions up to 1.2.0.
   fs.rmSync(`${SCRIPT}.new`, { force: true });
   const service = new Service(config, dir);
@@ -1733,7 +1733,7 @@ async function runService() {
   process.on("SIGTERM", stop);
   process.on("unhandledRejection", (error) => log("ERROR", `Errore imprevisto: ${error?.stack ?? error}`));
   // Started by the supervisor: if it is stopped (Windows ends the task), stop too, never orphaned.
-  const supervisor = Number(process.env.DIMSUM_STAMPA_SUPERVISOR);
+  const supervisor = Number(process.env.LEPALME_STAMPA_SUPERVISOR);
   if (supervisor) {
     setInterval(() => {
       try {

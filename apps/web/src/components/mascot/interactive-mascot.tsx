@@ -6,14 +6,14 @@ import { cn } from "@/lib/cn";
 import type { InteractiveScene } from "./interactive-scene";
 
 /**
- * The DIMSUM mascot in 3D, alive on the page: it follows the pointer (or the finger) with its
+ * The Le Palme Pub mascot in 3D, alive on the page: it follows the pointer (or the finger) with its
  * eyes, turns when dragged sideways and reacts to taps (jump and wave, spin, dance). Vertical
  * swipes still scroll the page on phones. The 3D engine loads only when the stage approaches the
  * viewport and the render loop stops off-screen; without WebGL the 2D mascot is shown.
  */
 export function InteractiveMascot({
   className,
-  label = "Mascotte DIMSUM in 3D",
+  label = "Mascotte Le Palme Pub in 3D",
 }: {
   className?: string;
   label?: string;

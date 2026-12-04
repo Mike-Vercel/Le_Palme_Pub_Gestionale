@@ -1,5 +1,5 @@
-import { can } from "@dimsum/domain";
-import { orderCommandRequest } from "@dimsum/validation";
+import { can } from "@lepalme/domain";
+import { orderCommandRequest } from "@lepalme/validation";
 import { AppError } from "@/server/errors";
 import { apiRoute, parseId } from "@/server/http";
 import { getAdminOrder } from "@/server/services/admin/orders";

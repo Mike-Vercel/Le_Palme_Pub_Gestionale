@@ -1,4 +1,4 @@
-import { ALLERGEN_DISCLAIMER } from "@dimsum/domain";
+import { ALLERGEN_DISCLAIMER } from "@lepalme/domain";
 import { ChevronDown, Mail, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { SupportForm } from "@/components/support/support-form";

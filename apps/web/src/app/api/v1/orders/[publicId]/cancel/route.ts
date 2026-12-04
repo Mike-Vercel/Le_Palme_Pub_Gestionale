@@ -1,4 +1,4 @@
-import { cancelOrderRequest } from "@dimsum/validation";
+import { cancelOrderRequest } from "@lepalme/validation";
 import { db } from "@/server/db";
 import { AppError, notFound } from "@/server/errors";
 import { apiRoute } from "@/server/http";

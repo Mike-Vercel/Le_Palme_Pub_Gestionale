@@ -1,4 +1,4 @@
-import { notificationsReadRequest } from "@dimsum/validation";
+import { notificationsReadRequest } from "@lepalme/validation";
 import { apiRoute } from "@/server/http";
 import { markNotificationsRead } from "@/server/services/inbox";
 

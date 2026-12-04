@@ -4,7 +4,7 @@
  * `catalog:normalize`. Originals are not committed: the optimized WebP files in
  * `apps/web/public/menu` are. Existing files are kept, so the script can be re-run safely.
  *
- * Run: npm run catalog:photos -w @dimsum/db
+ * Run: npm run catalog:photos -w @lepalme/db
  */
 import fs from "node:fs";
 import path from "node:path";

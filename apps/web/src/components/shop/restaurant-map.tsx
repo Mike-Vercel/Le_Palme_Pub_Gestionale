@@ -1,6 +1,6 @@
 "use client";
 
-import type { GeoPoint } from "@dimsum/types";
+import type { GeoPoint } from "@lepalme/types";
 import { Map } from "@/components/maps/map";
 
 export function RestaurantMap({ location, name }: { location: GeoPoint; name: string }) {

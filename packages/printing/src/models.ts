@@ -1,5 +1,5 @@
 /**
- * Printer models DIMSUM can drive. Each model states what it really supports: not every printer
+ * Printer models Le Palme Pub can drive. Each model states what it really supports: not every printer
  * speaks the same protocol, reports its status or confirms that a page came out.
  *
  * Adding a printer = adding a model here (and, for a new protocol, a driver next to escpos.ts or
@@ -94,7 +94,7 @@ export const PRINTER_MODELS: readonly PrinterModel[] = [
     brand: "Epson",
     name: "Stampante fiscale RT (FP-81 II, FP-90 III)",
     description:
-      "Registratore telematico Epson usato anche per le comande (es. con CWA). DIMSUM stampa documenti non fiscali: scontrini e memoria fiscale non vengono toccati.",
+      "Registratore telematico Epson usato anche per le comande (es. con CWA). Le Palme Pub stampa documenti non fiscali: scontrini e memoria fiscale non vengono toccati.",
     format: "fpmate",
     transports: ["fpmate"],
     defaults: { port: 80, paperWidthMm: 80, codePage: "wpc1252" },

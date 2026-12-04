@@ -1,6 +1,6 @@
 "use client";
 
-import type { SavedAddressDTO } from "@dimsum/types";
+import type { SavedAddressDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, House, MapPin, MoreHorizontal, Plus } from "lucide-react";
 import { DropdownMenu } from "radix-ui";

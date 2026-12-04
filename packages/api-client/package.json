@@ -1,5 +1,5 @@
 {
-  "name": "@dimsum/api-client",
+  "name": "@lepalme/api-client",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@dimsum/types": "*",
-    "@dimsum/validation": "*",
+    "@lepalme/types": "*",
+    "@lepalme/validation": "*",
     "zod": "^4.6.5"
   }
 }

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { MascotViewer } from "@/components/mascot/viewer";
 export const metadata: Metadata = {
-  title: "La mascotte DIMSUM in 3D",
-  description: "Piccola, sorridente e tutta da scoprire. Esplora la mascotte DIMSUM in 3D.",
+  title: "La mascotte Le Palme Pub in 3D",
+  description: "Piccola, sorridente e tutta da scoprire. Esplora la mascotte Le Palme Pub in 3D.",
   alternates: { canonical: "/mascotte" },
   robots: { index: false, follow: true },
 };
@@ -12,7 +12,7 @@ export default function MascotPage() {
   return (
     <main id="contenuto" className="min-h-screen bg-[#faf7ef] text-[#24221f]">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-5 py-5 md:px-10">
-        <Link href="/" aria-label="DIMSUM, torna alla landing">
+        <Link href="/" aria-label="Le Palme Pub, torna alla landing">
           <Logo className="h-10 text-fg" />
         </Link>
         <Link
@@ -25,9 +25,11 @@ export default function MascotPage() {
       <div className="mx-auto grid max-w-7xl items-center gap-9 px-5 pt-4 pb-14 lg:grid-cols-[.7fr_1fr] lg:gap-16 lg:px-10 lg:pt-8">
         <div>
           <Link href="/" className="text-sm font-semibold underline underline-offset-4">
-            Scopri DIMSUM
+            Scopri Le Palme Pub
           </Link>
-          <p className="mt-8 text-sm font-bold tracking-[.13em] text-[#b4212b] uppercase">Piacere, DIMSUM</p>
+          <p className="mt-8 text-sm font-bold tracking-[.13em] text-[#b4212b] uppercase">
+            Piacere, Le Palme Pub
+          </p>
           <h1 className="mt-4 text-[clamp(2.7rem,5.4vw,4.7rem)] leading-[1.02] font-black tracking-[-.055em]">
             Un raviolo.
             <br />

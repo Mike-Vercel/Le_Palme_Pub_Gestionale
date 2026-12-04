@@ -1,4 +1,4 @@
-import type { ImageDTO } from "@dimsum/types";
+import type { ImageDTO } from "@lepalme/types";
 import { UtensilsCrossed } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/cn";

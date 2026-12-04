@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { CouponPublicDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { CouponPublicDTO } from "@lepalme/types";
 import { useQuery } from "@tanstack/react-query";
 import { BadgePercent, Bike, Copy, Gift, TicketPercent } from "lucide-react";
 import Link from "next/link";
@@ -46,7 +46,10 @@ function OfferCard({ offer, timeZone }: { offer: CouponPublicDTO; timeZone: stri
         {offer.type === "FREE_DELIVERY" ? (
           <Icon className="size-9" style={{ color: tone.ink }} />
         ) : (
-          <span className="text-[30px] leading-none font-black tracking-tight tabular-nums" style={{ color: tone.ink }}>
+          <span
+            className="text-[30px] leading-none font-black tracking-tight tabular-nums"
+            style={{ color: tone.ink }}
+          >
             {offer.valueLabel}
           </span>
         )}
@@ -54,7 +57,10 @@ function OfferCard({ offer, timeZone }: { offer: CouponPublicDTO; timeZone: stri
           {offer.type === "FREE_DELIVERY" ? "Consegna gratis" : offer.personal ? "Solo per te" : "Sconto"}
         </span>
         {/* Perforation with the two notches of a real coupon. */}
-        <span aria-hidden className="absolute top-3 bottom-3 -right-px w-0 border-r-2 border-dashed border-white/35" />
+        <span
+          aria-hidden
+          className="absolute top-3 -right-px bottom-3 w-0 border-r-2 border-dashed border-white/35"
+        />
         <span aria-hidden className="absolute -top-3 -right-3 size-6 rounded-full bg-canvas" />
         <span aria-hidden className="absolute -right-3 -bottom-3 size-6 rounded-full bg-canvas" />
       </div>
@@ -62,7 +68,7 @@ function OfferCard({ offer, timeZone }: { offer: CouponPublicDTO; timeZone: stri
         <p className="text-caption font-bold tracking-wide text-white/70 uppercase">
           {offer.personal ? "Il tuo coupon" : offer.automatic ? "Si applica da sola" : "Con codice"}
         </p>
-        <h3 className="text-title font-extrabold leading-tight">{offer.name}</h3>
+        <h3 className="text-title leading-tight font-extrabold">{offer.name}</h3>
         {offer.description ? <p className="text-body-sm text-white/85">{offer.description}</p> : null}
         {conditions.length ? <p className="text-caption text-white/65">{conditions.join(" · ")}</p> : null}
         <div className="mt-auto pt-1">
@@ -90,7 +96,13 @@ function OfferCard({ offer, timeZone }: { offer: CouponPublicDTO; timeZone: stri
 }
 
 /** "Offerte": public promotions plus, for signed-in customers, their personal coupons. */
-export function OffersList({ offers, hasCombos = false }: { offers: CouponPublicDTO[]; hasCombos?: boolean }) {
+export function OffersList({
+  offers,
+  hasCombos = false,
+}: {
+  offers: CouponPublicDTO[];
+  hasCombos?: boolean;
+}) {
   const now = useNow();
   const { timezone } = useRestaurant();
   const { data: session } = useSession();

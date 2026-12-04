@@ -1,7 +1,7 @@
 "use client";
 
-import { isStaffRole } from "@dimsum/domain";
-import type { LoyaltySummaryDTO, MeDTO, OrderSummaryDTO } from "@dimsum/types";
+import { isStaffRole } from "@lepalme/domain";
+import type { LoyaltySummaryDTO, MeDTO, OrderSummaryDTO } from "@lepalme/types";
 import { Bike, ChefHat, ChevronRight, LogOut, MailWarning, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -120,7 +120,7 @@ export function AccountHome({
         // Dark card: its own hover (a light ListRow hover would hide the white text).
         <Link
           href={staff ? "/admin" : "/rider"}
-          className="group tap flex items-center gap-3.5 rounded-2xl bg-ink-950 px-4 py-3.5 text-white shadow-sm ring-1 ring-white/5 transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-px hover:bg-ink-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="group flex tap items-center gap-3.5 rounded-2xl bg-ink-950 px-4 py-3.5 text-white shadow-sm ring-1 ring-white/5 transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-px hover:bg-ink-800 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors group-hover:bg-brand">
             {staff ? <ChefHat className="size-4.5" /> : <Bike className="size-4.5" />}
@@ -173,7 +173,9 @@ export function GuestHome({ loyaltyName }: { loyaltyName: string | null }) {
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-3xl bg-ink-950 p-6 text-white">
         <Seal className="absolute -top-4 -right-4 h-40 text-red-500/25" />
-        <h1 className="relative text-headline font-extrabold text-balance">Il tuo DIMSUM, sempre con te</h1>
+        <h1 className="relative text-headline font-extrabold text-balance">
+          Il tuo Le Palme Pub, sempre con te
+        </h1>
         <p className="relative mt-2 max-w-md text-body-sm text-white/70">
           Ordini, indirizzi e preferiti su tutti i tuoi dispositivi. Puoi sempre ordinare anche senza account.
         </p>

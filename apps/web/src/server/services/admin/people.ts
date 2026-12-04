@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import type { Role } from "@dimsum/types";
+import type { Role } from "@lepalme/types";
 import { hashPassword } from "better-auth/crypto";
 import { getAuth } from "../../auth/auth";
 import { db, type Prisma } from "../../db";

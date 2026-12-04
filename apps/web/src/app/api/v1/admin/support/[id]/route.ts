@@ -1,4 +1,4 @@
-import { supportStatusInput } from "@dimsum/validation";
+import { supportStatusInput } from "@lepalme/validation";
 import { apiRoute, parseId } from "@/server/http";
 import { getTicket, setTicketStatus } from "@/server/services/admin/support";
 

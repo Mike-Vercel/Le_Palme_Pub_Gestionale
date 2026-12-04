@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { ProductDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { ProductDTO } from "@lepalme/types";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { productAvailable, useNow } from "@/lib/catalog";

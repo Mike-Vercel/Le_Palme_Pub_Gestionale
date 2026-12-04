@@ -1,7 +1,7 @@
 "use client";
 
-import { can, type Permission } from "@dimsum/domain";
-import type { Role } from "@dimsum/types";
+import { can, type Permission } from "@lepalme/domain";
+import type { Role } from "@lepalme/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bike,
@@ -102,7 +102,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/admin/statistiche", label: "Statistiche", icon: ChartColumn, permission: "analytics:read" },
       { href: "/admin/clienti", label: "Clienti", icon: Users, permission: "customers:read" },
       { href: "/admin/coupon", label: "Coupon e offerte", icon: TicketPercent, permission: "coupons:manage" },
-      { href: "/admin/club", label: "Dimsum Club", icon: Sparkles, permission: "loyalty:manage" },
+      { href: "/admin/club", label: "Le Palme Club", icon: Sparkles, permission: "loyalty:manage" },
     ],
   },
   {
@@ -293,7 +293,7 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
           rail && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         )}
       >
-        <Link href="/admin" className="relative block h-10 shrink-0" aria-label="Gestionale DIMSUM">
+        <Link href="/admin" className="relative block h-10 shrink-0" aria-label="Gestionale Le Palme">
           <span
             className={cn(
               "absolute inset-y-0 left-3 flex flex-col justify-center whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none",
@@ -336,7 +336,7 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
         >
           <Menu className="size-5.5" />
         </button>
-        <Link href="/admin" className="py-3.5" aria-label="Gestionale DIMSUM">
+        <Link href="/admin" className="py-3.5" aria-label="Gestionale Le Palme">
           <Logo className="h-4 text-fg" />
         </Link>
       </header>
@@ -383,7 +383,10 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
       {/* The kitchen rings on its own; every other page gets the same alarm and a banner. */}
       <GlobalOrderAlert active={can(viewer.role, "orders:manage") && !pathname.startsWith("/admin/cucina")} />
       {/* "Controllo stampanti…" once per app launch, during service hours. */}
-      <PrinterCheck enabled={can(viewer.role, "orders:read")} canManage={can(viewer.role, "printing:manage")} />
+      <PrinterCheck
+        enabled={can(viewer.role, "orders:read")}
+        canManage={can(viewer.role, "printing:manage")}
+      />
     </div>
   );
 }

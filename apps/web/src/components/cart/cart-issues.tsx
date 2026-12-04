@@ -1,7 +1,7 @@
 "use client";
 
-import { formatEuro } from "@dimsum/domain";
-import type { CartQuoteDTO } from "@dimsum/types";
+import { formatEuro } from "@lepalme/domain";
+import type { CartQuoteDTO } from "@lepalme/types";
 import { InlineAlert } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/stores/cart";

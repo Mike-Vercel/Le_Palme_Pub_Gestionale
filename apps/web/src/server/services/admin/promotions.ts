@@ -1,12 +1,12 @@
 import "server-only";
-import { couponValueLabel, normalizeCouponCode, type LoyaltyConfig } from "@dimsum/domain";
-import type { AdminCouponDTO, LoyaltyRewardDTO } from "@dimsum/types";
+import { couponValueLabel, normalizeCouponCode, type LoyaltyConfig } from "@lepalme/domain";
+import type { AdminCouponDTO, LoyaltyRewardDTO } from "@lepalme/types";
 import type {
   couponInput,
   loyaltyAdjustInput,
   loyaltyConfigInput,
   loyaltyRewardInput,
-} from "@dimsum/validation";
+} from "@lepalme/validation";
 import type { z } from "zod";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
@@ -140,7 +140,7 @@ export async function archiveCoupon(couponId: string, actor: Viewer): Promise<vo
   expireTags(COUPONS_TAG);
 }
 
-/* ---------------------------------------------------------------- Dimsum Club */
+/* ---------------------------------------------------------------- Le Palme Club */
 
 export async function getLoyaltyAdmin(): Promise<{
   config: LoyaltyConfig;

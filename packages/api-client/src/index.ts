@@ -1,5 +1,5 @@
 /**
- * Typed client for the DIMSUM REST API (/api/v1).
+ * Typed client for the Le Palme Pub REST API (/api/v1).
  *
  * Used by the web app today and designed for the React Native/Expo app tomorrow:
  *  - web: same-origin cookies (`credentials: "include"`)
@@ -57,7 +57,7 @@ import type {
   SavedAddressDTO,
   ServiceStatusDTO,
   SupportTicketDTO,
-} from "@dimsum/types";
+} from "@lepalme/types";
 import type { z } from "zod";
 import type {
   printerInput,
@@ -94,7 +94,7 @@ import type {
   supportTicketInput,
   updateConsents,
   updateProfile,
-} from "@dimsum/validation";
+} from "@lepalme/validation";
 
 /** Combo editor payload (validated on the server). */
 export interface AdminComboInput {
@@ -126,7 +126,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiClientOptions {
-  /** e.g. "https://dimsum.it/api/v1" (native) or "/api/v1" (web). */
+  /** e.g. "https://lepalmepub.it/api/v1" (native) or "/api/v1" (web). */
   baseUrl: string;
   getToken?: () => Promise<string | null> | string | null;
   fetch?: typeof fetch;

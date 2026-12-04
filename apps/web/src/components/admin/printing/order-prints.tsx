@@ -1,6 +1,6 @@
 "use client";
 
-import type { PrintJobDTO } from "@dimsum/types";
+import type { PrintJobDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Printer, RotateCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

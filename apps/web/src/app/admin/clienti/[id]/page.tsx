@@ -1,4 +1,4 @@
-import { can } from "@dimsum/domain";
+import { can } from "@lepalme/domain";
 import { notFound } from "next/navigation";
 import { CustomerDetail } from "@/components/admin/people/customers";
 import { isAppError } from "@/server/errors";
