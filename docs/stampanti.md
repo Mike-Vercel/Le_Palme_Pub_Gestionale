@@ -51,7 +51,7 @@ altre stampanti termiche ESC/POS si possono aggiungere.
 | API del gestionale | `/api/v1/admin/printing/*`, `/api/v1/admin/orders/[id]/print` |
 | Pagina del gestionale | `/admin/stampanti` |
 | Servizio locale (Node.js, nessuna dipendenza) | `apps/web/public/stampa/lepalme-stampa.mjs` |
-| Installazione Windows (Node.js portatile + servizio) | `apps/web/public/stampa/installa.ps1`, file `.cmd` generato dal gestionale |
+| Installazione Windows (Node.js portatile + servizio; Windows a 32 bit: Node.js 22, ultima versione a 32 bit) | `apps/web/public/stampa/installa.ps1`, file `.cmd` generato dal gestionale |
 | Database | tabelle `print_agents`, `printers`, `print_jobs` (migrazione `20261201090000_printing`) |
 | Test | `packages/printing/test`, `.../printing/agent-script.test.ts`, `apps/web/e2e/api/printing.spec.ts` |
 

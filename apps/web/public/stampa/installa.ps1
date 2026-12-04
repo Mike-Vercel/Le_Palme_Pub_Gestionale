@@ -12,6 +12,8 @@ param(
   [Parameter(Mandatory = $true)][string]$Chiave,
   [string]$Cartella = (Join-Path $env:ProgramData 'Le Palme Stampa'),
   [string]$NodeDist = 'https://nodejs.org/dist/latest-v24.x',
+  # Windows a 32 bit: Node.js 22 (LTS) e' l'ultima versione pubblicata anche a 32 bit.
+  [string]$NodeDist32 = 'https://nodejs.org/dist/latest-v22.x',
   [switch]$SenzaAvvioAutomatico
 )
 
@@ -60,7 +62,11 @@ if ($scaricaNode) {
   $arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64'
   if ($arm) { $arch = 'arm64' }
   elseif ([Environment]::Is64BitOperatingSystem) { $arch = 'x64' }
-  else { Fallito 'Serve Windows a 64 bit.' }
+  else {
+    $arch = 'x86'
+    $NodeDist = $NodeDist32
+    Write-Host '    Windows a 32 bit: uso Node.js 22, l''ultima versione per 32 bit.'
+  }
 
   try {
     $somme = (New-Object Net.WebClient).DownloadString("$NodeDist/SHASUMS256.txt")
