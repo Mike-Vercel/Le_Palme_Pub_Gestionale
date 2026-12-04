@@ -9,6 +9,8 @@
     var(--font-archivo), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui,
     sans-serif;
   --font-display: var(--font-archivo), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  /* The logo's geometric face: page titles such as "Conti aperti". */
+  --font-brand: var(--font-montserrat), var(--font-archivo), system-ui, sans-serif;
   --font-cjk:
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
 

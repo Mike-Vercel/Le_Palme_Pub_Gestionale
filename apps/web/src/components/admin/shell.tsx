@@ -345,7 +345,7 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
     <div
       className={cn(
         // --admin-nav: height of the phone's bottom bar, for what sits above it (the comanda's button).
-        "min-h-dvh bg-canvas [--admin-nav:calc(64px+var(--safe-bottom))] motion-reduce:transition-none lg:grid lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out lg:[--admin-nav:0px]",
+        "min-h-dvh bg-canvas [--admin-nav:calc(64px+var(--safe-bottom))] [--admin-top:calc(53px+var(--safe-top))] motion-reduce:transition-none lg:grid lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out lg:[--admin-nav:0px] lg:[--admin-top:0px]",
         rail ? "lg:grid-cols-[72px_minmax(0,1fr)]" : "lg:grid-cols-[256px_minmax(0,1fr)]",
       )}
     >
@@ -389,7 +389,7 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
         </div>
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-canvas/90 px-4 pt-safe backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-center gap-3 border-b border-line bg-canvas/90 px-4 pt-safe backdrop-blur-md lg:hidden">
         <Link href="/admin" className="py-2" aria-label="Gestionale Le Palme">
           <Logo className="block h-9 text-fg" />
         </Link>

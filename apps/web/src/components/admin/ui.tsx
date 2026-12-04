@@ -16,18 +16,23 @@ export function AdminPage({
   actions,
   children,
   className,
+  headerClassName,
+  titleClassName,
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** E.g. "sr-only lg:not-sr-only": the bottom bar already names the page on phones. */
+  headerClassName?: string;
+  titleClassName?: string;
 }) {
   return (
     <div className={cn("mx-auto w-full max-w-[1400px] px-4 pt-5 pb-16 lg:px-8 lg:pt-8", className)}>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header className={cn("mb-6 flex flex-wrap items-end justify-between gap-4", headerClassName)}>
         <div className="min-w-0">
-          <h1 className="text-headline font-extrabold lg:text-display">{title}</h1>
+          <h1 className={cn("text-headline font-extrabold lg:text-display", titleClassName)}>{title}</h1>
           {description ? <p className="mt-1 text-body-sm text-fg-muted">{description}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

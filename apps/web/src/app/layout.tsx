@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
+import { Archivo, Montserrat } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { resolveAppUrl } from "@/lib/app-url";
 import "@/styles/globals.css";
@@ -8,6 +8,13 @@ const archivo = Archivo({
   subsets: ["latin", "latin-ext"],
   axes: ["wdth"],
   variable: "--font-archivo",
+  display: "swap",
+});
+
+/** The geometric face of the logo ("PALME", "GESTIONALE"), for a few page titles. */
+const montserrat = Montserrat({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-montserrat",
   display: "swap",
 });
 
@@ -62,7 +69,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="it" className={archivo.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html
+      lang="it"
+      className={`${archivo.variable} ${montserrat.variable}`}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <body>
         <a
           href="#contenuto"

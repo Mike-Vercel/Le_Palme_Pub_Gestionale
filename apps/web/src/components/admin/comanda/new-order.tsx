@@ -18,7 +18,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Chip } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/choice";
 import { Button } from "@/components/ui/button";
@@ -343,7 +343,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   );
 
   return (
-    <AdminPage title="Nuova comanda" className="pb-36 lg:pb-16">
+    <AdminPage title="Nuova comanda" className="pb-36 lg:pb-16" headerClassName="sr-only lg:not-sr-only">
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start lg:gap-8">
         <div className="space-y-6">
           <DestinationPicker
@@ -480,7 +480,6 @@ function DestinationPicker({
   const byTable = new Map(
     openTabs.flatMap((t) => (t.kind === "TABLE" && t.tableId ? [[t.tableId, t] as const] : [])),
   );
-  const takeaways = openTabs.filter((t) => t.kind === "TAKEAWAY").reverse();
   const openInRoom = (roomId: string) =>
     menu.rooms.find((r) => r.id === roomId)?.tables.filter((t) => byTable.has(t.id)).length ?? 0;
 
@@ -490,7 +489,9 @@ function DestinationPicker({
         tone="ink"
         ariaLabel="Tipo di comanda"
         value={draft.mode}
-        onChange={(mode) => setDraft((d) => ({ ...d, mode }))}
+        onChange={(mode) =>
+          setDraft((d) => (mode === "TAKEAWAY" ? { ...d, mode, tabId: null } : { ...d, mode }))
+        }
         options={[
           {
             value: "TABLE",
@@ -505,11 +506,6 @@ function DestinationPicker({
             label: (
               <>
                 <ShoppingBag className="size-4" /> Asporto
-                {takeaways.length ? (
-                  <span className="rounded-full bg-saffron-100 px-1.5 text-caption font-bold text-saffron-700 tabular-nums">
-                    {takeaways.length}
-                  </span>
-                ) : null}
               </>
             ),
           },
@@ -522,7 +518,7 @@ function DestinationPicker({
         ) : showTables ? (
           <div className="space-y-3">
             {menu.rooms.length > 1 ? (
-              <div className="-mx-1 scrollbar-none flex gap-2 overflow-x-auto px-1 pb-1">
+              <div className="flex flex-wrap justify-center gap-2">
                 {menu.rooms.map((r) => {
                   const busy = openInRoom(r.id);
                   return (
@@ -630,33 +626,6 @@ function DestinationPicker({
         )
       ) : (
         <div className="space-y-3">
-          {takeaways.length ? (
-            <div className="-mx-1 scrollbar-none flex gap-2 overflow-x-auto px-1 pb-1">
-              <Chip
-                tone="ink"
-                selected={!draft.tabId}
-                onClick={() => setDraft((d) => ({ ...d, tabId: null }))}
-              >
-                <Plus className="size-4" /> Nuovo asporto
-              </Chip>
-              {takeaways.map((t) => (
-                <Chip
-                  tone="ink"
-                  key={t.id}
-                  selected={draft.tabId === t.id}
-                  onClick={() => {
-                    haptics.select();
-                    setDraft((d) => ({ ...d, tabId: t.id }));
-                  }}
-                >
-                  {t.customerName ?? t.label.replace("Asporto ", "")}
-                  <span className="text-caption font-bold tabular-nums opacity-80">
-                    {formatEuro(t.totalCents)}
-                  </span>
-                </Chip>
-              ))}
-            </div>
-          ) : null}
           {draft.tabId ? (
             takeawayTab ? (
               <OpenTabNote tab={takeawayTab} />
@@ -757,16 +726,17 @@ function MenuBrowser({
    */
   onWrite: (name: string, categoryId: string | null, save: boolean) => void;
 }) {
-  const [categoryId, setCategoryId] = useState(menu.categories[0]?.id ?? "");
+  const sections = useMemo(() => menu.categories.filter((c) => c.products.length > 0), [menu.categories]);
+  const [categoryId, setCategoryId] = useState(sections[0]?.id ?? "");
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const shown = q
-    ? menu.categories.flatMap((c) =>
+  const found = q
+    ? sections.flatMap((c) =>
         c.products.filter(
           (p) => p.name.toLowerCase().includes(q) || p.ingredients.some((i) => i.toLowerCase().includes(q)),
         ),
       )
-    : (menu.categories.find((c) => c.id === categoryId)?.products ?? []);
+    : [];
   const inComanda = new Map<string, number>();
   for (const l of draft.lines)
     if (l.productId) inComanda.set(l.productId, (inComanda.get(l.productId) ?? 0) + l.quantity);
@@ -774,6 +744,78 @@ function MenuBrowser({
     onWrite(query.trim(), query.trim() ? null : categoryId || null, save);
     setQuery("");
   };
+
+  // One long menu: the sticky bar follows the section on screen, a tap on it scrolls there.
+  const bar = useRef<HTMLElement>(null);
+  const sectionEls = useRef(new Map<string, HTMLElement>());
+  /** While a tap scrolls the page, the bar does not follow the sections it passes. */
+  const jumping = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Where the sticky bar ends on screen once stuck: the sections scroll in below it. */
+  const stuckBottom = () => {
+    const el = bar.current;
+    if (!el) return 0;
+    return (parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight;
+  };
+
+  useEffect(() => {
+    if (q) return;
+    let frame = 0;
+    const follow = () => {
+      frame = 0;
+      if (jumping.current) return;
+      const line = stuckBottom() + 12;
+      let current = sections[0]?.id ?? "";
+      for (const s of sections) {
+        const el = sectionEls.current.get(s.id);
+        if (el && el.getBoundingClientRect().top <= line) current = s.id;
+      }
+      // At the very bottom a short last section never reaches the line: it is the one on screen.
+      const end = document.documentElement.scrollHeight - window.innerHeight - 4;
+      if (window.scrollY > 0 && window.scrollY >= end) current = sections.at(-1)?.id ?? current;
+      setCategoryId((prev) => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(follow);
+    };
+    follow();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [q, sections]);
+
+  // The chip of the section on screen stays visible in the bar.
+  useEffect(() => {
+    const el = bar.current;
+    const chip = el?.querySelector<HTMLElement>(`[data-category="${categoryId}"]`);
+    if (!el || !chip || el.scrollWidth <= el.clientWidth) return;
+    el.scrollTo({ left: chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+  }, [categoryId]);
+
+  useEffect(
+    () => () => {
+      if (jumping.current) clearTimeout(jumping.current);
+    },
+    [],
+  );
+
+  const jumpTo = (id: string) => {
+    const el = sectionEls.current.get(id);
+    if (!el) return;
+    setCategoryId(id);
+    if (jumping.current) clearTimeout(jumping.current);
+    jumping.current = setTimeout(() => (jumping.current = null), 900);
+    const top = el.getBoundingClientRect().top + window.scrollY - stuckBottom() - 8;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+  };
+
+  const row = (p: StaffMenuProductDTO) => (
+    <ProductRow key={p.id} product={p} count={inComanda.get(p.id) ?? 0} onAdd={onAdd} />
+  );
 
   return (
     <section className="space-y-3">
@@ -793,20 +835,12 @@ function MenuBrowser({
           <NotebookPen className="size-4.5" /> Scrivi qui
         </Button>
       </div>
-      {!q ? (
-        <div className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
-          {menu.categories.map((c) => (
-            <Chip tone="ink" key={c.id} selected={c.id === categoryId} onClick={() => setCategoryId(c.id)}>
-              {c.name}
-            </Chip>
-          ))}
-        </div>
-      ) : null}
-      <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-        {shown.length === 0 ? (
-          <li className="space-y-3 px-4 py-8 text-center text-body-sm text-fg-muted">
-            <p>Nessun prodotto trovato.</p>
-            {q ? (
+
+      {q ? (
+        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+          {found.length === 0 ? (
+            <li className="space-y-3 px-4 py-8 text-center text-body-sm text-fg-muted">
+              <p>Nessun prodotto trovato.</p>
               <div className="flex flex-col items-center gap-2">
                 <Button variant="dark" onClick={() => write(true)}>
                   <PlusCircle className="size-4.5" /> Aggiungi «{query.trim()}» al menu
@@ -815,60 +849,103 @@ function MenuBrowser({
                   <NotebookPen className="size-4" /> Scrivilo solo in questa comanda
                 </Button>
               </div>
-            ) : null}
-          </li>
-        ) : (
-          shown.map((p) => {
-            const count = inComanda.get(p.id) ?? 0;
-            return (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => onAdd(p)}
-                  disabled={!p.isAvailable}
-                  className="flex w-full tap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate text-body font-semibold">{p.name}</span>
-                      {!p.isAvailable ? (
-                        <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-caption font-semibold text-fg-muted">
-                          Esaurito
-                        </span>
-                      ) : null}
-                    </span>
-                    {p.ingredients.length || p.variants.length ? (
-                      <span className="mt-0.5 line-clamp-1 block text-caption text-fg-muted">
-                        {p.variants.length
-                          ? p.variants.map((v) => v.name).join(" · ")
-                          : p.ingredients.join(", ")}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="shrink-0 text-body-sm font-semibold tabular-nums">
-                    {p.variants.length ? "da " : ""}
-                    {formatEuro(
-                      p.variants.length ? Math.min(...p.variants.map((v) => v.priceCents)) : p.priceCents,
-                    )}
-                  </span>
-                  <span
-                    className={cn(
-                      "grid size-9 shrink-0 place-items-center rounded-full text-body-sm font-bold tabular-nums",
-                      count
-                        ? "bg-ink-900 text-white dark:bg-white dark:text-ink-900"
-                        : "bg-surface-3 text-fg",
-                    )}
-                    aria-label={count ? `${count} in comanda` : "Aggiungi"}
-                  >
-                    {count || <Plus className="size-4.5" />}
-                  </span>
-                </button>
-              </li>
-            );
-          })
-        )}
-      </ul>
+            </li>
+          ) : (
+            found.map(row)
+          )}
+        </ul>
+      ) : (
+        <>
+          <nav
+            ref={bar}
+            className="sticky top-[var(--admin-top,0px)] z-20 -mx-4 scrollbar-none flex gap-2 overflow-x-auto border-b border-line bg-canvas/95 px-4 py-2 backdrop-blur-md lg:mx-0 lg:rounded-b-2xl lg:px-1"
+            aria-label="Sezioni del menu"
+          >
+            {sections.map((c) => (
+              <Chip
+                tone="ink"
+                key={c.id}
+                data-category={c.id}
+                selected={c.id === categoryId}
+                onClick={() => jumpTo(c.id)}
+                className="shrink-0"
+              >
+                {c.name}
+              </Chip>
+            ))}
+          </nav>
+          <div className="space-y-5">
+            {sections.map((c) => (
+              <section
+                key={c.id}
+                aria-label={c.name}
+                ref={(el) => {
+                  if (el) sectionEls.current.set(c.id, el);
+                  else sectionEls.current.delete(c.id);
+                }}
+              >
+                <h3 className="px-1 pb-2 text-caption font-bold tracking-[0.12em] text-fg-muted uppercase">
+                  {c.name}
+                </h3>
+                <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+                  {c.products.map(row)}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
     </section>
+  );
+}
+
+function ProductRow({
+  product: p,
+  count,
+  onAdd,
+}: {
+  product: StaffMenuProductDTO;
+  count: number;
+  onAdd: (p: StaffMenuProductDTO) => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onAdd(p)}
+        disabled={!p.isAvailable}
+        className="flex w-full tap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-body font-semibold">{p.name}</span>
+            {!p.isAvailable ? (
+              <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-caption font-semibold text-fg-muted">
+                Esaurito
+              </span>
+            ) : null}
+          </span>
+          {p.ingredients.length || p.variants.length ? (
+            <span className="mt-0.5 line-clamp-2 text-caption text-fg-muted">
+              {p.variants.length ? p.variants.map((v) => v.name).join(" · ") : p.ingredients.join(", ")}
+            </span>
+          ) : null}
+        </span>
+        <span className="shrink-0 text-body-sm font-semibold tabular-nums">
+          {p.variants.length ? "da " : ""}
+          {formatEuro(p.variants.length ? Math.min(...p.variants.map((v) => v.priceCents)) : p.priceCents)}
+        </span>
+        <span
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-full text-body-sm font-bold tabular-nums",
+            count ? "bg-ink-900 text-white dark:bg-white dark:text-ink-900" : "bg-surface-3 text-fg",
+          )}
+          aria-label={count ? `${count} in comanda` : "Aggiungi"}
+        >
+          {count || <Plus className="size-4.5" />}
+        </span>
+      </button>
+    </li>
   );
 }
 

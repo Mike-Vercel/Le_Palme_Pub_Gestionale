@@ -68,13 +68,16 @@ export function OpenTabs({ initial, rooms }: { initial: OpenTabDTO[]; rooms: Din
   return (
     <AdminPage
       title="Conti aperti"
+      headerClassName="flex-col items-center text-center lg:flex-row lg:items-end lg:text-left"
+      titleClassName="font-brand text-headline font-extrabold tracking-wide uppercase lg:text-display"
       description={
         tabs.length
           ? `${tabs.length} ${tabs.length === 1 ? "conto" : "conti"} da incassare · ${formatEuro(total)}`
           : "Tavoli e asporti ancora da pagare."
       }
       actions={
-        <Button asChild>
+        // On phones "Nuova comanda" is already in the bottom bar.
+        <Button asChild variant="dark" className="max-lg:hidden">
           <Link href="/admin/comanda">
             <Plus className="size-4" /> Nuova comanda
           </Link>
@@ -125,9 +128,9 @@ function TabGroup({
 }) {
   return (
     <section>
-      <h2 className="mb-3 flex items-center gap-2 text-title-sm font-bold">
-        <Icon className="size-5 text-fg-muted" /> {title}
-        <span className="text-body-sm font-semibold text-fg-muted tabular-nums">{tabs.length}</span>
+      <h2 className="mb-3 flex items-center gap-2.5 font-brand text-title font-extrabold tracking-wide uppercase">
+        <Icon className="size-6" strokeWidth={2.4} /> {title}
+        <span className="text-body font-bold text-fg-muted tabular-nums">{tabs.length}</span>
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {tabs.map((t) => (
@@ -152,7 +155,9 @@ function TabGroup({
                   </Badge>
                 ) : null}
               </span>
-              <span className="shrink-0 text-title-sm font-extrabold tabular-nums">{formatEuro(t.totalCents)}</span>
+              <span className="shrink-0 text-title-sm font-extrabold tabular-nums">
+                {formatEuro(t.totalCents)}
+              </span>
             </button>
           </li>
         ))}
@@ -237,12 +242,22 @@ function TabSheet({
             <Skeleton className="h-24 rounded-xl" />
           </div>
         ) : panel === "pay" ? (
-          <PayPanel tab={tab} onBack={() => setPanel(null)} onDone={(next) => {
-            done(next);
-            onClose();
-          }} />
+          <PayPanel
+            tab={tab}
+            onBack={() => setPanel(null)}
+            onDone={(next) => {
+              done(next);
+              onClose();
+            }}
+          />
         ) : panel === "move" ? (
-          <MovePanel tab={tab} rooms={rooms} openTabs={openTabs} onBack={() => setPanel(null)} onDone={done} />
+          <MovePanel
+            tab={tab}
+            rooms={rooms}
+            openTabs={openTabs}
+            onBack={() => setPanel(null)}
+            onDone={done}
+          />
         ) : panel === "rename" ? (
           <RenamePanel tab={tab} onBack={() => setPanel(null)} onDone={done} />
         ) : (
@@ -262,7 +277,13 @@ function TabSheet({
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <QuantityStepper value={shownCovers} min={0} max={99} label="Coperti" onChange={setGuests} />
+                  <QuantityStepper
+                    value={shownCovers}
+                    min={0}
+                    max={99}
+                    label="Coperti"
+                    onChange={setGuests}
+                  />
                   {guests !== null && guests !== tab.covers ? (
                     <Button size="sm" loading={covers.isPending} onClick={() => covers.mutate(guests)}>
                       Salva
@@ -277,7 +298,9 @@ function TabSheet({
                 <div className="min-w-0">
                   <p className="text-body-sm font-semibold">{tab.customerName ?? "Senza nome"}</p>
                   <p className="text-caption text-fg-muted">
-                    {tab.pickupAt ? `Ritiro alle ${clock.format(new Date(tab.pickupAt))}` : "Ritiro appena pronto"}
+                    {tab.pickupAt
+                      ? `Ritiro alle ${clock.format(new Date(tab.pickupAt))}`
+                      : "Ritiro appena pronto"}
                     {tab.customerPhone ? ` · ${tab.customerPhone}` : ""}
                   </p>
                 </div>
@@ -318,9 +341,14 @@ function TabSheet({
                           {i.modifiers.map((m) => (
                             <span
                               key={`${m.name}-${m.removed}`}
-                              className={cn("block text-caption", m.removed ? "text-danger" : "text-jade-600")}
+                              className={cn(
+                                "block text-caption",
+                                m.removed ? "text-danger" : "text-jade-600",
+                              )}
                             >
-                              {m.removed ? `Senza ${m.name.toLowerCase()}` : `+ ${m.quantity > 1 ? `${m.quantity}× ` : ""}${m.name}`}
+                              {m.removed
+                                ? `Senza ${m.name.toLowerCase()}`
+                                : `+ ${m.quantity > 1 ? `${m.quantity}× ` : ""}${m.name}`}
                             </span>
                           ))}
                           {i.notes ? <span className="block text-caption">“{i.notes}”</span> : null}
@@ -346,7 +374,8 @@ function TabSheet({
             </div>
             {closed && (tab.paidCashCents !== null || tab.paidCardCents !== null) ? (
               <p className="text-body-sm text-fg-muted">
-                Pagato: contanti {formatEuro(tab.paidCashCents ?? 0)} · carta {formatEuro(tab.paidCardCents ?? 0)}
+                Pagato: contanti {formatEuro(tab.paidCashCents ?? 0)} · carta{" "}
+                {formatEuro(tab.paidCardCents ?? 0)}
               </p>
             ) : null}
           </>
@@ -384,10 +413,7 @@ function PayPanel({
   });
   const close = useMutation({
     mutationFn: () =>
-      api.admin.tabs.close(
-        tab.id,
-        method === "SPLIT" ? { method, cashCents: cashCents ?? 0 } : { method },
-      ),
+      api.admin.tabs.close(tab.id, method === "SPLIT" ? { method, cashCents: cashCents ?? 0 } : { method }),
     onSuccess: (next) => {
       haptics.success();
       toast.success(`${tab.label}: conto chiuso`, {
@@ -422,7 +448,9 @@ function PayPanel({
             onClick={() => setMethod(value)}
             className={cn(
               "flex h-20 tap flex-col items-center justify-center gap-1.5 rounded-xl text-body-sm font-semibold ring-1 transition-colors ring-inset",
-              method === value ? "bg-brand text-on-brand ring-brand" : "bg-surface text-fg ring-line hover:bg-surface-2",
+              method === value
+                ? "bg-brand text-on-brand ring-brand"
+                : "bg-surface text-fg ring-line hover:bg-surface-2",
             )}
           >
             <Icon className="size-5" /> {label}
@@ -491,7 +519,9 @@ function MovePanel({
   const [tableId, setTableId] = useState<string | null>(null);
   const [covers, setCovers] = useState(tab.kind === "TABLE" ? tab.covers : 0);
   const [name, setName] = useState(tab.customerName ?? "");
-  const busy = new Map(openTabs.flatMap((t) => (t.kind === "TABLE" && t.tableId ? [[t.tableId, t] as const] : [])));
+  const busy = new Map(
+    openTabs.flatMap((t) => (t.kind === "TABLE" && t.tableId ? [[t.tableId, t] as const] : [])),
+  );
   const room = rooms.find((r) => r.id === roomId) ?? null;
   const target = room?.tables.find((t) => t.id === tableId) ?? null;
 
@@ -499,9 +529,7 @@ function MovePanel({
     mutationFn: () =>
       api.admin.tabs.move(
         tab.id,
-        mode === "TABLE"
-          ? { mode, tableId: tableId!, covers }
-          : { mode, customerName: name.trim() || null },
+        mode === "TABLE" ? { mode, tableId: tableId!, covers } : { mode, customerName: name.trim() || null },
       ),
     onSuccess: (next) => {
       haptics.success();
@@ -527,8 +555,22 @@ function MovePanel({
           value={mode}
           onChange={setMode}
           options={[
-            { value: "TABLE", label: (<><Armchair className="size-4" /> Al tavolo</>) },
-            { value: "TAKEAWAY", label: (<><ShoppingBag className="size-4" /> Asporto</>) },
+            {
+              value: "TABLE",
+              label: (
+                <>
+                  <Armchair className="size-4" /> Al tavolo
+                </>
+              ),
+            },
+            {
+              value: "TAKEAWAY",
+              label: (
+                <>
+                  <ShoppingBag className="size-4" /> Asporto
+                </>
+              ),
+            },
           ]}
         />
       ) : null}
@@ -562,7 +604,7 @@ function MovePanel({
                       t.id === tableId
                         ? "bg-brand text-on-brand ring-brand"
                         : other || here
-                          ? "bg-surface-2 text-fg-subtle ring-line line-through"
+                          ? "bg-surface-2 text-fg-subtle line-through ring-line"
                           : "bg-canvas text-fg ring-line hover:bg-surface-2",
                     )}
                   >
