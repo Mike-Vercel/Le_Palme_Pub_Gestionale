@@ -360,7 +360,7 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     expect(t4.paidCents).toBe(0);
     expect(line(1, "Coca Cola").paidQuantity).toBe(0);
 
-    // One margherita less: both stations printed it, both get "TOLTO".
+    // One margherita less. "Togli" prints nothing at all (the owner's choice).
     const before4 = t4.totalCents;
     t4 = await ok<Tab>(
       await waiter.post(`/api/v1/admin/tabs/${tabId}/remove`, {
@@ -370,11 +370,7 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     );
     expect(t4.totalCents).toBe(before4 - margherita.priceCents);
     expect(line(2, "Margherita").quantity).toBe(1);
-    await expect.poll(atPizzeria, { timeout: 20_000 }).toContain("TOLTO");
-    await expect.poll(atBar, { timeout: 20_000 }).toContain("TOLTO");
-    expect(atPizzeria().slice(atPizzeria().lastIndexOf("TOLTO"))).toContain("Margherita");
-    // The antipasti-and-drinks comanda goes as a whole: cancelled. These stations do not print
-    // cancellations, so the bancone (the only one that printed it) gets "TOLTO" all the same.
+    // The antipasti-and-drinks comanda goes as a whole: cancelled, and nothing prints either.
     t4 = await ok<Tab>(
       await waiter.post(`/api/v1/admin/tabs/${tabId}/remove`, {
         data: {
@@ -392,11 +388,17 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     expect(t4.orders!.find((o) => o.number === withPizza.number)!.serviceFeeCents).toBe(
       2 * menu.coverChargeCents,
     );
-    const lastRemoved = (text: string) => text.slice(text.lastIndexOf("TOLTO"));
-    await expect.poll(() => lastRemoved(atBar()), { timeout: 20_000 }).toContain(`#${starters.number}`);
-    expect(lastRemoved(atBar())).toContain("Bruschette Classiche");
-    expect(atPizzeria()).not.toContain(`#${starters.number}`);
-    expect(atBar()).not.toContain("ORDINE ANNULLATO");
+    for (const orderId of [withPizza.orderId, starters.orderId]) {
+      const { jobs } = await ok<{ jobs: { kind: string }[] }>(
+        await request.get(`/api/v1/admin/orders/${orderId}/print`),
+      );
+      expect(jobs.map((j) => j.kind)).not.toContain("ITEMS_REMOVED");
+      expect(jobs.map((j) => j.kind)).not.toContain("ORDER_CANCELLED");
+    }
+    for (const text of [atBar(), atPizzeria()]) {
+      expect(text).not.toContain("TOLTO");
+      expect(text).not.toContain("ORDINE ANNULLATO");
+    }
 
     // "Ristampa" from the bill: how it printed, then again at the pizzeria only.
     const prints = await ok<{ printers: { id: string }[]; orders: { orderId: string; status: string }[] }>(
@@ -470,19 +472,33 @@ test.describe("Conti aperti e chiusura di giornata", () => {
       lines: [{ productId: napoli.id, quantity: 1 }],
       replaces: [{ itemId: margheritaLine, quantity: 1 }],
     });
-    // Both stations made the margherita and make the napoli: one comanda says what not to make.
+    // Both stations made the margherita: each gets the whole corrected order, what not to make
+    // first, the napoli marked "NUOVO".
     for (const at of [atPizzeria, atBar]) {
       await expect.poll(at, { timeout: 20_000 }).toContain(`#${toNapoli.number}`);
       const ticket = at().slice(at().lastIndexOf(`#${toNapoli.number}`));
-      for (const part of ["CAMBIO", "NON FARE", "Margherita", "FAI INVECE", "Napoli", `#${six.number}`])
+      for (const part of ["CAMBIO", "NON FARE", "Margherita", "ORDINE CORRETTO", "Napoli", "NUOVO"])
         expect(ticket).toContain(part);
-      expect(ticket.indexOf("Margherita")).toBeLessThan(ticket.indexOf("FAI INVECE"));
-      expect(ticket.indexOf("Napoli")).toBeGreaterThan(ticket.indexOf("FAI INVECE"));
+      expect(ticket).toContain(`al posto della comanda #${six.number}`);
+      expect(ticket.indexOf("Margherita")).toBeLessThan(ticket.indexOf("ORDINE CORRETTO"));
+      expect(ticket.indexOf("Napoli")).toBeGreaterThan(ticket.indexOf("ORDINE CORRETTO"));
     }
+    // The bancone has the coca of the first comanda too, and the total of the corrected order.
+    const corrected = (text: string) => {
+      const ticket = text.slice(text.lastIndexOf(`#${toNapoli.number}`));
+      return ticket.slice(ticket.indexOf("ORDINE CORRETTO"));
+    };
+    expect(corrected(atBar())).toContain("Coca Cola");
+    expect(corrected(atBar())).toContain("TOTALE ORDINE CORRETTO");
+    expect(corrected(atPizzeria())).not.toContain("Coca Cola");
     let bill6 = await t6();
     expect(bill6.comande).toBe(2);
-    expect(bill6.orders!.find((o) => o.number === six.number)!.items.map((i) => i.name)).toEqual(["Coca Cola"]);
-    expect(bill6.orders!.find((o) => o.number === toNapoli.number)).toMatchObject({ replaced: "1× Margherita" });
+    expect(bill6.orders!.find((o) => o.number === six.number)!.items.map((i) => i.name)).toEqual([
+      "Coca Cola",
+    ]);
+    expect(bill6.orders!.find((o) => o.number === toNapoli.number)).toMatchObject({
+      replaced: "1× Margherita",
+    });
     // A pizza still on the bill: the coca stays "servito".
     expect(item(bill6, six.number, "Coca Cola").lineTotalCents).toBe(coca.priceCents);
     // A changed line cannot be changed again: it is gone.
@@ -498,9 +514,9 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     });
     expect(gone.status()).toBe(409);
 
-    // The napoli becomes bruschette: the pizzeria gets nothing of the new comanda (antipasti go
-    // there only with pizzas), so it gets "TOLTO"; the bancone reads it on the new comanda. The
-    // napoli's comanda is left empty: cancelled, without "ORDINE ANNULLATO".
+    // The napoli becomes bruschette: the pizzeria is left with nothing to make (antipasti go there
+    // only with pizzas), so it gets "TOLTO"; the bancone gets the corrected order. The napoli's
+    // comanda is left empty: cancelled, without "ORDINE ANNULLATO".
     const removedAtPizzeria = atPizzeria().split("TOLTO").length;
     const toStarters = await send({
       mode: "TABLE",
@@ -508,20 +524,25 @@ test.describe("Conti aperti e chiusura di giornata", () => {
       lines: [{ productId: bruschette.id, quantity: 1 }],
       replaces: [{ itemId: item(bill6, toNapoli.number, "Napoli").id, quantity: 1 }],
     });
-    await expect.poll(() => atPizzeria().split("TOLTO").length, { timeout: 20_000 }).toBe(removedAtPizzeria + 1);
+    await expect
+      .poll(() => atPizzeria().split("TOLTO").length, { timeout: 20_000 })
+      .toBe(removedAtPizzeria + 1);
     const pizzeriaTolto = atPizzeria().slice(atPizzeria().lastIndexOf("TOLTO"));
     expect(pizzeriaTolto).toContain(`#${toNapoli.number}`);
     expect(pizzeriaTolto).toContain("Napoli");
     expect(atPizzeria()).not.toContain(`#${toStarters.number}`);
     await expect.poll(atBar, { timeout: 20_000 }).toContain(`#${toStarters.number}`);
     const barChange = atBar().slice(atBar().lastIndexOf(`#${toStarters.number}`));
-    for (const part of ["NON FARE", "Napoli", "FAI INVECE", "Bruschette Classiche"]) expect(barChange).toContain(part);
+    for (const part of ["NON FARE", "Napoli", "ORDINE CORRETTO", "Bruschette Classiche"])
+      expect(barChange).toContain(part);
     bill6 = await t6();
     expect(bill6.orders!.find((o) => o.number === toNapoli.number)!.cancelled).toBe(true);
     expect(bill6.comande).toBe(2);
     expect(atBar()).not.toContain("ORDINE ANNULLATO");
     // No pizza left: the coca costs "non servito" again.
-    expect(item(bill6, six.number, "Coca Cola").lineTotalCents).toBe(coca.takeawayPriceCents ?? coca.priceCents);
+    expect(item(bill6, six.number, "Coca Cola").lineTotalCents).toBe(
+      coca.takeawayPriceCents ?? coca.priceCents,
+    );
     await ok(
       await waiter.post(`/api/v1/admin/tabs/${six.tabId}/close`, { data: { method: "CASH" }, headers: json }),
     );

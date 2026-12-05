@@ -4,10 +4,12 @@ import {
   addFreeLine,
   addProduct,
   draftFrom,
+  dropOne,
   duplicateLine,
   emptyDraft,
   hasMeal,
   indexProducts,
+  lastLineOf,
   lineName,
   menuFor,
   parseChange,
@@ -53,6 +55,7 @@ const menu: StaffMenuDTO = {
   rooms: [{ id: "r1", name: "Sala 1", tables: [{ id: "t5", label: "5", seats: null, isActive: true }] }],
   coverChargeCents: 150,
   openTabs: [],
+  pizzaExtras: [],
 };
 
 describe("comanda dal telefono", () => {
@@ -73,6 +76,25 @@ describe("comanda dal telefono", () => {
       ["p-margherita", 1, []],
       ["p-patatine", 1, []],
     ]);
+  });
+
+  it("«Elimina» dal menu toglie l'ultima aggiunta di quel prodotto, «Modifica» apre quella", () => {
+    let d = emptyDraft(menu);
+    d = addProduct(d, margherita, null).draft;
+    d = { ...d, lines: d.lines.map((l) => ({ ...l, removed: ["Pomodoro"] })) };
+    d = addProduct(d, patatine, "v-cestino").draft;
+    d = addProduct(d, margherita, null).draft;
+    d = addProduct(d, margherita, null).draft;
+    expect(lastLineOf(d, "p-margherita")).toMatchObject({ quantity: 2, removed: [] });
+    d = dropOne(d, "p-margherita");
+    expect(d.lines.map((l) => [l.productId, l.quantity])).toEqual([
+      ["p-margherita", 1],
+      ["p-patatine", 1],
+      ["p-margherita", 1],
+    ]);
+    d = dropOne(dropOne(d, "p-margherita"), "p-margherita");
+    expect(d.lines.map((l) => l.productId)).toEqual(["p-patatine"]);
+    expect(dropOne(d, "p-margherita")).toBe(d);
   });
 
   it("calcola prodotti, aggiunte e coperto", () => {

@@ -91,9 +91,59 @@ function toStaffProduct(
   };
 }
 
+/** The usual toppings on a pizza, before the comande teach others. */
+const PIZZA_TOPPINGS = [
+  "Salame piccante",
+  "Prosciutto crudo",
+  "Prosciutto cotto",
+  "Mortadella",
+  "Bresaola",
+  "Bufala",
+  "Rucola",
+  "Scaglie di grana",
+  "Alici",
+  "Speck",
+  "Salsiccia",
+  "Wurstel",
+  "Funghi",
+  "Tonno",
+];
+
+/**
+ * "Aggiunte" to offer on a pizza: what the waiters wrote on pizzas (the latest 1000), most used
+ * first at its last price, then the usual toppings not used yet. Free choices ("Rosso") are not
+ * additions.
+ */
+async function pizzaExtras(): Promise<StaffMenuDTO["pizzaExtras"]> {
+  const pizza = { contains: "pizz", mode: "insensitive" } as const;
+  const used = await db.orderItemModifier.findMany({
+    where: {
+      groupName: ADDED_GROUP,
+      unitPriceCents: { gt: 0 },
+      orderItem: { product: { category: { OR: [{ ticketSection: pizza }, { name: pizza }] } } },
+    },
+    orderBy: { id: "desc" },
+    take: 1000,
+    select: { name: true, unitPriceCents: true },
+  });
+  const seen = new Map<string, { name: string; priceCents: number; count: number }>();
+  for (const m of used) {
+    const key = m.name.trim().toLowerCase();
+    const known = seen.get(key);
+    // Newest first: the first one seen has the latest name and price.
+    if (known) known.count++;
+    else seen.set(key, { name: m.name.trim(), priceCents: m.unitPriceCents, count: 1 });
+  }
+  const learned = [...seen.values()].sort((a, b) => b.count - a.count);
+  return [
+    ...learned.map(({ name, priceCents }) => ({ name, priceCents })),
+    ...PIZZA_TOPPINGS.filter((t) => !seen.has(t.toLowerCase())).map((name) => ({ name, priceCents: null })),
+  ];
+}
+
 export async function staffMenu(): Promise<StaffMenuDTO> {
   const now = new Date();
-  const [categories, rooms, settings, openTabs] = await Promise.all([
+  const [categories, rooms, settings, openTabs, extras] = await Promise.all([
     db.category.findMany({
       where: { isVisible: true },
       orderBy: [{ position: "asc" }, { name: "asc" }],
@@ -108,6 +158,7 @@ export async function staffMenu(): Promise<StaffMenuDTO> {
     listRooms(),
     db.restaurantSettings.findUnique({ where: { id: "default" }, select: { coverChargeCents: true } }),
     listOpenTabs(),
+    pizzaExtras(),
   ]);
   return {
     categories: categories
@@ -123,6 +174,7 @@ export async function staffMenu(): Promise<StaffMenuDTO> {
       .filter((r) => r.tables.length > 0),
     coverChargeCents: settings?.coverChargeCents ?? 0,
     openTabs,
+    pizzaExtras: extras,
   };
 }
 
@@ -610,7 +662,7 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
     await runOrderCommand(
       id,
       { type: "CANCEL", reason: `Cambiato con la comanda ${order.displayNumber}` },
-      { ...ctx, quiet: true, replaced: true, note: `Cambiato con la comanda ${order.displayNumber}` },
+      { ...ctx, quiet: true, noTickets: true, note: `Cambiato con la comanda ${order.displayNumber}` },
     );
   if (change.agents.length) await nudgeAgents(change.agents, order.id);
   if (order.tabId) await tabUpdated(order.tabId);

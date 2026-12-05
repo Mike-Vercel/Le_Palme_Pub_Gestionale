@@ -771,6 +771,11 @@ export interface StaffMenuDTO {
   coverChargeCents: Cents;
   /** Tables and takeaways open now: a new comanda for them is an addition. */
   openTabs: OpenTabDTO[];
+  /**
+   * "Aggiunte" offered on a pizza: those written on pizzas before, most used first (at their last
+   * price), then the usual toppings (price: the one typed in the dialog).
+   */
+  pizzaExtras: { name: string; priceCents: Cents | null }[];
 }
 
 export type TabKind = "TABLE" | "TAKEAWAY";
@@ -821,11 +826,17 @@ export interface TabOrderDTO {
     variant: string | null;
     modifiers: { name: string; quantity: number; removed: boolean }[];
     notes: string | null;
+    unitPriceCents: Cents;
     lineTotalCents: Cents;
     /** How many of them were paid before closing. */
     paidQuantity: number;
     /** Asked "come antipasto": it came out with the antipasti. */
     asStarter: boolean;
+    /**
+     * The heading it prints under ("PIZZE", "BIRRE"; "ANTIPASTI" when asked come antipasto) and its
+     * place in the menu (antipasti first). Null: a line with no menu section.
+     */
+    section: { name: string; position: number } | null;
   }[];
 }
 

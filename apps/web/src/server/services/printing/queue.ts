@@ -69,6 +69,7 @@ type PrinterRouting = {
 const routingSelect = {
   id: true,
   agentId: true,
+  autoPrint: true,
   copies: true,
   categoryIds: true,
   sideCategoryIds: true,
@@ -87,7 +88,8 @@ export function takesOrder(
 ) {
   if (printer.fulfillmentTypes.length > 0 && !printer.fulfillmentTypes.includes(order.fulfillmentType))
     return false;
-  if (printer.categoryIds.length === 0 || printer.categoryIds.some((c) => order.categoryIds.has(c))) return true;
+  if (printer.categoryIds.length === 0 || printer.categoryIds.some((c) => order.categoryIds.has(c)))
+    return true;
   return (
     printer.sideWithCategoryIds.some((c) => order.categoryIds.has(c)) &&
     printer.sideCategoryIds.some((c) => order.categoryIds.has(c))
@@ -142,7 +144,7 @@ export async function queueCancelledOrder(
     where: { orderId, status: "PENDING", kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] } },
     data: { status: "CANCELLED", lastError: "Ordine annullato prima della stampa." },
   });
-  // Replaced by a "Cambia": the new comanda (or a "TOLTO") already told the stations.
+  // "Cambia" (the new comanda tells the stations) or "Togli" (prints nothing).
   if (opts.tickets === false) return [];
   const printed = await tx.printJob.findMany({
     where: {
@@ -232,7 +234,8 @@ async function printedLines(
       p.categoryIds.length === 0
         ? removed
         : removed.filter(
-            (i) => i.categoryId !== null && (p.categoryIds.includes(i.categoryId) || sides.includes(i.categoryId)),
+            (i) =>
+              i.categoryId !== null && (p.categoryIds.includes(i.categoryId) || sides.includes(i.categoryId)),
           );
     return mine.length ? [{ printer: p, lines: mine }] : [];
   });
@@ -258,38 +261,23 @@ async function queueRemovedTickets(
 }
 
 /**
- * Lines taken off a comanda: each station that already printed it gets a "TOLTO" ticket with the
- * lines it makes. A ticket not printed yet needs nothing: it prints the comanda as it is now.
- * `onlyWithoutCancellations`: the whole comanda is being cancelled, the stations that print
- * "ORDINE ANNULLATO" get that instead.
- */
-export async function queueItemsRemoved(
-  tx: Tx,
-  orderId: string,
-  removed: TicketItem[],
-  present: Set<string>,
-  opts: { onlyWithoutCancellations?: boolean } = {},
-): Promise<string[]> {
-  const tickets = await printedLines(
-    tx,
-    orderId,
-    removed,
-    present,
-    opts.onlyWithoutCancellations ? { printCancellations: false } : {},
-  );
-  return queueRemovedTickets(tx, orderId, tickets);
-}
-
-/**
  * What a comanda that replaces lines of the bill ("Cambia") carries: the lines it takes the place
  * of, and for each station that had printed them, the ones it makes ("NON FARE PIÙ" on top of the
- * new comanda).
+ * new comanda) and what is left of the comande it had printed with them: its ticket is the whole
+ * corrected order, in place of those comande.
  */
 export interface ReplacedNote {
   /** The comande the lines were on. */
   from: string[];
   items: TicketItem[];
-  stations: { printerId: string; items: TicketItem[] }[];
+  stations: {
+    printerId: string;
+    items: TicketItem[];
+    /** The comande this station had printed with those lines (absent on notes written before). */
+    from?: string[];
+    /** What is left of them, every station's part (absent on notes written before). */
+    kept?: TicketItem[];
+  }[];
 }
 
 export function readReplaced(value: unknown): ReplacedNote | null {
@@ -301,35 +289,77 @@ export function readReplaced(value: unknown): ReplacedNote | null {
 
 /**
  * "Cambia" (a Margherita that becomes a Diavola): the new comanda `orderId` takes the place of lines
- * of earlier comande. Each station that had printed them and prints the new comanda reads there what
- * not to make any more; a station that printed them but gets nothing of the new comanda (the
- * pizzeria, when a pizza becomes a salad) gets a "TOLTO" ticket. Call it after the new comanda's
- * lines are written. Returns the print computers to wake for the "TOLTO" tickets.
+ * of earlier comande. Each station that had printed them gets the whole corrected order on the new
+ * comanda: "NON FARE PIÙ" the old lines, then what is left of the comande it had printed and the new
+ * dishes, to make in place of those comande. A station left with nothing to make (the pizzeria, when
+ * the only pizza becomes a salad) gets a "TOLTO" ticket instead. Call it after the new comanda's
+ * lines are written, before it is accepted. Returns the print computers to wake.
  */
 export async function queueReplacedLines(
   tx: Tx,
   orderId: string,
-  sources: { orderId: string; number: string; removed: TicketItem[]; present: Set<string> }[],
+  sources: {
+    orderId: string;
+    number: string;
+    removed: TicketItem[];
+    present: Set<string>;
+    /** What is left of that comanda (nothing once handed over: it is not made again). */
+    kept: TicketItem[];
+  }[],
 ): Promise<string[]> {
-  const takers = new Set((await autoPrinters(tx, orderId)).map((p) => p.id));
-  const stations = new Map<string, TicketItem[]>();
-  const agents = new Set<string>();
+  const order = await orderShape(tx, orderId);
+  type Station = { printer: Printed["printer"]; items: TicketItem[]; from: string[]; kept: TicketItem[] };
+  type Printed = Awaited<ReturnType<typeof printedLines>>[number];
+  const stations = new Map<string, Station>();
+  const printedBySource = new Map<string, Printed[]>();
   for (const source of sources) {
     const printed = await printedLines(tx, source.orderId, source.removed, source.present);
-    for (const { printer, lines } of printed)
-      if (takers.has(printer.id)) stations.set(printer.id, [...(stations.get(printer.id) ?? []), ...lines]);
-    const removed = printed.filter(({ printer }) => !takers.has(printer.id));
+    printedBySource.set(source.orderId, printed);
+    for (const { printer, lines } of printed) {
+      const station = stations.get(printer.id) ?? { printer, items: [], from: [], kept: [] };
+      station.items.push(...lines);
+      station.from.push(source.number);
+      station.kept.push(...source.kept);
+      stations.set(printer.id, station);
+    }
+  }
+  // The stations that make something of the corrected order print it; the others get "TOLTO".
+  const takers = [...stations.values()].filter((s) => {
+    if (!order || !s.printer.autoPrint) return false;
+    const categoryIds = new Set(order.categoryIds);
+    for (const i of s.kept) if (i.categoryId) categoryIds.add(i.categoryId);
+    return takesOrder(s.printer, { fulfillmentType: order.fulfillmentType, categoryIds });
+  });
+  const taking = new Set(takers.map((s) => s.printer.id));
+  const agents = new Set<string>();
+  for (const source of sources) {
+    const removed = (printedBySource.get(source.orderId) ?? []).filter((p) => !taking.has(p.printer.id));
     for (const a of await queueRemovedTickets(tx, source.orderId, removed)) agents.add(a);
   }
   const note: ReplacedNote = {
     from: [...new Set(sources.map((s) => s.number))],
     items: sources.flatMap((s) => s.removed),
-    stations: [...stations].map(([printerId, items]) => ({ printerId, items })),
+    stations: takers.map((s) => ({ printerId: s.printer.id, items: s.items, from: s.from, kept: s.kept })),
   };
   await tx.order.update({
     where: { id: orderId },
     data: { replaced: note as unknown as Prisma.InputJsonValue },
   });
+  // Its ticket, even when the new dishes alone are not for it (a pizza that becomes a beer still
+  // leaves the pizzeria the other pizzas of the comanda). Accepting the comanda adds no second one.
+  if (takers.length) {
+    await tx.printJob.createMany({
+      data: takers.map((s) => ({
+        printerId: s.printer.id,
+        orderId,
+        kind: "ORDER_AUTO" as const,
+        dedupeKey: `order:${orderId}:${s.printer.id}`,
+        copies: s.printer.copies,
+      })),
+      skipDuplicates: true,
+    });
+    for (const s of takers) agents.add(s.printer.agentId!);
+  }
   return [...agents];
 }
 

@@ -15,6 +15,7 @@ import {
   Printer,
   Receipt,
   RefreshCw,
+  ScrollText,
   ShoppingBag,
   Split,
   Undo2,
@@ -37,6 +38,7 @@ import { haptics } from "@/lib/haptics";
 import { useRealtime } from "@/lib/realtime";
 import { AdminPage } from "../ui";
 import { CHANGE_HANDOFF_KEY, euroInput, parseEuro, type DraftChange } from "../comanda/draft";
+import { billItems, billSections, type BillItem } from "./bill";
 
 const TABS_KEY = ["admin", "tabs"] as const;
 const clock = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -44,7 +46,8 @@ const clock = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-dig
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 /** Still to collect: the bill less what was paid before closing. */
-const toCollect = (t: Pick<OpenTabDTO, "totalCents" | "paidCents">) => Math.max(0, t.totalCents - t.paidCents);
+const toCollect = (t: Pick<OpenTabDTO, "totalCents" | "paidCents">) =>
+  Math.max(0, t.totalCents - t.paidCents);
 
 /** Chosen = black (red means "occupato" on the staff screens). */
 const PICKED = "bg-ink-900 text-white ring-ink-900 dark:bg-white dark:text-ink-900 dark:ring-white";
@@ -169,7 +172,9 @@ function TabGroup({
                 ) : null}
               </span>
               <span className="shrink-0 text-right">
-                <span className="block text-title-sm font-extrabold tabular-nums">{formatEuro(toCollect(t))}</span>
+                <span className="block text-title-sm font-extrabold tabular-nums">
+                  {formatEuro(toCollect(t))}
+                </span>
                 {t.paidCents > 0 ? (
                   <span className="block text-caption text-fg-muted tabular-nums">
                     pagato {formatEuro(t.paidCents)}
@@ -205,7 +210,7 @@ function TabSheet({
     queryFn: ({ signal }) => api.admin.tabs.get(id, signal),
   });
   const [panel, setPanel] = useState<
-    "move" | "pay" | "rename" | "print" | "part" | "remove" | "change" | null
+    "move" | "pay" | "rename" | "print" | "part" | "remove" | "change" | "comanda" | null
   >(null);
   const done = (next: TabDetailDTO) => {
     qc.setQueryData([...TABS_KEY, id], next);
@@ -285,6 +290,8 @@ function TabSheet({
           <RenamePanel tab={tab} onBack={() => setPanel(null)} onDone={done} />
         ) : panel === "print" ? (
           <PrintPanel tab={tab} onBack={() => setPanel(null)} />
+        ) : panel === "comanda" ? (
+          <WholeComanda tab={tab} onBack={() => setPanel(null)} />
         ) : panel === "part" || panel === "remove" || panel === "change" ? (
           <LinesPanel tab={tab} mode={panel} onBack={() => setPanel(null)} onDone={done} />
         ) : (
@@ -337,95 +344,31 @@ function TabSheet({
               </div>
             ) : null}
 
-            {!closed ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="secondary" size="sm" className="col-span-2" onClick={() => setPanel("part")}>
-                  <Wallet className="size-4" /> Paga una parte
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => setPanel("change")}>
-                  <RefreshCw className="size-4" /> Cambia
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => setPanel("remove")}>
-                  <Minus className="size-4" /> Togli
-                </Button>
-              </div>
-            ) : null}
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                className={cn(closed && "col-span-2")}
+                onClick={() => setPanel("comanda")}
+              >
+                <ScrollText className="size-4" /> Comanda
+              </Button>
+              {!closed ? (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setPanel("part")}>
+                    <Wallet className="size-4" /> Paga una parte
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => setPanel("change")}>
+                    <RefreshCw className="size-4" /> Cambia
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => setPanel("remove")}>
+                    <Minus className="size-4" /> Togli
+                  </Button>
+                </>
+              ) : null}
+            </div>
 
-            <ol className="space-y-3">
-              {tab.orders.map((o) => (
-                <li
-                  key={o.id}
-                  className={cn("rounded-xl bg-surface p-4 ring-1 ring-line", o.cancelled && "opacity-60")}
-                >
-                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-body-sm font-bold">
-                      {o.sequence === 1 ? "Comanda" : `Aggiunta ${o.sequence - 1}`} · #{o.number}
-                      {o.cancelled ? (
-                        <Badge tone="warning" className="ml-2">
-                          Annullata
-                        </Badge>
-                      ) : null}
-                    </p>
-                    <p className="text-caption text-fg-muted">
-                      {clock.format(new Date(o.placedAt))}
-                      {o.takenByName ? ` · ${o.takenByName}` : ""}
-                    </p>
-                  </div>
-                  <ul className={cn("space-y-1 text-body-sm", o.cancelled && "line-through")}>
-                    {o.items.map((i) => (
-                      <li
-                        key={i.id}
-                        className={cn(
-                          "flex justify-between gap-3",
-                          i.paidQuantity >= i.quantity && "text-fg-muted",
-                        )}
-                      >
-                        <span className="min-w-0">
-                          <span className="font-semibold">
-                            {i.quantity}× {i.name}
-                          </span>
-                          {i.paidQuantity > 0 ? (
-                            <Badge tone="success" className="ml-2 align-middle">
-                              <Check className="size-3" />
-                              {i.paidQuantity >= i.quantity
-                                ? "Pagato"
-                                : `${i.paidQuantity} di ${i.quantity} pagat${i.paidQuantity === 1 ? "o" : "i"}`}
-                            </Badge>
-                          ) : null}
-                          {i.variant ? <span className="text-fg-muted"> · {i.variant}</span> : null}
-                          {i.asStarter ? <span className="text-fg-muted"> · come antipasto</span> : null}
-                          {i.modifiers.map((m) => (
-                            <span
-                              key={`${m.name}-${m.removed}`}
-                              className={cn(
-                                "block text-caption",
-                                m.removed ? "text-danger" : "text-jade-600",
-                              )}
-                            >
-                              {m.removed
-                                ? `Senza ${m.name.toLowerCase()}`
-                                : `+ ${m.quantity > 1 ? `${m.quantity}× ` : ""}${m.name}`}
-                            </span>
-                          ))}
-                          {i.notes ? <span className="block text-caption">“{i.notes}”</span> : null}
-                        </span>
-                        <span className="shrink-0 tabular-nums">{formatEuro(i.lineTotalCents)}</span>
-                      </li>
-                    ))}
-                    {o.serviceFeeCents ? (
-                      <li className="flex justify-between gap-3 text-fg-muted">
-                        <span>Coperto</span>
-                        <span className="tabular-nums">{formatEuro(o.serviceFeeCents)}</span>
-                      </li>
-                    ) : null}
-                  </ul>
-                  {o.replaced ? (
-                    <p className="mt-2 text-caption text-fg-muted">Cambio: al posto di {o.replaced}</p>
-                  ) : null}
-                  {o.notes ? <p className="mt-2 text-caption text-fg-muted">Nota: {o.notes}</p> : null}
-                </li>
-              ))}
-            </ol>
+            <BillCard tab={tab} />
 
             {tab.payments.length ? (
               <section className="space-y-2">
@@ -454,7 +397,9 @@ function TabSheet({
                   {!closed ? (
                     <div className="flex items-baseline justify-between">
                       <span className="text-body font-bold">Da incassare</span>
-                      <span className="text-title-sm font-extrabold tabular-nums">{formatEuro(toCollect(tab))}</span>
+                      <span className="text-title-sm font-extrabold tabular-nums">
+                        {formatEuro(toCollect(tab))}
+                      </span>
                     </div>
                   ) : null}
                 </>
@@ -470,6 +415,138 @@ function TabSheet({
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** Every comanda of the bill in one card: what was ordered, added up, then when it was asked. */
+function BillCard({ tab }: { tab: TabDetailDTO }) {
+  const items = billItems(tab.orders);
+  const cover = tab.orders.filter((o) => !o.cancelled).reduce((s, o) => s + o.serviceFeeCents, 0);
+  return (
+    <section aria-label="Ordine" className="rounded-xl bg-surface p-4 ring-1 ring-line">
+      <ul className="space-y-1 text-body-sm">
+        {items.map((i) => (
+          <ItemLine key={i.ids[0]} item={i} />
+        ))}
+        {cover ? (
+          <li className="flex justify-between gap-3 text-fg-muted">
+            <span>Coperto</span>
+            <span className="tabular-nums">{formatEuro(cover)}</span>
+          </li>
+        ) : null}
+        {items.length === 0 ? (
+          <li className="text-fg-muted">Nessun prodotto: le comande sono annullate.</li>
+        ) : null}
+      </ul>
+      <ul className="mt-3 space-y-0.5 border-t border-line pt-2 text-caption text-fg-muted">
+        {tab.orders.map((o) => (
+          <li key={o.id} className={cn(o.cancelled && "opacity-60")}>
+            {o.sequence === 1 ? "Comanda" : `Aggiunta ${o.sequence - 1}`} #{o.number} ·{" "}
+            {clock.format(new Date(o.placedAt))}
+            {o.takenByName ? ` · ${o.takenByName}` : ""}
+            {o.cancelled ? " · annullata" : ""}
+            {o.replaced ? ` · cambio, al posto di ${o.replaced}` : ""}
+            {o.notes ? <span className="block text-fg">Nota: {o.notes}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** One line of the bill; with `prices`, also the price of one when there are more. */
+function ItemLine({ item: i, prices = false }: { item: BillItem; prices?: boolean }) {
+  return (
+    <li className={cn("flex justify-between gap-3", i.paidQuantity >= i.quantity && "text-fg-muted")}>
+      <span className="min-w-0">
+        <span className="font-semibold">
+          {i.quantity}× {i.name}
+        </span>
+        {i.paidQuantity > 0 ? (
+          <Badge tone="success" className="ml-2 align-middle">
+            <Check className="size-3" />
+            {i.paidQuantity >= i.quantity
+              ? "Pagato"
+              : `${i.paidQuantity} di ${i.quantity} pagat${i.paidQuantity === 1 ? "o" : "i"}`}
+          </Badge>
+        ) : null}
+        {i.variant ? <span className="text-fg-muted"> · {i.variant}</span> : null}
+        {i.asStarter ? <span className="text-fg-muted"> · come antipasto</span> : null}
+        {i.modifiers.map((m) => (
+          <span
+            key={`${m.name}-${m.removed}`}
+            className={cn("block text-caption", m.removed ? "text-danger" : "text-jade-600")}
+          >
+            {m.removed
+              ? `Senza ${m.name.toLowerCase()}`
+              : `+ ${m.quantity > 1 ? `${m.quantity}× ` : ""}${m.name}`}
+          </span>
+        ))}
+        {i.notes ? <span className="block text-caption">“{i.notes}”</span> : null}
+        {prices && i.quantity > 1 ? (
+          <span className="block text-caption text-fg-muted tabular-nums">
+            {formatEuro(i.unitPriceCents)} l&apos;uno
+          </span>
+        ) : null}
+      </span>
+      <span className="shrink-0 tabular-nums">{formatEuro(i.lineTotalCents)}</span>
+    </li>
+  );
+}
+
+/**
+ * "Comanda": the whole bill in one, as the bancone ticket prints it: under its headings (antipasti,
+ * pizze, bibite…), with the portions and the prices.
+ */
+function WholeComanda({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) {
+  const orders = tab.orders.filter((o) => !o.cancelled);
+  const sections = billSections(billItems(orders));
+  const cover = orders.reduce((s, o) => s + o.serviceFeeCents, 0);
+  const portions = sections.reduce((s, x) => s + x.quantity, 0);
+  return (
+    <div className="space-y-4">
+      <p className="text-body-sm text-fg-muted">
+        Tutta la comanda · {orders.length} {orders.length === 1 ? "comanda" : "comande"} · {portions}{" "}
+        {portions === 1 ? "pezzo" : "pezzi"}
+        {tab.kind === "TABLE" && tab.covers ? ` · ${tab.covers} coperti` : ""}
+      </p>
+      {sections.map((s) => (
+        <section key={s.name} aria-label={s.name} className="rounded-xl bg-surface p-4 ring-1 ring-line">
+          <h3 className="mb-2 flex items-baseline justify-between gap-3 border-b border-line pb-2">
+            <span className="font-brand text-body font-extrabold tracking-wide uppercase">{s.name}</span>
+            <span className="text-caption font-semibold text-fg-muted tabular-nums">
+              {s.quantity} {s.quantity === 1 ? "pezzo" : "pezzi"} · {formatEuro(s.totalCents)}
+            </span>
+          </h3>
+          <ul className="space-y-1.5 text-body-sm">
+            {s.items.map((i) => (
+              <ItemLine key={i.ids[0]} item={i} prices />
+            ))}
+          </ul>
+        </section>
+      ))}
+      <div className="space-y-1 border-t border-line pt-3">
+        {cover ? (
+          <div className="flex items-baseline justify-between text-body-sm text-fg-muted">
+            <span>Coperto{tab.covers ? ` · ${tab.covers}` : ""}</span>
+            <span className="tabular-nums">{formatEuro(cover)}</span>
+          </div>
+        ) : null}
+        <div className="flex items-baseline justify-between">
+          <span className="text-title-sm font-bold">Totale</span>
+          <span className="text-title font-extrabold tabular-nums">{formatEuro(tab.totalCents)}</span>
+        </div>
+        {tab.paidCents > 0 ? (
+          <div className="flex items-baseline justify-between text-body-sm text-fg-muted">
+            <span>Già pagato · da incassare {formatEuro(toCollect(tab))}</span>
+            <span className="tabular-nums">− {formatEuro(tab.paidCents)}</span>
+          </div>
+        ) : null}
+      </div>
+      <Button variant="ghost" onClick={onBack}>
+        Indietro
+      </Button>
+    </div>
   );
 }
 
@@ -671,7 +748,11 @@ function LinesPanel({
   const count = lines.reduce((s, l) => s + l.quantity, 0);
   const cents = items.reduce((s, i) => {
     const n = picked[i.id] ?? 0;
-    return n ? s + shareOf(i.lineTotalCents, i.quantity, i.paidQuantity + n) - shareOf(i.lineTotalCents, i.quantity, i.paidQuantity) : s;
+    return n
+      ? s +
+          shareOf(i.lineTotalCents, i.quantity, i.paidQuantity + n) -
+          shareOf(i.lineTotalCents, i.quantity, i.paidQuantity)
+      : s;
   }, 0);
   const names = items
     .filter((i) => picked[i.id])
@@ -945,7 +1026,9 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
                 onClick={() => toggle(o.id)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-xl p-3 text-left ring-1 transition-colors ring-inset",
-                  on ? "bg-surface ring-2 ring-ink-900 dark:ring-white" : "bg-surface ring-line hover:bg-surface-2",
+                  on
+                    ? "bg-surface ring-2 ring-ink-900 dark:ring-white"
+                    : "bg-surface ring-line hover:bg-surface-2",
                 )}
               >
                 <span
@@ -1008,8 +1091,8 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
             : !printerId
               ? "Scegli la stampante"
               : chosen.size === 1
-              ? "Ristampa la comanda"
-              : `Ristampa ${chosen.size} comande`}
+                ? "Ristampa la comanda"
+                : `Ristampa ${chosen.size} comande`}
         </Button>
       </div>
     </div>

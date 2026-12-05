@@ -387,6 +387,26 @@ export function duplicateLine(draft: Draft, key: string): Draft {
   return { ...draft, lines: [...draft.lines.slice(0, index + 1), copy, ...draft.lines.slice(index + 1)] };
 }
 
+/** The latest line of a dish in the comanda: the one "Modifica" on its menu row opens. */
+export function lastLineOf(draft: Pick<Draft, "lines">, productId: string): DraftLine | null {
+  for (let i = draft.lines.length - 1; i >= 0; i--)
+    if (draft.lines[i]!.productId === productId) return draft.lines[i]!;
+  return null;
+}
+
+/** "Elimina" on a menu row: one of that dish less, the latest added (its line shrinks or goes). */
+export function dropOne(draft: Draft, productId: string): Draft {
+  const last = lastLineOf(draft, productId);
+  if (!last) return draft;
+  return {
+    ...draft,
+    lines:
+      last.quantity > 1
+        ? draft.lines.map((l) => (l.key === last.key ? { ...l, quantity: l.quantity - 1 } : l))
+        : draft.lines.filter((l) => l.key !== last.key),
+  };
+}
+
 /** "1,50" / "1.5" / "2" → cents; null when it is not an amount. */
 export function parseEuro(text: string): number | null {
   const clean = text.trim().replace("€", "").replace(",", ".").trim();

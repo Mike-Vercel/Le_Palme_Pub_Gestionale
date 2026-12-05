@@ -15,7 +15,7 @@ import { audit } from "../../audit";
 import { db, type Prisma } from "../../db";
 import { AppError } from "../../errors";
 import { publish } from "../../realtime/bus";
-import { nudgeAgents, queueItemsRemoved, queueTabMoved, readReplaced } from "../printing/queue";
+import { nudgeAgents, queueTabMoved, readReplaced } from "../printing/queue";
 import { ticketItemInclude, toTicketItem } from "../printing/render";
 import { loadRestaurantConfig } from "../restaurant";
 import { runOrderCommand } from "./commands";
@@ -37,8 +37,8 @@ export const UNNAMED_TAKEAWAY = "Asporto";
 
 /** What tells whether a line is a meal (pizza, panino, hamburger). */
 const mealSelect = {
-  product: { select: { category: { select: { name: true, ticketSection: true } } } },
-  category: { select: { name: true, ticketSection: true } },
+  product: { select: { category: { select: { name: true, ticketSection: true, position: true } } } },
+  category: { select: { name: true, ticketSection: true, position: true } },
 } satisfies Prisma.OrderItemSelect;
 
 function isMeal(i: Prisma.OrderItemGetPayload<{ select: typeof mealSelect }>): boolean {
@@ -153,6 +153,7 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
                 name: true,
                 variantName: true,
                 notes: true,
+                unitPriceCents: true,
                 lineTotalCents: true,
                 paidQuantity: true,
                 asStarter: true,
@@ -206,6 +207,7 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
       totalCents: o.totalCents,
       items: o.items.map((i) => {
         const shown = shownLine(i.name, i.modifiers);
+        const category = i.product?.category ?? i.category;
         return {
           id: i.id,
           quantity: i.quantity,
@@ -213,9 +215,16 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
           variant: i.variantName,
           modifiers: shown.modifiers.map(({ name, quantity, removed }) => ({ name, quantity, removed })),
           notes: i.notes,
+          unitPriceCents: i.unitPriceCents,
           lineTotalCents: i.lineTotalCents,
           paidQuantity: i.paidQuantity,
           asStarter: i.asStarter,
+          // As the comanda prints it: "come antipasto" with the antipasti, at the top.
+          section: i.asStarter
+            ? { name: "ANTIPASTI", position: -1 }
+            : category
+              ? { name: category.ticketSection?.trim() || category.name, position: category.position }
+              : null,
         };
       }),
     })),
@@ -618,9 +627,9 @@ export async function undoTabPayment(tabId: string, paymentId: string, actor: Vi
 }
 
 /**
- * Lines taken off an open bill (a mistake, a change of mind). Paid ones cannot be. The stations that
- * already printed the comanda get a "TOLTO" ticket; a comanda left with nothing is cancelled instead
- * (its stations get "ORDINE ANNULLATO", the coperto moves to the next comanda).
+ * Lines taken off an open bill (a mistake, a change of mind). Paid ones cannot be. Nothing prints;
+ * a comanda left with nothing is cancelled (its tickets not printed yet are dropped, the coperto
+ * moves to the next comanda).
  */
 export async function removeTabLines(
   tabId: string,
@@ -628,7 +637,8 @@ export async function removeTabLines(
   actor: Viewer,
 ): Promise<TabDetailDTO> {
   const config = await loadRestaurantConfig();
-  const { agentIds, cancel } = await db.$transaction(async (tx) => {
+  // "Togli" prints nothing (the owner's choice): no "TOLTO", no "ORDINE ANNULLATO".
+  const cancel = await db.$transaction(async (tx) => {
     await lockOpenTab(tx, tabId);
     const { sources, log } = await takeTabLines(
       tx,
@@ -637,34 +647,27 @@ export async function removeTabLines(
       config.deliveryFeeVatRateBps,
       "togliere",
     );
-    const agents = new Set<string>();
-    for (const s of sources) {
-      // A comanda left with nothing is cancelled as a whole (after this transaction): its stations
-      // get "ORDINE ANNULLATO"; those set not to print cancellations get "TOLTO" anyway.
-      const queued = await queueItemsRemoved(
-        tx,
-        s.orderId,
-        s.removed,
-        s.present,
-        s.emptied ? { onlyWithoutCancellations: true } : {},
-      );
-      for (const a of queued) agents.add(a);
-    }
     // The last pizza taken off: the drinks are no longer "servito".
     await repriceTab(tx, tabId);
     await audit(
       { actor, action: "tab.lines_removed", entityType: "Tab", entityId: tabId, after: { lines: log } },
       tx,
     );
-    return { agentIds: [...agents], cancel: sources.filter((s) => s.emptied).map((s) => s.orderId) };
+    return sources.filter((s) => s.emptied).map((s) => s.orderId);
   });
+  // A comanda left with nothing is cancelled as a whole.
   for (const orderId of cancel)
     await runOrderCommand(
       orderId,
       { type: "CANCEL", reason: "Tolto dal conto" },
-      { actor: "staff", userId: actor.userId, role: actor.role, note: "Tolto tutto dal conto" },
+      {
+        actor: "staff",
+        userId: actor.userId,
+        role: actor.role,
+        note: "Tolto tutto dal conto",
+        noTickets: true,
+      },
     );
-  await nudgeAgents(agentIds);
   await announce(tabId);
   return getTab(tabId);
 }
@@ -676,6 +679,8 @@ export interface TakenLines {
   removed: TicketItem[];
   /** Its sections before the change (antipasti at the pizzeria only with pizzas). */
   present: Set<string>;
+  /** What is left of it ("Cambia" prints it with the new dishes); nothing once handed over. */
+  kept: TicketItem[];
   /** Nothing left of it and not handed over yet: the caller cancels it as a whole. */
   emptied: boolean;
 }
@@ -721,9 +726,7 @@ export async function takeTabLines(
       displayNumber: true,
       deliveredAt: true,
       serviceFeeCents: true,
-      items: {
-        select: { id: true, quantity: true, product: { select: { categoryId: true } }, categoryId: true },
-      },
+      items: { orderBy: { position: "asc" }, include: ticketItemInclude },
     },
   });
   const sources: TakenLines[] = [];
@@ -738,6 +741,12 @@ export async function takeTabLines(
       number: order.displayNumber,
       removed: mine.map((i) => toTicketItem(i, take.get(i.id)!)),
       present: new Set(order.items.flatMap((i) => [i.product?.categoryId ?? i.categoryId ?? ""])),
+      kept: order.deliveredAt
+        ? []
+        : order.items.flatMap((i) => {
+            const left = i.quantity - (take.get(i.id) ?? 0);
+            return left > 0 ? [toTicketItem(i, left)] : [];
+          }),
       emptied,
     });
     if (emptied) continue;

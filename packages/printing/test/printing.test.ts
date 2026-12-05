@@ -404,10 +404,19 @@ describe("comanda del pub (tavolo e asporto)", () => {
     const margherita = { ...table.items[0]!, quantity: 1, modifiers: [], notes: null };
     const change = { ...table, number: "LP-0013", sequence: 2, items: [diavola] };
     const text = renderText(
-      orderTicket(change, { ...ctx, showPrices: false, replaced: { from: ["LP-0012"], items: [margherita] } })!,
+      orderTicket(change, {
+        ...ctx,
+        showPrices: false,
+        replaced: { from: ["LP-0012"], items: [margherita] },
+      })!,
       opts,
     );
-    for (const part of ["C A M B I O", "N O N   F A R E   P I Ù", "(comanda #LP-0012)", "F A I   I N V E C E"])
+    for (const part of [
+      "C A M B I O",
+      "N O N   F A R E   P I Ù",
+      "(comanda #LP-0012)",
+      "F A I   I N V E C E",
+    ])
       expect(text).toContain(part);
     expect(text).not.toContain("AGGIUNTA");
     // What not to make comes first, then the new dish.
@@ -418,6 +427,46 @@ describe("comanda del pub (tavolo e asporto)", () => {
     const plain = renderText(orderTicket(change, { ...ctx, showPrices: false, replaced: null })!, opts);
     expect(plain).not.toContain("N O N   F A R E");
     expect(plain).toContain("AGGIUNTA");
+  });
+
+  it("cambio: stampa tutto l'ordine corretto, al posto della comanda vecchia", () => {
+    const margherita = { ...table.items[0]!, quantity: 1, modifiers: [], notes: null };
+    const capricciosa = { ...margherita, name: "Capricciosa", lineTotalCents: 800, unitPriceCents: 800 };
+    const beer = table.items[1]!;
+    const diavola = { ...margherita, name: "Diavola", lineTotalCents: 700, unitPriceCents: 700 };
+    const change = { ...table, number: "LP-0013", sequence: 2, items: [diavola] };
+    const replaced = { from: ["LP-0012"], items: [margherita], kept: [capricciosa, beer] };
+    const pizzeria = renderText(
+      orderTicket(change, { ...ctx, showPrices: false, categoryIds: ["cat-pizze"], replaced })!,
+      opts,
+    );
+    for (const part of [
+      "C A M B I O",
+      "N O N   F A R E   P I Ù",
+      "O R D I N E   C O R R E T T O",
+      "Fai questo al posto della comanda #LP-0012",
+      "C a p r i c c i o s a",
+      "D i a v o l a",
+      "> >   N U O V O",
+    ])
+      expect(pizzeria).toContain(part);
+    expect(pizzeria).not.toContain("F A I   I N V E C E");
+    // Only what this station makes: the beer is at the bar.
+    expect(pizzeria).not.toContain("M o r e t t i");
+    expect(pizzeria).toContain("Articoli: 2");
+    // The margherita only under "NON FARE PIÙ", before the corrected order.
+    const corrected = pizzeria.slice(pizzeria.indexOf("O R D I N E   C O R R E T T O"));
+    expect(corrected).not.toContain("M a r g h e r i t a");
+    // Only the new dish is marked.
+    expect(corrected.indexOf("> >   N U O V O")).toBeGreaterThan(corrected.indexOf("D i a v o l a"));
+    expect(corrected.split("N U O V O").length - 1).toBe(1);
+
+    // The bancone: everything, with the total of the corrected order.
+    const bar = renderText(orderTicket(change, { ...ctx, showPrices: true, replaced })!, opts);
+    expect(bar).toContain("Moretti");
+    expect(bar).toMatch(/TOTALE ORDINE CORRETTO +\d/);
+    const total = capricciosa.lineTotalCents + beer.lineTotalCents + diavola.lineTotalCents;
+    expect(bar).toContain(`${(total / 100).toFixed(2).replace(".", ",")} €`);
   });
 
   it("antipasti in pizzeria solo insieme alle pizze", () => {
@@ -636,7 +685,12 @@ describe("chiusura di giornata", () => {
           { name: "Diavola", quantity: 8, totalCents: 8400 },
         ],
       },
-      { name: "BIRRE", quantity: 12, totalCents: 6000, products: [{ name: "Moretti 66cl", quantity: 12, totalCents: 6000 }] },
+      {
+        name: "BIRRE",
+        quantity: 12,
+        totalCents: 6000,
+        products: [{ name: "Moretti 66cl", quantity: 12, totalCents: 6000 }],
+      },
     ],
     cancelled: { comande: 1, totalCents: 800 },
     payments: { bills: 8, cashCents: 25000, cardCents: 12250, totalCents: 37250 },
@@ -646,11 +700,15 @@ describe("chiusura di giornata", () => {
 
   it("conta comande e prodotti per titolo, venduto e incassato", () => {
     const text = renderText(
-      dayCloseTicket(report, { number: 12, closedByName: "Michael" }, {
-        restaurantName: "Le Palme Pub",
-        timeZone: "Europe/Rome",
-        printedAt: new Date("2026-12-05T00:40:00Z"),
-      }),
+      dayCloseTicket(
+        report,
+        { number: 12, closedByName: "Michael" },
+        {
+          restaurantName: "Le Palme Pub",
+          timeZone: "Europe/Rome",
+          printedAt: new Date("2026-12-05T00:40:00Z"),
+        },
+      ),
       opts,
     );
     expect(text).toContain("Chiusura n. 12");
@@ -669,9 +727,17 @@ describe("chiusura di giornata", () => {
   it("chiusura automatica e conti chiusi senza pagamento", () => {
     const text = renderText(
       dayCloseTicket(
-        { ...report, unrecorded: { count: 1, totalCents: 4000, labels: ["Sala 1 · Tavolo 5"] }, stillOpen: { count: 0, totalCents: 0, labels: [] } },
+        {
+          ...report,
+          unrecorded: { count: 1, totalCents: 4000, labels: ["Sala 1 · Tavolo 5"] },
+          stillOpen: { count: 0, totalCents: 0, labels: [] },
+        },
         { number: 13, closedByName: "Chiusura automatica", automatic: true, reprint: true },
-        { restaurantName: "Le Palme Pub", timeZone: "Europe/Rome", printedAt: new Date("2026-12-05T05:00:00Z") },
+        {
+          restaurantName: "Le Palme Pub",
+          timeZone: "Europe/Rome",
+          printedAt: new Date("2026-12-05T05:00:00Z"),
+        },
       ),
       opts,
     );

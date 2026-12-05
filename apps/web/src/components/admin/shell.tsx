@@ -539,7 +539,7 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
         </div>
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-center gap-3 border-b border-line bg-canvas/90 px-4 pt-safe backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-center gap-3 border-b border-line bg-white px-4 pt-safe lg:hidden">
         <Link href="/admin" className="py-2" aria-label="Gestionale Le Palme">
           <Logo className="block h-9 text-fg" />
         </Link>

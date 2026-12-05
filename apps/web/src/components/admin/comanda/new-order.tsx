@@ -48,6 +48,7 @@ import {
   addFreeLine,
   addProduct,
   baseCents,
+  dropOne,
   duplicateLine,
   emptyDraft,
   euroInput,
@@ -55,6 +56,7 @@ import {
   hasMeal,
   indexProducts,
   isPizzaSection,
+  lastLineOf,
   lineKind,
   lineName,
   menuCents,
@@ -318,13 +320,15 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     // Otherwise it is in the comanda already; the waiter says whether something goes on top.
     else setAsking({ key, name: product.name });
   };
-  /** "Ci sono aggiunte?" → Sì: the one just added gets its own line (the others stay as they are). */
-  const additionsForLast = (key: string) => {
-    setAsking(null);
+  /**
+   * The dish just added, on a line of its own: it may have joined the same dish already in the
+   * comanda, and what is asked now is about this one only (the others stay as they are).
+   */
+  const ownLine = (key: string): string | null => {
     const d = draftFrom(readDraftRaw(), base);
     const line = d.lines.find((l) => l.key === key);
-    if (!line) return;
-    if (line.quantity === 1) return setAdding(key);
+    if (!line) return null;
+    if (line.quantity === 1) return key;
     const split = duplicateLine(d, key);
     const copy = split.lines[split.lines.findIndex((l) => l.key === key) + 1]!;
     writeDraft(
@@ -333,8 +337,24 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
         lines: split.lines.map((l) => (l.key === key ? { ...l, quantity: l.quantity - 1 } : l)),
       }),
     );
-    setAdding(copy.key);
+    return copy.key;
   };
+  /** "Aggiunte" for the one just added. */
+  const additionsForLast = (key: string) => {
+    setAsking(null);
+    const own = ownLine(key);
+    if (own) setAdding(own);
+  };
+  /** "Come antipasto", "senza …" for the one just added. */
+  const changeAsked = (patch: (line: DraftLine) => Partial<DraftLine>) => {
+    if (!asking) return;
+    const own = ownLine(asking.key);
+    if (!own) return;
+    if (own !== asking.key) setAsking({ ...asking, key: own });
+    setDraft((d) => ({ ...d, lines: d.lines.map((l) => (l.key === own ? { ...l, ...patch(l) } : l)) }));
+  };
+  const askedLine = asking ? (draft.lines.find((l) => l.key === asking.key) ?? null) : null;
+  const askedProduct = askedLine ? productOf(products, askedLine) : undefined;
 
   const editingLine = draft.lines.find((l) => l.key === editing) ?? null;
   const addWritten = (free: Parameters<typeof addFreeLine>[1]) => {
@@ -424,6 +444,15 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
             menu={menu}
             draft={draft}
             onAdd={add}
+            onEdit={(productId) => {
+              const line = lastLineOf(draft, productId);
+              if (line) setEditing(line.key);
+            }}
+            onRemove={(product) => {
+              haptics.tap();
+              setDraft((d) => dropOne(d, product.id));
+              toast(`Tolta 1× ${product.name}`, { id: "added", duration: 2200 });
+            }}
             onWrite={(name, categoryId, save) => setWriting({ name, categoryId, save })}
           />
         </div>
@@ -494,22 +523,17 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
         />
       ) : null}
 
-      <Dialog
-        open={asking !== null}
-        onOpenChange={(open) => !open && setAsking(null)}
-        title="Ci sono aggiunte?"
-        description={asking ? `${asking.name} è in comanda` : undefined}
-        size="sm"
-      >
-        <div className="grid grid-cols-2 gap-3 px-5 pb-[calc(var(--safe-bottom)+20px)] sm:px-6 sm:pb-6">
-          <Button size="xl" variant="secondary" onClick={() => setAsking(null)} autoFocus>
-            No
-          </Button>
-          <Button size="xl" variant="dark" onClick={() => asking && additionsForLast(asking.key)}>
-            <PlusCircle className="size-5" /> Sì
-          </Button>
-        </div>
-      </Dialog>
+      {asking && askedLine ? (
+        <AfterAdd
+          name={asking.name}
+          line={askedLine}
+          product={askedProduct}
+          pizza={isPizza(menu.categories, askedProduct)}
+          onChange={changeAsked}
+          onAdditions={() => additionsForLast(asking.key)}
+          onClose={() => setAsking(null)}
+        />
+      ) : null}
 
       {addingLine ? (
         <AdditionsDialog
@@ -517,6 +541,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           line={addingLine}
           product={productOf(products, addingLine)}
           products={products}
+          toppings={isPizza(menu.categories, productOf(products, addingLine)) ? menu.pizzaExtras : null}
           setDraft={setDraft}
           onClose={() => setAdding(null)}
         />
@@ -801,11 +826,16 @@ function MenuBrowser({
   menu,
   draft,
   onAdd,
+  onEdit,
+  onRemove,
   onWrite,
 }: {
   menu: StaffMenuDTO;
   draft: Draft;
   onAdd: (p: StaffMenuProductDTO) => void;
+  /** A dish already in the comanda, swiped on its menu row: change the latest one, or take one off. */
+  onEdit: (productId: string) => void;
+  onRemove: (p: StaffMenuProductDTO) => void;
   /**
    * Something not on the menu (what was searched, the section on screen): written by hand for this
    * comanda, or added to the menu (`save`).
@@ -899,9 +929,34 @@ function MenuBrowser({
     window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
   };
 
-  const row = (p: StaffMenuProductDTO) => (
-    <ProductRow key={p.id} product={p} count={inComanda.get(p.id) ?? 0} onAdd={onAdd} />
-  );
+  const row = (p: StaffMenuProductDTO) => {
+    const count = inComanda.get(p.id) ?? 0;
+    const item = <ProductRow product={p} count={count} onAdd={onAdd} />;
+    if (!count) return <li key={p.id}>{item}</li>;
+    // In the comanda already: swiped left (or held) it offers "Modifica" and "Elimina".
+    return (
+      <Swipe
+        key={p.id}
+        actions={[
+          {
+            label: "Modifica",
+            icon: <Pencil className="size-5" />,
+            className: "bg-ink-900 text-white dark:bg-white dark:text-ink-900",
+            onClick: () => onEdit(p.id),
+          },
+          {
+            label: "Elimina",
+            icon: <Trash2 className="size-5" />,
+            className: "bg-danger text-white",
+            onClick: () => onRemove(p),
+          },
+        ]}
+        surface="bg-surface"
+      >
+        {item}
+      </Swipe>
+    );
+  };
 
   return (
     // While typing the menu gives way to the results: the page must not shift to follow what went
@@ -1000,43 +1055,41 @@ function ProductRow({
   onAdd: (p: StaffMenuProductDTO) => void;
 }) {
   return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onAdd(p)}
-        disabled={!p.isAvailable}
-        className="flex w-full tap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate text-body font-semibold">{p.name}</span>
-            {!p.isAvailable ? (
-              <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-caption font-semibold text-fg-muted">
-                Esaurito
-              </span>
-            ) : null}
-          </span>
-          {p.ingredients.length || p.variants.length ? (
-            <span className="mt-0.5 line-clamp-2 text-caption text-fg-muted">
-              {p.variants.length ? p.variants.map((v) => v.name).join(" · ") : p.ingredients.join(", ")}
+    <button
+      type="button"
+      onClick={() => onAdd(p)}
+      disabled={!p.isAvailable}
+      className="flex w-full tap items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate text-body font-semibold">{p.name}</span>
+          {!p.isAvailable ? (
+            <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-caption font-semibold text-fg-muted">
+              Esaurito
             </span>
           ) : null}
         </span>
-        <span className="shrink-0 text-body-sm font-semibold tabular-nums">
-          {p.variants.length ? "da " : ""}
-          {formatEuro(p.variants.length ? Math.min(...p.variants.map((v) => v.priceCents)) : p.priceCents)}
-        </span>
-        <span
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-full text-body-sm font-bold tabular-nums",
-            count ? "bg-ink-900 text-white dark:bg-white dark:text-ink-900" : "bg-surface-3 text-fg",
-          )}
-          aria-label={count ? `${count} in comanda` : "Aggiungi"}
-        >
-          {count || <Plus className="size-4.5" />}
-        </span>
-      </button>
-    </li>
+        {p.ingredients.length || p.variants.length ? (
+          <span className="mt-0.5 line-clamp-2 text-caption text-fg-muted">
+            {p.variants.length ? p.variants.map((v) => v.name).join(" · ") : p.ingredients.join(", ")}
+          </span>
+        ) : null}
+      </span>
+      <span className="shrink-0 text-body-sm font-semibold tabular-nums">
+        {p.variants.length ? "da " : ""}
+        {formatEuro(p.variants.length ? Math.min(...p.variants.map((v) => v.priceCents)) : p.priceCents)}
+      </span>
+      <span
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-full text-body-sm font-bold tabular-nums",
+          count ? "bg-ink-900 text-white dark:bg-white dark:text-ink-900" : "bg-surface-3 text-fg",
+        )}
+        aria-label={count ? `${count} in comanda` : "Aggiungi"}
+      >
+        {count || <Plus className="size-4.5" />}
+      </span>
+    </button>
   );
 }
 
@@ -1274,10 +1327,143 @@ function ComandaPanel({
 
 type MenuCategory = StaffMenuDTO["categories"][number];
 
+/** A pizza (its section prints as PIZZE): familiare, half and half, "come antipasto". */
+function isPizza(categories: MenuCategory[], product: StaffMenuProductDTO | undefined): boolean {
+  return (
+    !!product &&
+    product.variants.length === 0 &&
+    categories.some((c) => isPizzaSection(c) && c.products.some((p) => p.id === product.id))
+  );
+}
+
+/** "Pomodoro" ↔ "Senza pomodoro": an ingredient left out, on or off. */
+function RemoveChip({
+  ingredient,
+  off,
+  onToggle,
+}: {
+  ingredient: string;
+  off: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={off}
+      onClick={onToggle}
+      className={cn(
+        "inline-flex h-9 tap items-center gap-1.5 rounded-full px-3.5 text-body-sm font-semibold ring-1 transition-colors",
+        off ? "bg-danger-soft text-danger ring-danger/40" : "bg-surface text-fg ring-line hover:bg-surface-2",
+      )}
+    >
+      {off ? <X className="size-3.5" /> : null}
+      {off ? `Senza ${ingredient.toLowerCase()}` : ingredient}
+    </button>
+  );
+}
+
+/**
+ * Just added to the comanda, one question about the dish: a pizza "è come antipasto?", what to
+ * leave out ("Biancaneve senza mozzarella"), and "Aggiunte" (their own list). "No" when nothing
+ * changes, on the left as always.
+ */
+function AfterAdd({
+  name,
+  line,
+  product,
+  pizza,
+  onChange,
+  onAdditions,
+  onClose,
+}: {
+  name: string;
+  line: DraftLine;
+  product: StaffMenuProductDTO | undefined;
+  pizza: boolean;
+  onChange: (patch: (line: DraftLine) => Partial<DraftLine>) => void;
+  onAdditions: () => void;
+  onClose: () => void;
+}) {
+  const ingredients = product?.ingredients ?? [];
+  const changed = !!line.asStarter || line.removed.length > 0;
+  const toggle = (ingredient: string) =>
+    onChange((l) => ({
+      removed: l.removed.includes(ingredient)
+        ? l.removed.filter((r) => r !== ingredient)
+        : [...l.removed, ingredient],
+    }));
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={pizza || ingredients.length ? "Aggiunte o da togliere?" : "Ci sono aggiunte?"}
+      description={`${name} è in comanda`}
+      size="sm"
+    >
+      <div className="space-y-5 px-5 pb-[calc(var(--safe-bottom)+20px)] sm:px-6 sm:pb-6">
+        {pizza ? (
+          <div>
+            <p className="mb-2 text-body-sm font-semibold">È come antipasto?</p>
+            <div className="flex flex-wrap gap-2">
+              <Chip
+                tone="ink"
+                selected={!line.asStarter}
+                onClick={() => onChange(() => ({ asStarter: false }))}
+              >
+                No, con le pizze
+              </Chip>
+              <Chip
+                tone="ink"
+                selected={!!line.asStarter}
+                onClick={() => {
+                  haptics.select();
+                  onChange(() => ({ asStarter: true }));
+                }}
+              >
+                Sì, come antipasto
+              </Chip>
+            </div>
+          </div>
+        ) : null}
+        {ingredients.length ? (
+          <div>
+            <p className="mb-2 text-body-sm font-semibold">
+              Togli <span className="font-normal text-fg-muted">· tocca per «senza»</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {ingredients.map((ingredient) => (
+                <RemoveChip
+                  key={ingredient}
+                  ingredient={ingredient}
+                  off={line.removed.includes(ingredient)}
+                  onToggle={() => toggle(ingredient)}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <div className="grid grid-cols-2 gap-3">
+          <Button size="xl" variant="secondary" onClick={onClose} autoFocus>
+            {changed ? "Fatto" : "No"}
+          </Button>
+          <Button size="xl" variant="dark" onClick={onAdditions}>
+            <PlusCircle className="size-5" /> Aggiunte
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 /** A new takeaway, once its pizzas are in: who collects it, when, and their number. */
 function PickupFields({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) {
   return (
-    <section aria-label="Chi ritira" className="space-y-3 rounded-xl bg-canvas p-4 ring-1 ring-line">
+    // Black, white writing: it stands apart from the lines above (the owner's choice).
+    <section
+      aria-label="Chi ritira"
+      data-theme="dark"
+      className="space-y-3 rounded-xl bg-ink-900 p-4 text-white"
+    >
       <h3 className="text-body font-bold">Chi ritira</h3>
       <Field label="Nome e cognome" optional>
         {(field) => (
@@ -1293,7 +1479,8 @@ function PickupFields({ draft, setDraft }: { draft: Draft; setDraft: SetDraft })
           />
         )}
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      {/* One under the other on phones: the time field is wide there and would run into the phone. */}
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Ritiro alle" hint="Vuoto = appena pronto">
           {(field) => (
             <Input
@@ -1350,7 +1537,6 @@ function categoryOfLine(
 
 /** Width of each action uncovered by a swipe ("Aggiunte", "Modifica"). */
 const SWIPE_ACTION_PX = 92;
-const SWIPE_OPEN_PX = SWIPE_ACTION_PX * 2;
 const LONG_PRESS_MS = 450;
 
 /**
@@ -1366,6 +1552,55 @@ function SwipeToEdit({
   onEdit: () => void;
   onAdditions: () => void;
 }) {
+  return (
+    <Swipe
+      className="rounded-xl ring-1 ring-line"
+      surface="bg-canvas p-3"
+      actions={[
+        {
+          label: "Aggiunte",
+          icon: <PlusCircle className="size-5" />,
+          className: "bg-jade-600 text-white",
+          onClick: onAdditions,
+        },
+        {
+          label: "Modifica",
+          icon: <Pencil className="size-5" />,
+          className: "bg-ink-900 text-white dark:bg-white dark:text-ink-900",
+          onClick: onEdit,
+        },
+      ]}
+    >
+      {children}
+    </Swipe>
+  );
+}
+
+interface SwipeAction {
+  label: string;
+  icon: ReactNode;
+  className: string;
+  onClick: () => void;
+}
+
+/**
+ * A row that slides left under the finger (or the mouse), or opens with a long press, to uncover
+ * its actions, as in WhatsApp or Telegram. A tap on a row left open closes it.
+ */
+function Swipe({
+  children,
+  actions,
+  className,
+  surface,
+}: {
+  children: ReactNode;
+  actions: SwipeAction[];
+  /** The row's frame. */
+  className?: string;
+  /** The sliding part: its background (and padding). */
+  surface: string;
+}) {
+  const openPx = SWIPE_ACTION_PX * actions.length;
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const gesture = useRef<{
@@ -1391,12 +1626,7 @@ function SwipeToEdit({
   };
 
   return (
-    <li
-      className={cn(
-        "relative overflow-hidden rounded-xl ring-1 ring-line",
-        open || dragging ? "bg-ink-900" : "bg-canvas",
-      )}
-    >
+    <li className={cn("relative overflow-hidden", open || dragging ? "bg-ink-900" : null, className)}>
       <div
         className={cn(
           "absolute inset-y-0 right-0 flex transition-[visibility]",
@@ -1404,28 +1634,26 @@ function SwipeToEdit({
         )}
         aria-hidden={!open}
       >
-        <button
-          type="button"
-          tabIndex={open ? 0 : -1}
-          onClick={act(onAdditions)}
-          className="flex flex-col items-center justify-center gap-1 bg-jade-600 text-body-sm font-bold text-white"
-          style={{ width: SWIPE_ACTION_PX }}
-        >
-          <PlusCircle className="size-5" /> Aggiunte
-        </button>
-        <button
-          type="button"
-          tabIndex={open ? 0 : -1}
-          onClick={act(onEdit)}
-          className="flex flex-col items-center justify-center gap-1 bg-ink-900 text-body-sm font-bold text-white dark:bg-white dark:text-ink-900"
-          style={{ width: SWIPE_ACTION_PX }}
-        >
-          <Pencil className="size-5" /> Modifica
-        </button>
+        {actions.map((a) => (
+          <button
+            key={a.label}
+            type="button"
+            tabIndex={open ? 0 : -1}
+            onClick={act(a.onClick)}
+            className={cn(
+              "flex flex-col items-center justify-center gap-1 text-body-sm font-bold",
+              a.className,
+            )}
+            style={{ width: SWIPE_ACTION_PX }}
+          >
+            {a.icon} {a.label}
+          </button>
+        ))}
       </div>
       <div
         className={cn(
-          "relative touch-pan-y bg-canvas p-3 select-none [-webkit-touch-callout:none]",
+          "relative touch-pan-y select-none [-webkit-touch-callout:none]",
+          surface,
           !dragging && "transition-transform duration-200 ease-out",
         )}
         style={{ transform: `translateX(${offset}px)` }}
@@ -1440,7 +1668,7 @@ function SwipeToEdit({
               gesture.current = null;
               swallowClick.current = true;
               haptics.select();
-              setOffset(-SWIPE_OPEN_PX);
+              setOffset(-openPx);
             }
           }, LONG_PRESS_MS);
         }}
@@ -1459,7 +1687,7 @@ function SwipeToEdit({
           }
           if (!g.horizontal) return;
           swallowClick.current = true;
-          setOffset(Math.max(-SWIPE_OPEN_PX - 24, Math.min(0, g.from + dx)));
+          setOffset(Math.max(-openPx - 24, Math.min(0, g.from + dx)));
         }}
         onPointerUp={(e) => {
           stopPress();
@@ -1467,7 +1695,7 @@ function SwipeToEdit({
           gesture.current = null;
           setDragging(false);
           if (!g?.horizontal) return;
-          const next = g.from + (e.clientX - g.x) < -SWIPE_OPEN_PX / 3 ? -SWIPE_OPEN_PX : 0;
+          const next = g.from + (e.clientX - g.x) < -openPx / 3 ? -openPx : 0;
           if (next !== 0 && g.from === 0) haptics.select();
           setOffset(next);
         }}
@@ -1475,7 +1703,7 @@ function SwipeToEdit({
           stopPress();
           gesture.current = null;
           setDragging(false);
-          setOffset((o) => (o < -SWIPE_OPEN_PX / 3 ? -SWIPE_OPEN_PX : 0));
+          setOffset((o) => (o < -openPx / 3 ? -openPx : 0));
         }}
         onClickCapture={(e) => {
           if (swallowClick.current) {
@@ -1952,7 +2180,9 @@ function LineEditor({
             <p className="truncate text-caption text-fg-muted">
               {line.extras.length
                 ? `${line.extras.map((e) => `+${e.name}`).join(", ")} · +${formatEuro(extrasCents)}`
-                : "Disaronno nello spritz, mozzarella in più…"}
+                : isPizza(categories, product)
+                  ? "Salame piccante, bufala, rucola…"
+                  : "Disaronno nello spritz, mozzarella in più…"}
             </p>
           </div>
           <Button size="sm" variant="secondary" onClick={onAdditions}>
@@ -2196,21 +2426,28 @@ function AdditionsDialog({
   line,
   product,
   products,
+  toppings,
   setDraft,
   onClose,
 }: {
   line: DraftLine;
   product: StaffMenuProductDTO | undefined;
   products: ProductIndex;
+  /** A pizza: the salumi and the rest that go on top, instead of the bar's optional additions. */
+  toppings: StaffMenuDTO["pizzaExtras"] | null;
   setDraft: SetDraft;
   onClose: () => void;
 }) {
   const [extras, setExtras] = useState<DraftExtra[]>(line.extras);
   const [name, setName] = useState("");
   const [price, setPrice] = useState(euroInput(DEFAULT_EXTRA_CENTS));
-  const groups = product?.options ?? [];
-  const doubles = (product?.ingredients ?? []).filter(
-    (i) => !groups.some((g) => g.options.some((o) => o.name.toLowerCase() === i.toLowerCase())),
+  // On a pizza only its own choices ("Rosso o Bianco", the filling) stay: no Disaronno or vodka.
+  const groups = (product?.options ?? []).filter((g) => !toppings || g.minSelect > 0);
+  const inGroups = (n: string) =>
+    groups.some((g) => g.options.some((o) => o.name.toLowerCase() === n.toLowerCase()));
+  const doubles = (product?.ingredients ?? []).filter((i) => !inGroups(i));
+  const onTop = (toppings ?? []).filter(
+    (t) => !inGroups(t.name) && !doubles.some((i) => i.toLowerCase() === t.name.toLowerCase()),
   );
   const has = (n: string) => extras.some((e) => e.name.toLowerCase() === n.toLowerCase());
   const extrasCents = extras.reduce((t, e) => t + e.priceCents * e.quantity, 0);
@@ -2318,6 +2555,36 @@ function AdditionsDialog({
           </div>
         ) : null}
 
+        {onTop.length ? (
+          <div>
+            <p className="mb-2 text-body-sm font-semibold">
+              Sulla pizza{" "}
+              <span className="font-normal text-fg-muted">
+                · senza prezzo segnato vale quello scritto sotto
+              </span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {onTop.map((t) => {
+                const on = has(t.name);
+                return (
+                  <Chip
+                    tone="ink"
+                    key={t.name}
+                    selected={on}
+                    onClick={() => toggle(t.name, t.priceCents ?? parseEuro(price) ?? DEFAULT_EXTRA_CENTS)}
+                  >
+                    {on ? null : <Plus className="size-3.5" />}
+                    {t.name}
+                    {t.priceCents ? (
+                      <span className="text-caption font-normal opacity-80">+{formatEuro(t.priceCents)}</span>
+                    ) : null}
+                  </Chip>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
         <div>
           <p className="mb-2 text-body-sm font-semibold">
             Altro <span className="font-normal text-fg-muted">· scrivi cosa e quanto costa</span>
@@ -2336,7 +2603,7 @@ function AdditionsDialog({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Es. Disaronno, Panna"
+              placeholder={toppings ? "Es. Nduja, Patatine" : "Es. Disaronno, Panna"}
               maxLength={60}
               className="min-w-0 flex-1"
               aria-label="Cosa aggiungere"

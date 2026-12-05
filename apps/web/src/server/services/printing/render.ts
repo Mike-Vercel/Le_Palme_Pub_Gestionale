@@ -233,10 +233,16 @@ export async function ticketFor(
     }
     return removedTicket(ticket, removed, { ...ctx, categoryIds: null });
   }
-  // "Cambia": what this station made of the lines replaced, if it had printed them.
+  // "Cambia": what this station made of the lines replaced, if it had printed them, and the whole
+  // corrected order in place of the comande it had printed.
   const change = readReplaced(order.replaced);
-  const mine = change?.stations.find((s) => s.printerId === printer.id)?.items ?? [];
-  return orderTicket(ticket, { ...ctx, replaced: mine.length ? { from: change!.from, items: mine } : null });
+  const mine = change?.stations.find((s) => s.printerId === printer.id);
+  return orderTicket(ticket, {
+    ...ctx,
+    replaced: mine?.items.length
+      ? { from: mine.from ?? change!.from, items: mine.items, kept: mine.kept ?? null }
+      : null,
+  });
 }
 
 /** Printer bytes (base64) for a job, or null when there is nothing to print on that printer. */

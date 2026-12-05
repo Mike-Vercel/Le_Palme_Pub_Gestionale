@@ -31,6 +31,8 @@ export interface TicketItem {
    * Without it the items print as one list.
    */
   section?: { name: string; position: number } | null;
+  /** On a comanda corrected by a "Cambia": the dish put in place of another, marked "NUOVO". */
+  isNew?: boolean;
 }
 
 export interface TicketOrder {
@@ -95,8 +97,11 @@ export interface TicketContext {
   /**
    * "Cambia": the comanda takes the place of these lines of earlier comande (`from`), the ones this
    * station makes. Printed first, as "NON FARE PIÙ".
+   * `kept`: what is left of those comande. With it the ticket prints the whole corrected order
+   * ("ORDINE CORRETTO": what is left and this comanda's dishes, marked "NUOVO"), in place of the
+   * comande `from`. Without it (tickets queued before) only this comanda's dishes, as "FAI INVECE".
    */
-  replaced?: { from: string[]; items: TicketItem[] } | null;
+  replaced?: { from: string[]; items: TicketItem[]; kept?: TicketItem[] | null } | null;
 }
 
 export function euro(cents: number): string {
@@ -160,7 +165,13 @@ export function itemsFor(
 ): TicketItem[] {
   if (!categoryIds || categoryIds.length === 0) return order.items;
   const set = new Set(categoryIds);
-  if (sidesApply(sides, order.items.map((i) => i.categoryId))) for (const c of sides!.categoryIds) set.add(c);
+  if (
+    sidesApply(
+      sides,
+      order.items.map((i) => i.categoryId),
+    )
+  )
+    for (const c of sides!.categoryIds) set.add(c);
   return order.items.filter((i) => i.categoryId !== null && set.has(i.categoryId));
 }
 
@@ -350,6 +361,7 @@ function sectionItems(
       bold: true,
       size,
     });
+    if (item.isNew) blocks.push({ kind: "text", text: ">> NUOVO", bold: true, indent, hang: 2, size });
     if (item.variant) blocks.push({ kind: "text", text: item.variant, indent, hang: 2, size });
     // What is left out first, in bold: the mistake the kitchen must not make.
     for (const m of item.modifiers.filter((x) => x.removed)) {
@@ -374,8 +386,7 @@ function sectionItems(
         size,
       });
     }
-    if (item.notes)
-      blocks.push({ kind: "text", text: `! ${item.notes}`, bold: true, indent, hang: 2, size });
+    if (item.notes) blocks.push({ kind: "text", text: `! ${item.notes}`, bold: true, indent, hang: 2, size });
   }
   return blocks;
 }
@@ -431,28 +442,55 @@ function totals(order: TicketOrder): Block[] {
   return blocks;
 }
 
-/** "Cambia": what the station must not make any more, above what it makes instead. */
+/** "#LP1020" / "#LP1019, #LP1020". */
+const numbers = (from: string[]) => `#${from.join(", #")}`;
+
+/**
+ * "Cambia": what the station must not make any more, above what it makes instead: the whole
+ * corrected order, in place of the comande it had printed, or (older tickets) the new dishes only.
+ */
 function changeBlocks(change: TicketContext["replaced"]): Block[] {
   if (!change?.items.length) return [];
+  const many = change.from.length > 1;
+  const instead: Block[] = change.kept
+    ? [
+        { kind: "text", text: "ORDINE CORRETTO", align: "center", bold: true, size: "big", invert: true },
+        {
+          kind: "text",
+          text: `Fai questo al posto ${many ? "delle comande" : "della comanda"} ${numbers(change.from)}`,
+          align: "center",
+          bold: true,
+        },
+      ]
+    : [{ kind: "text", text: "FAI INVECE", align: "center", bold: true, size: "big", invert: true }];
   return [
     { kind: "feed", lines: 1 },
     { kind: "text", text: "NON FARE PIÙ", align: "center", bold: true, size: "big", invert: true },
-    {
-      kind: "text",
-      text: `(${change.from.length > 1 ? "comande" : "comanda"} #${change.from.join(", #")})`,
-      align: "center",
-    },
+    { kind: "text", text: `(${many ? "comande" : "comanda"} ${numbers(change.from)})`, align: "center" },
     ...itemBlocks(change.items, false),
     { kind: "feed", lines: 1 },
-    { kind: "text", text: "FAI INVECE", align: "center", bold: true, size: "big", invert: true },
+    ...instead,
   ];
+}
+
+/** Prices of a corrected order ("Cambia"): what is left of the comande it replaces and the new dishes. */
+function correctedTotals(all: TicketItem[], items: TicketItem[], station: string): Block[] {
+  const sum = (list: TicketItem[]) => list.reduce((s, i) => s + i.lineTotalCents, 0);
+  const blocks: Block[] = [{ kind: "rule" }];
+  if (items.length !== all.length)
+    blocks.push({ kind: "pair", left: `Totale ${station}`, right: euro(sum(items)) });
+  blocks.push({ kind: "pair", left: "TOTALE ORDINE CORRETTO", right: euro(sum(all)), bold: true });
+  return blocks;
 }
 
 /** The order ticket ("comanda") for one station; null when nothing of the order is made there. */
 export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocument | null {
-  const items = itemsFor(order, ctx.categoryIds, ctx.sides);
+  // "Cambia": the whole corrected order, what is left of the comande it replaces first.
+  const kept = ctx.replaced?.items.length ? ctx.replaced.kept : null;
+  const all = kept ? [...kept, ...order.items.map((i) => ({ ...i, isNew: true }))] : order.items;
+  const items = itemsFor({ ...order, items: all }, ctx.categoryIds, ctx.sides);
   if (items.length === 0) return null;
-  const filtered = items.length !== order.items.length;
+  const filtered = items.length !== all.length;
   const count = items.reduce((n, i) => n + i.quantity, 0);
 
   const blocks: Block[] = [
@@ -474,7 +512,8 @@ export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocum
       { kind: "text", text: order.kitchenNotes, bold: true, size: "tall" },
     );
   }
-  if (ctx.showPrices && !filtered) blocks.push(...totals(order));
+  if (ctx.showPrices && kept) blocks.push(...correctedTotals(all, items, ctx.station));
+  else if (ctx.showPrices && !filtered) blocks.push(...totals(order));
   else if (ctx.showPrices) blocks.push(...partialTotals(order, items, ctx.station));
   else blocks.push({ kind: "rule" });
   if (ctx.showPrices && order.sequence && order.sequence > 1 && order.tabTotalCents)
@@ -486,7 +525,7 @@ export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocum
     });
   blocks.push({ kind: "text", text: `Articoli: ${count}`, bold: true });
   if (filtered) {
-    const others = order.items.length - items.length;
+    const others = all.length - items.length;
     blocks.push({
       kind: "text",
       text: `+ ${others} ${others === 1 ? "prodotto" : "prodotti"} su altre postazioni`,
@@ -681,7 +720,12 @@ export interface DayCloseTicketReport {
   salesCents: number;
   coversCents: number;
   items: number;
-  sections: { name: string; quantity: number; totalCents: number; products: { name: string; quantity: number; totalCents: number }[] }[];
+  sections: {
+    name: string;
+    quantity: number;
+    totalCents: number;
+    products: { name: string; quantity: number; totalCents: number }[];
+  }[];
   cancelled: { comande: number; totalCents: number };
   payments: { bills: number; cashCents: number; cardCents: number; totalCents: number };
   unrecorded?: { count: number; totalCents: number; labels: string[] };

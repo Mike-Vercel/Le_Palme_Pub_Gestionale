@@ -29,10 +29,10 @@ export interface CommandContext {
   /** Do not notify the customer (a step chained to another one already notified). */
   quiet?: boolean;
   /**
-   * Cancelled because another comanda took its place ("Cambia"): no "ORDINE ANNULLATO" ticket, the
-   * stations were told on the new comanda.
+   * No "ORDINE ANNULLATO" ticket: another comanda took its place ("Cambia", the stations read it
+   * there), or its lines were taken off the bill ("Togli", which prints nothing).
    */
-  replaced?: boolean;
+  noTickets?: boolean;
 }
 
 type Tx = Prisma.TransactionClient;
@@ -181,7 +181,7 @@ async function executeCommand(orderId: string, command: OrderCommand, ctx: Comma
     // Tickets are queued in the same transaction: an accepted order always has its comanda.
     if (command.type === "CONFIRM") printAgents = await queueAcceptedOrder(tx, order.id);
     if ((command.type === "CANCEL" || command.type === "REJECT") && order.confirmedAt)
-      printAgents = await queueCancelledOrder(tx, order.id, { tickets: !ctx.replaced });
+      printAgents = await queueCancelledOrder(tx, order.id, { tickets: !ctx.noTickets });
     // A cancelled comanda of an open table: the coperto moves to the next one; nothing left, the
     // table is free again.
     if ((command.type === "CANCEL" || command.type === "REJECT") && order.tabId) {
