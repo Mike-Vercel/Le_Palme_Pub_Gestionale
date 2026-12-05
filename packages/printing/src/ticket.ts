@@ -1,4 +1,4 @@
-import type { Block, RowCell, TextSize, TicketDocument } from "./document";
+import { type Block, GLUE, type RowCell, type TextSize, type TicketDocument } from "./document";
 
 /**
  * Ticket contents: what the kitchen (or the till) needs to prepare and hand over an order.
@@ -33,6 +33,13 @@ export interface TicketItem {
   section?: { name: string; position: number } | null;
   /** On a comanda corrected by a "Cambia": the dish put in place of another, marked "NUOVO". */
   isNew?: boolean;
+  /**
+   * Pizza of two halves, one under the other, each with its choice and what goes on and off it
+   * ("1/2 Capricciosa (- OLIVE)"). `modifiers` are then the ones on the whole pizza.
+   */
+  halves?: { name: string; modifiers: TicketModifier[] }[] | null;
+  /** Pizza "familiare": the halves follow "FAMILIARE ->". */
+  family?: boolean;
 }
 
 export interface TicketOrder {
@@ -364,11 +371,30 @@ function sectionItems(
 ): Block[] {
   const qty = (i: TicketItem) => `${i.quantity}x`;
   const blocks: Block[] = [];
+  /** "1/2 Capricciosa (- OLIVE, + Carciofi)": never broken between "1/2" and the pizza, "-" and what. */
+  const half = (h: NonNullable<TicketItem["halves"]>[number]) => {
+    const changes = [
+      ...h.modifiers.filter((m) => m.removed).map((m) => `-${GLUE}${m.name.toUpperCase()}`),
+      ...h.modifiers
+        .filter((m) => !m.removed)
+        .map(
+          (m) =>
+            `+${GLUE}${m.quantity > 1 ? `${m.quantity}x${GLUE}` : ""}${m.name}` +
+            (showPrices && m.unitPriceCents > 0 ? ` +${amount(m.unitPriceCents * m.quantity)}` : ""),
+        ),
+    ];
+    return `1/2${GLUE}${h.name}${changes.length ? ` (${changes.join(", ")})` : ""}`;
+  };
   for (const item of items) {
+    const halves = item.halves?.length === 2 ? item.halves : null;
+    // "FAMILIARE -> 1/2 Capricciosa (- OLIVE)" with "1/2 Cuddiruni bianco (+ Carciofi)" under it.
+    const lead = [item.code && `${item.code} -`, item.family && "FAMILIARE ->"].filter(Boolean).join(" ");
     blocks.push({
       kind: "row",
       cells: cells(qty(item), amount(item.unitPriceCents)),
-      text: itemLabel(item),
+      ...(halves
+        ? { text: halves.map(half), hang: 4, ...(lead ? { lead } : {}) }
+        : { text: itemLabel(item) }),
       ...(showPrices ? { right: amount(item.lineTotalCents) } : {}),
       bold: true,
       size,
@@ -470,6 +496,11 @@ const sameItem = (i: TicketItem) =>
     i.section?.name ?? null,
     i.unitPriceCents,
     i.modifiers.map((m) => `${m.removed ? "-" : "+"}${m.quantity}×${m.name}×${m.unitPriceCents}`).sort(),
+    !!i.family,
+    (i.halves ?? []).map((h) => [
+      h.name,
+      h.modifiers.map((m) => `${m.removed ? "-" : "+"}${m.quantity}×${m.name}×${m.unitPriceCents}`).sort(),
+    ]),
   ]);
 
 /**

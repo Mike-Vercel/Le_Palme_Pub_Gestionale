@@ -1,3 +1,5 @@
+import { type ChoiceModifier, withChoice } from "./choice";
+
 /**
  * Prices that depend on how the dish is served and made: at the table or to take away, a pizza
  * half and half, a familiare. Shared by the phone (what the waiter sees) and the server (what is
@@ -64,6 +66,40 @@ export function onHalfName(extra: string, pizza: string): string {
 export function offHalfName(name: string): string {
   const at = name.indexOf(HALF_MARK);
   return (at < 0 ? name : name.slice(0, at)).trim();
+}
+
+const folded = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+/**
+ * A pizza of two halves ("Capricciosa / Cuddiruni (Rosso o Bianco)") as the comanda writes it: each
+ * half with its choice and with what goes on and off it ("Olive · metà Capricciosa" goes on the
+ * capricciosa, as "Olive"); what names no half goes on the whole pizza. Null when not two halves.
+ */
+export function pizzaHalves<M extends ChoiceModifier>(
+  name: string,
+  modifiers: readonly M[],
+): { halves: { name: string; modifiers: M[] }[]; modifiers: M[] } | null {
+  const parts = name.split(" / ");
+  if (parts.length !== 2) return null;
+  const own: M[][] = parts.map(() => []);
+  let left: M[] = [];
+  for (const m of modifiers) {
+    const at = m.name.indexOf(HALF_MARK);
+    const half = at < 0 ? "" : folded(m.name.slice(at + HALF_MARK.length));
+    // A long name may have been cut at 60 characters: its start is enough.
+    const on = half
+      ? parts.findIndex((p) => folded(p) === half || (half.length >= 8 && folded(p).startsWith(half)))
+      : -1;
+    if (on < 0) left.push(m);
+    else own[on]!.push({ ...m, name: m.name.slice(0, at).trim() });
+  }
+  // "Bianco" is the choice of the half whose brackets name it: "Cuddiruni bianco".
+  const halves = parts.map((part, i) => {
+    const chosen = withChoice(part, left);
+    left = chosen.modifiers;
+    return { name: chosen.name, modifiers: own[i]! };
+  });
+  return { halves, modifiers: left };
 }
 
 /** The format line under the name: "Familiare · metà e metà". */

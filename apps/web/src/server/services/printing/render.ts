@@ -21,7 +21,7 @@ import {
 } from "@lepalme/printing";
 import type { Printer, PrintJobKind, Prisma } from "@lepalme/db";
 import { db } from "../../db";
-import { shownLine } from "../orders/staff-extras";
+import { halvesLine, shownLine } from "../orders/staff-extras";
 import { getRestaurantConfig } from "../restaurant";
 import { readMerged, readReplaced } from "./queue";
 
@@ -67,12 +67,25 @@ export function toTicketItem(i: TicketItemRow, quantity = i.quantity): TicketIte
   const category = i.product?.category ?? i.category;
   // "Cuddiruni rosso", not "Cuddiruni (Rosso o Bianco)" with "+ Rosso" under it.
   const shown = shownLine(i.name, i.modifiers);
+  // Half and half: "1/2 Capricciosa (- OLIVE)" over "1/2 Cuddiruni bianco (+ Carciofi)".
+  const halves = i.halfProductId ? halvesLine(i.name, i.modifiers) : null;
+  // The kind of pizza comes first ("FAMILIARE Margherita", "FAMILIARE -> 1/2 …"): the format line
+  // under it keeps only what the name does not say already.
+  const variant =
+    i.variantName && (i.family || halves)
+      ? i.variantName
+          .split(" · ")
+          .filter((p) => !(i.family && /^familiare$/i.test(p)) && !(halves && /^metà e metà$/i.test(p)))
+          .join(" · ") || null
+      : i.variantName;
   return {
     quantity,
-    name: shown.name,
+    name: halves ? shown.name : i.family ? `FAMILIARE ${shown.name}` : shown.name,
     code: i.posCode,
-    variant: i.variantName,
-    modifiers: shown.modifiers,
+    variant,
+    modifiers: halves?.modifiers ?? shown.modifiers,
+    halves: halves?.halves ?? null,
+    family: i.family,
     notes: i.notes,
     unitPriceCents: i.unitPriceCents,
     lineTotalCents: i.unitPriceCents * quantity,

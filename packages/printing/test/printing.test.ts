@@ -802,3 +802,90 @@ describe("chiusura di giornata", () => {
     expect(text).not.toContain("ANCORA APERTI");
   });
 });
+
+describe("pizza familiare e metà e metà", () => {
+  const pizza = (item: Partial<TicketItem>): TicketItem => ({
+    quantity: 1,
+    name: "Pizza",
+    code: null,
+    variant: null,
+    modifiers: [],
+    notes: null,
+    unitPriceCents: 1600,
+    lineTotalCents: 1600,
+    categoryId: "cat-pizze",
+    section: { name: "PIZZE", position: 1 },
+    ...item,
+  });
+  const familiare = pizza({
+    name: "Capricciosa / Cuddiruni (Rosso o Bianco)",
+    family: true,
+    modifiers: [{ name: "Patatine", quantity: 1, unitPriceCents: 150 }],
+    halves: [
+      { name: "Capricciosa", modifiers: [{ name: "Olive", quantity: 1, unitPriceCents: 0, removed: true }] },
+      { name: "Cuddiruni bianco", modifiers: [{ name: "Carciofi", quantity: 1, unitPriceCents: 100 }] },
+    ],
+  });
+  const lines = (items: TicketItem[], showPrices: boolean) =>
+    layout(orderTicket({ ...order, items }, { ...ctx, showPrices })!, opts).flatMap((l) =>
+      l.kind === "line" ? [l.text.trimEnd()] : [],
+    );
+
+  it("in pizzeria: FAMILIARE ->, poi una metà sotto l'altra con quello che si toglie e si aggiunge", () => {
+    const text = lines([familiare], false);
+    const at = text.indexOf("1x  FAMILIARE ->");
+    expect(text.slice(at, at + 6)).toEqual([
+      "1x  FAMILIARE ->",
+      "    1/2 Capricciosa",
+      "        (- OLIVE)",
+      "    1/2 Cuddiruni bianco",
+      "        (+ Carciofi)",
+      "    + Patatine",
+    ]);
+    expect(text.join("\n")).not.toMatch(/metà|Rosso o Bianco|SENZA/);
+  });
+
+  it("al bancone col prezzo; le metà accanto a FAMILIARE -> quando ci stanno", () => {
+    const text = lines([familiare], true).join("\n");
+    expect(text).toMatch(/1x +16,00 FAMILIARE -> +16,00\n +1\/2 Capricciosa \(- OLIVE\)\n/);
+    expect(text).toContain("(+ Carciofi +1,00)");
+    const short = lines(
+      [
+        pizza({
+          name: "Margherita / Napoli",
+          family: true,
+          halves: [
+            { name: "Margherita", modifiers: [] },
+            { name: "Napoli", modifiers: [] },
+          ],
+        }),
+      ],
+      true,
+    );
+    const at = short.findIndex((l) => l.includes("FAMILIARE ->"));
+    expect(short[at]).toMatch(/^1x +16,00 FAMILIARE -> 1\/2 Margherita +16,00$/);
+    expect(short[at + 1]).toBe(`${" ".repeat(short[at]!.indexOf("1/2"))}1/2 Napoli`);
+  });
+
+  it("metà e metà normale: le metà senza FAMILIARE; unendo le comande, familiari diverse restano due", () => {
+    const half = pizza({
+      name: "Margherita / Napoli",
+      halves: [
+        { name: "Margherita", modifiers: [] },
+        { name: "Napoli", modifiers: [] },
+      ],
+    });
+    const text = lines([half], false);
+    expect(text).toContain("1x  1/2 Margherita");
+    expect(text).toContain("    1/2 Napoli");
+    expect(text.join("\n")).not.toContain("FAMILIARE");
+    const other = {
+      ...familiare,
+      halves: [familiare.halves![0]!, { name: "Cuddiruni bianco", modifiers: [] }],
+    };
+    const merged = (items: TicketItem[]) =>
+      mergeTicketOrders(items.map((i) => ({ ...order, items: [i] }))).items.map((i) => i.quantity);
+    expect(merged([familiare, other])).toEqual([1, 1]);
+    expect(merged([familiare, { ...familiare }])).toEqual([2]);
+  });
+});

@@ -16,6 +16,23 @@ export type TextSize =
 
 export type Align = "left" | "center" | "right";
 
+/**
+ * A space the line never breaks at ("1/2 Capricciosa", "- OLIVE"): it prints as a space, but the
+ * words it joins stay on one line.
+ */
+export const GLUE = "\u00a0";
+
+/** Text reduced to the code page, the glue kept (toPrintable would turn it into a plain space). */
+function printable(text: string, codePage: CodePage): string {
+  return text
+    .split(GLUE)
+    .map((part) => toPrintable(part, codePage))
+    .join(GLUE);
+}
+
+/** The glue printed as the space it is. */
+const unglue = (line: string) => line.split(GLUE).join(" ");
+
 export interface RowCell {
   text: string;
   /** Columns the cell takes (longer text pushes the rest of the row to the right). */
@@ -46,7 +63,15 @@ export type Block =
   | {
       kind: "row";
       cells: RowCell[];
-      text: string;
+      /** The text, or several entries one under the other ("1/2 Margherita", "1/2 Capricciosa"). */
+      text: string | string[];
+      /**
+       * Words before the entries ("FAMILIARE ->"): beside them when each fits on its line, alone on
+       * the first line with the entries under it otherwise.
+       */
+      lead?: string;
+      /** Continuation lines of an entry start this many further columns in. */
+      hang?: number;
       right?: string;
       bold?: boolean;
       size?: TextSize;
@@ -83,7 +108,11 @@ function widthFor(size: TextSize, columns: number): number {
 
 /** Word wrap; words longer than a line are split. Continuation lines get `hang` leading spaces. */
 export function wrap(text: string, width: number, hang = 0): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  // Split at plain spaces only: the glue keeps its words together.
+  const words = text
+    .trim()
+    .split(/[ \t\n\r]+/)
+    .filter(Boolean);
   if (words.length === 0) return [""];
   const indent = " ".repeat(Math.min(hang, Math.max(0, width - 8)));
   const lines: string[] = [];
@@ -125,10 +154,10 @@ export function layout(doc: TicketDocument, options: LayoutOptions): LaidOut[] {
         const size = sized(block.size);
         const width = widthFor(size, columns);
         const indent = Math.max(0, Math.min(block.indent ?? 0, width - 12));
-        for (const text of wrap(toPrintable(block.text, codePage), width - indent, block.hang ?? 0)) {
+        for (const text of wrap(printable(block.text, codePage), width - indent, block.hang ?? 0)) {
           out.push({
             kind: "line",
-            text: " ".repeat(indent) + text,
+            text: " ".repeat(indent) + unglue(text),
             align: block.align ?? "left",
             bold: !!block.bold,
             size,
@@ -164,14 +193,23 @@ export function layout(doc: TicketDocument, options: LayoutOptions): LaidOut[] {
         const right = block.right ? toPrintable(block.right, codePage).trim() : "";
         const reserved = right ? right.length + 1 : 0;
         const room = width - prefix.length - reserved;
-        const text = toPrintable(block.text, codePage);
+        const texts = (Array.isArray(block.text) ? block.text : [block.text]).map((t) =>
+          printable(t, codePage),
+        );
+        const lead = block.lead ? printable(block.lead, codePage).trim() : "";
+        const hang = block.hang ?? 0;
+        const entries = (w: number) => texts.flatMap((t) => wrap(t, w, hang));
         const withRight = (l: string) =>
           right ? l + " ".repeat(Math.max(1, width - l.length - right.length)) + right : l;
         let lines: string[];
         if (room >= 10) {
-          lines = wrap(text, room).map((l, i) =>
-            i === 0 ? withRight(prefix + l) : " ".repeat(prefix.length) + l,
-          );
+          // "FAMILIARE -> 1/2 Margherita" with "1/2 Napoli" under the first half, when both fit.
+          const besideRoom = room - lead.length - 1;
+          const beside = !!lead && besideRoom >= 12 && texts.every((t) => t.trim().length <= besideRoom);
+          const column = prefix.length + (beside ? lead.length + 1 : 0);
+          const body = entries(beside ? besideRoom : room);
+          const first = beside ? `${lead} ${body.shift()}` : lead || body.shift()!;
+          lines = [withRight(prefix + first), ...body.map((l) => " ".repeat(column) + l)];
         } else {
           // Narrow paper or big text: cells and value on the first line, the text below at full width.
           const head = prefix.trimEnd();
@@ -179,11 +217,11 @@ export function layout(doc: TicketDocument, options: LayoutOptions): LaidOut[] {
             ...(head.length + reserved <= width
               ? [withRight(head)]
               : [head, ...(right ? [withRight("")] : [])]),
-            ...wrap(text, width - 2).map((l) => `  ${l}`),
+            ...[...(lead ? [lead] : []), ...entries(width - 2)].map((l) => `  ${l}`),
           ];
         }
         for (const l of lines)
-          out.push({ kind: "line", text: l, align: "left", bold: !!block.bold, size, invert: false });
+          out.push({ kind: "line", text: unglue(l), align: "left", bold: !!block.bold, size, invert: false });
         break;
       }
       case "rule":

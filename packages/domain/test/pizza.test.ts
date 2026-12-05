@@ -3,6 +3,7 @@ import {
   defaultServedCents,
   offHalfName,
   onHalfName,
+  pizzaHalves,
   pizzaName,
   pizzaPriceCents,
   pizzaVariant,
@@ -54,5 +55,43 @@ describe("pizza mezza e mezza e familiare", () => {
     expect(onHalfName(" Patatine ", "Margherita")).toBe("Patatine · metà Margherita");
     expect(offHalfName("Patatine · metà Margherita")).toBe("Patatine");
     expect(offHalfName("Salame piccante")).toBe("Salame piccante");
+  });
+});
+
+describe("le due metà in comanda", () => {
+  const mod = (name: string, removed = false, unitPriceCents = 0) => ({
+    name,
+    quantity: 1,
+    unitPriceCents,
+    removed,
+  });
+
+  it("ogni metà con la sua scelta e quello che si mette e si toglie", () => {
+    const shown = pizzaHalves("Capricciosa / Cuddiruni (Rosso o Bianco)", [
+      mod("Bianco"),
+      mod("Olive · metà Capricciosa", true),
+      mod("Carciofi · metà Cuddiruni (Rosso o Bianco)", false, 100),
+      mod("Patatine", false, 150),
+    ]);
+    expect(shown).toEqual({
+      halves: [
+        { name: "Capricciosa", modifiers: [mod("Olive", true)] },
+        { name: "Cuddiruni bianco", modifiers: [mod("Carciofi", false, 100)] },
+      ],
+      modifiers: [mod("Patatine", false, 150)],
+    });
+  });
+
+  it("un nome tagliato a 60 lettere trova lo stesso la sua metà", () => {
+    const long = "Pizza con un nome davvero molto lungo";
+    const cut = onHalfName("Salame piccante dolce di Calabria", long);
+    expect(cut.length).toBe(60);
+    expect(pizzaHalves(`Margherita / ${long}`, [mod(cut)])!.halves[1]!.modifiers).toEqual([
+      mod("Salame piccante dolce di Calabria"),
+    ]);
+  });
+
+  it("una pizza sola non ha metà", () => {
+    expect(pizzaHalves("Margherita", [mod("Patatine")])).toBeNull();
   });
 });

@@ -207,6 +207,36 @@ describe("scrivi la comanda come un messaggio", () => {
     expect(line!.extras.map((e) => e.name)).toEqual(["Bufala"]);
   });
 
+  it("«2 capricciose (1 senza pomodoro)»: una capricciosa, e una senza pomodoro", () => {
+    const split = (text: string) =>
+      read(text).lines.map((l) => [l.line!.productId, l.line!.quantity, l.line!.removed, l.doubts]);
+    const capricciose = [
+      [id("Capricciosa"), 1, [], []],
+      [id("Capricciosa"), 1, ["Pomodoro"], []],
+    ];
+    expect(split("2 capricciose (1 senza pomodoro)")).toEqual(capricciose);
+    expect(split("2 capricciose, una senza pomodoro")).toEqual(capricciose);
+    expect(split("2 capricciose di cui 1 senza pomodoro")).toEqual(capricciose);
+    expect(split("2 capricciose\n1 senza pomodoro")).toEqual(capricciose);
+    // Each one changed its own way; what is on all of them stays on all of them.
+    const { lines } = read("3 margherite con patatine (1 senza mozzarella, 1 con funghi), 2 coca");
+    expect(
+      lines.map((l) => [
+        l.line!.productId,
+        l.line!.quantity,
+        l.line!.removed,
+        l.line!.extras.map((e) => e.name),
+      ]),
+    ).toEqual([
+      [id("Margherita"), 1, [], ["Patatine"]],
+      [id("Margherita"), 1, ["Mozzarella fior di latte"], ["Patatine"]],
+      [id("Margherita"), 1, [], ["Patatine", "Funghi"]],
+      [id("Coca Cola"), 2, [], []],
+    ]);
+    // On one pizza only: that same pizza.
+    expect(split("1 capricciosa (1 senza pomodoro)")).toEqual([[id("Capricciosa"), 1, ["Pomodoro"], []]]);
+  });
+
   it("i dubbi si dicono, quello che non c'è resta fuori", () => {
     expect(only("una birra moretti").doubts.join()).toMatch(/Moretti 66cl/);
     expect(only("pizza al cioccolato").line).toBeNull();

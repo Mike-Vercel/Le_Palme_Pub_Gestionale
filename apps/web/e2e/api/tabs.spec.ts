@@ -471,8 +471,11 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     expect(family.totalCents).toBe(margherita.priceCents + napoli.priceCents + 200 + napoli.priceCents);
     await expect.poll(atPizzeria, { timeout: 20_000 }).toContain(`#${family.number}`);
     const familyTicket = atPizzeria().slice(atPizzeria().lastIndexOf(`#${family.number}`));
-    for (const part of ["Margherita / Napoli", "Familiare", "ANTIPASTI", "PIZZE"])
+    // "FAMILIARE ->" and the halves one under the other, not "Margherita / Napoli · Familiare".
+    for (const part of ["FAMILIARE ->", "1/2 Margherita", "1/2 Napoli", "ANTIPASTI", "PIZZE"])
       expect(familyTicket).toContain(part);
+    expect(familyTicket).not.toContain("Margherita / Napoli");
+    expect(familyTicket).not.toContain("Familiare");
     // The napoli asked as a starter comes first, with the antipasti.
     expect(familyTicket.indexOf("ANTIPASTI")).toBeLessThan(familyTicket.indexOf("PIZZE"));
     await ok(

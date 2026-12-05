@@ -150,6 +150,10 @@ export function QuickDialog({
                 sul piatto sopra.
               </li>
               <li>
+                <b className="text-fg">2 capricciose (1 senza pomodoro)</b>: una capricciosa e una senza
+                pomodoro.
+              </li>
+              <li>
                 <b className="text-fg">4 coperti</b>, <b className="text-fg">tavolo 5</b>,{" "}
                 <b className="text-fg">asporto Mario 20:30</b>, <b className="text-fg">nota: …</b>
               </li>

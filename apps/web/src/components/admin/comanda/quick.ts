@@ -426,6 +426,47 @@ function removedFor(ws: string[], products: Product[]): string {
 
 /* ------------------------------------------------------------------ one line */
 
+/**
+ * "1 senza pomodoro", "una con patatine", "di cui 1 senza pomodoro": how many of the dish before
+ * are different, and how (the words from the sign on). Null when the words are a dish of their own.
+ */
+function splitOf(ws: string[]): { count: number; mods: string[] } | null {
+  const at = ws[0] === "di" && ws[1] === "cui" ? 2 : 0;
+  const count = ws[at];
+  const sign = ws[at + 1];
+  if (count === undefined || sign === undefined || ws.length < at + 3 || !signOf(sign)) return null;
+  if (ONE.has(count)) return { count: 1, mods: ws.slice(at + 1) };
+  return /^\d{1,2}$/.test(count) ? { count: Number(count), mods: ws.slice(at + 1) } : null;
+}
+
+/** What "+ patatine", "senza cipolla" change on a dish already read: read on that dish alone. */
+function changesOn(line: QuickDraftLine, mods: string[], m: Menu): QuickLine | null {
+  const product = line.productId ? m.byId.get(line.productId) : undefined;
+  if (!product) return null;
+  const read = parseEntry([...words(product.name.replace(/\([^)]*\)/g, " ")), ...mods], "", {
+    ...m,
+    products: [{ product, names: namesOf(product.name) }],
+  })[0];
+  if (!read?.line) return null;
+  return { ...read, doubts: read.doubts.filter((d) => !d.startsWith("Formato")) };
+}
+
+/** A dish with more changes on it: an addition said twice counts twice. */
+function withChanges(line: QuickDraftLine, read: QuickDraftLine): QuickDraftLine {
+  const extras = line.extras.map((e) => ({ ...e }));
+  for (const e of read.extras) {
+    const same = extras.find((x) => x.name.toLowerCase() === e.name.toLowerCase());
+    if (same) same.quantity = Math.min(5, same.quantity + 1);
+    else extras.push({ ...e });
+  }
+  return {
+    ...line,
+    extras: extras.slice(0, 15),
+    removed: [...new Set([...line.removed, ...read.removed])].slice(0, 15),
+    notes: [line.notes, read.notes].filter(Boolean).join(", ").slice(0, 140),
+  };
+}
+
 function entries(ws: string[], m: Menu): string[][] {
   const out: string[][] = [];
   let current: string[] = [];
@@ -446,6 +487,19 @@ function entries(ws: string[], m: Menu): string[][] {
   };
   for (let i = 0; i < ws.length; i++) {
     const w = ws[i]!;
+    // "2 capricciose (1 senza pomodoro)", "… di cui una con patatine": some of them, changed.
+    if (current.length > 0 && w === "di" && ws[i + 1] === "cui" && splitOf(ws.slice(i + 2))) {
+      out.push(current);
+      current = [];
+      mods = false;
+      i++;
+      continue;
+    }
+    if (current.length > 0 && splitOf(ws.slice(i))) {
+      out.push(current);
+      current = [];
+      mods = false;
+    }
     const split =
       current.length > 0 &&
       (((w === "," || w === "e" || w === "ed") && startsDish(i + 1)) ||
@@ -679,6 +733,8 @@ export function parseQuick(text: string, menu: StaffMenuDTO): QuickOrder {
   const order: QuickOrder = { lines: [], table: null, covers: null, takeaway: null, notes: [] };
   /** The latest dish read: a line starting with "+" or "senza" goes on it. */
   let last: QuickLine | null = null;
+  /** The latest dish written as such: "(1 senza pomodoro)" takes one of it. */
+  let dish: QuickLine | null = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^\s*[•*·]\s*/, "").trim();
     if (!line) continue;
@@ -725,37 +781,44 @@ export function parseQuick(text: string, menu: StaffMenuDTO): QuickOrder {
     const ws = words(line);
     // "+ patatine", "senza cipolla" on a line of their own: on the dish before.
     if (last?.line && ws.length > 1 && signOf(ws[0]!)) {
-      const product = m.byId.get(last.line.productId!);
-      if (product) {
-        const fake = parseEntry([...words(product.name.replace(/\([^)]*\)/g, " ")), ...ws], "", {
-          ...m,
-          products: [{ product, names: namesOf(product.name) }],
-        });
-        const read = fake[0]?.line;
-        if (read) {
-          const extras = [...last.line.extras];
-          for (const e of read.extras) {
-            const same = extras.find((x) => x.name.toLowerCase() === e.name.toLowerCase());
-            if (same) same.quantity = Math.min(5, same.quantity + 1);
-            else extras.push(e);
-          }
-          last.line = {
-            ...last.line,
-            extras: extras.slice(0, 15),
-            removed: [...new Set([...last.line.removed, ...read.removed])].slice(0, 15),
-          };
-          last.doubts.push(...fake[0]!.doubts.filter((d) => !d.startsWith("Formato")));
-          last.text += `\n${line}`;
-          continue;
-        }
+      const read = changesOn(last.line, ws, m);
+      if (read?.line) {
+        last.line = withChanges(last.line, read.line);
+        last.doubts.push(...read.doubts);
+        last.text += `\n${line}`;
+        continue;
       }
     }
 
     const parts = entries(ws, m);
     for (const part of parts) {
-      const read = parseEntry(part, parts.length > 1 ? part.join(" ") : line, m);
-      order.lines.push(...read);
-      last = read.at(-1) ?? last;
+      const text = parts.length > 1 ? part.join(" ") : line;
+      // "2 capricciose (1 senza pomodoro)": one capricciosa, and one without tomato.
+      const split = splitOf(part);
+      const read = split && dish?.line ? changesOn(dish.line, split.mods, m) : null;
+      if (split && dish?.line && read?.line) {
+        if (split.count >= dish.line.quantity) {
+          // "1 capricciosa (1 senza pomodoro)": that same one.
+          dish.line = withChanges(dish.line, read.line);
+          dish.doubts.push(...read.doubts);
+          dish.text += ` (${text})`;
+          last = dish;
+        } else {
+          // Right after it: nothing else is read in between.
+          dish.line = { ...dish.line, quantity: dish.line.quantity - split.count };
+          last = {
+            text,
+            line: { ...withChanges(dish.line, read.line), quantity: split.count },
+            doubts: read.doubts,
+          };
+          order.lines.push(last);
+        }
+        continue;
+      }
+      const lines = parseEntry(part, text, m);
+      order.lines.push(...lines);
+      last = lines.at(-1) ?? last;
+      dish = last;
     }
   }
   return order;
