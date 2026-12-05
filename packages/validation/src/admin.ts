@@ -455,24 +455,33 @@ export const tabCloseInput = z.discriminatedUnion("method", [
 export type TabCloseInput = z.infer<typeof tabCloseInput>;
 
 /** Lines of an open bill and how many of each (to pay now, or to take off). */
-const tabLines = z
+const someLines = z
   .array(
     z.object({
       itemId: uuid,
       quantity: z.number().int().min(1).max(999),
     }),
   )
-  .min(1, { error: "Scegli almeno una cosa." })
   .max(200)
   .refine((lines) => new Set(lines.map((l) => l.itemId)).size === lines.length, {
     error: "Ogni riga una volta sola.",
   });
+const tabLines = someLines.refine((lines) => lines.length > 0, { error: "Scegli almeno una cosa." });
 
-/** Someone pays their part before the bill is closed: these lines, in cash or by card. */
-export const tabPayInput = z.object({
-  lines: tabLines,
-  method: z.enum(["CASH", "CARD"]),
-});
+/**
+ * Someone pays their part before the bill is closed: these lines, and the coperti of how many people
+ * they pay for ("pago io per 2"), in cash or by card.
+ */
+export const tabPayInput = z
+  .object({
+    lines: someLines,
+    covers: z.number().int().min(0).max(99).default(0),
+    method: z.enum(["CASH", "CARD"]),
+  })
+  .refine((p) => p.lines.length > 0 || p.covers > 0, {
+    error: "Scegli almeno una cosa.",
+    path: ["lines"],
+  });
 export type TabPayInput = z.infer<typeof tabPayInput>;
 
 /** Lines taken off the bill (a mistake, a change of mind): the stations that printed them are told. */

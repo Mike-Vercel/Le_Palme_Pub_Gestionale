@@ -857,6 +857,8 @@ export interface TabDetailDTO extends OpenTabDTO {
   paidCashCents: Cents | null;
   paidCardCents: Cents | null;
   coverChargeCents: Cents;
+  /** Coperti paid before closing ("pago io per 2"): the bill keeps at least these. */
+  paidCovers: number;
   orders: TabOrderDTO[];
   /** Paid before closing, oldest first. */
   payments: TabPaymentDTO[];

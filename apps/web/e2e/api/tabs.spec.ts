@@ -55,7 +55,13 @@ interface Tab {
   comande: number;
   totalCents: number;
   paidCents?: number;
-  payments?: { id: string; cashCents: number; cardCents: number }[];
+  paidCovers?: number;
+  payments?: {
+    id: string;
+    cashCents: number;
+    cardCents: number;
+    lines: { name: string; quantity: number }[];
+  }[];
   paidCashCents?: number | null;
   paidCardCents?: number | null;
   closedAt?: string | null;
@@ -380,6 +386,51 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     t4 = await ok<Tab>(
       await waiter.delete(`/api/v1/admin/tabs/${tabId}/payments/${t4.payments![0]!.id}`, { headers: json }),
     );
+    expect(t4.paidCents).toBe(0);
+    expect(line(1, "Coca Cola").paidQuantity).toBe(0);
+
+    // "Pago io per uno": a Coca Cola and one coperto of the two. No more coperti than are left, and
+    // the table cannot go below the coperti paid; undone, they are to pay again.
+    t4 = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/payments`, {
+        data: { method: "CARD", lines: [{ itemId: cocaLine.id, quantity: 1 }], covers: 1 },
+        headers: json,
+      }),
+    );
+    expect(t4.paidCovers).toBe(1);
+    expect(t4.paidCents).toBe(coca.priceCents + menu.coverChargeCents);
+    expect(t4.payments!.at(-1)!.lines).toEqual([
+      { name: "Coca Cola", quantity: 1 },
+      { name: "Coperto", quantity: 1 },
+    ]);
+    const tooMany = await waiter.post(`/api/v1/admin/tabs/${tabId}/payments`, {
+      data: { method: "CASH", lines: [], covers: 2 },
+      headers: json,
+    });
+    expect(tooMany.status()).toBe(409);
+    const nothing = await waiter.post(`/api/v1/admin/tabs/${tabId}/payments`, {
+      data: { method: "CASH", lines: [] },
+      headers: json,
+    });
+    expect(nothing.status()).toBe(422);
+    const fewer = await waiter.post(`/api/v1/admin/tabs/${tabId}/covers`, {
+      data: { covers: 0 },
+      headers: json,
+    });
+    expect(fewer.status()).toBe(422);
+    t4 = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/payments`, {
+        data: { method: "CASH", lines: [], covers: 1 },
+        headers: json,
+      }),
+    );
+    expect(t4.paidCovers).toBe(2);
+    expect(t4.paidCents).toBe(coca.priceCents + 2 * menu.coverChargeCents);
+    for (const p of [...t4.payments!].reverse())
+      t4 = await ok<Tab>(
+        await waiter.delete(`/api/v1/admin/tabs/${tabId}/payments/${p.id}`, { headers: json }),
+      );
+    expect(t4.paidCovers).toBe(0);
     expect(t4.paidCents).toBe(0);
     expect(line(1, "Coca Cola").paidQuantity).toBe(0);
 

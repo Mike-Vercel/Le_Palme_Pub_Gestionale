@@ -189,6 +189,7 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
     paidCashCents: tab.paidCashCents === null ? null : tab.paidCashCents + prepaidCash,
     paidCardCents: tab.paidCardCents === null ? null : tab.paidCardCents + prepaidCard,
     coverChargeCents: config.coverChargeCents,
+    paidCovers: paidCoversOf(tab.payments),
     orders: tab.orders.map((o) => ({
       id: o.id,
       number: o.displayNumber,
@@ -241,14 +242,38 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
 
 /** A line paid before closing, as kept on the payment. */
 interface PaidLine {
+  /** Empty for the coperti. */
   itemId: string;
   quantity: number;
   name: string;
   cents: number;
+  /** The coperti of `quantity` people ("pago io per 2"), not a dish. */
+  covers?: true;
 }
 
 function paymentLines(lines: Prisma.JsonValue): PaidLine[] {
   return Array.isArray(lines) ? (lines as unknown as PaidLine[]) : [];
+}
+
+/** How many coperti the part payments of a bill paid. */
+function paidCoversOf(payments: { lines: Prisma.JsonValue }[]): number {
+  return payments.reduce(
+    (s, p) => s + paymentLines(p.lines).reduce((n, l) => n + (l.covers ? l.quantity : 0), 0),
+    0,
+  );
+}
+
+async function paidCoversIn(tx: Tx, tabId: string): Promise<number> {
+  return paidCoversOf(await tx.tabPayment.findMany({ where: { tabId }, select: { lines: true } }));
+}
+
+/** Fewer coperti than those already paid would leave money paid for nothing. */
+function keepPaidCovers(covers: number, paid: number) {
+  if (covers < paid)
+    throw new AppError(
+      "VALIDATION_FAILED",
+      `${paid === 1 ? "Un coperto è già pagato" : `${paid} coperti sono già pagati`}: annulla quel pagamento per metterne di meno.`,
+    );
 }
 
 /**
@@ -376,6 +401,7 @@ export async function setTabCovers(tabId: string, covers: number, actor: Viewer)
     const tab = await lockOpenTab(tx, tabId);
     if (tab.kind !== "TABLE") throw new AppError("VALIDATION_FAILED", "I coperti si contano solo al tavolo.");
     if (tab.covers === covers) return;
+    keepPaidCovers(covers, await paidCoversIn(tx, tabId));
     await tx.tab.update({ where: { id: tabId }, data: { covers } });
     await chargeCovers(tx, tabId, covers);
     await audit(
@@ -467,6 +493,7 @@ export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Prom
           `Il ${tableName} ha già un conto aperto: chiudilo o spostalo prima di portarci questi clienti.`,
         );
       const covers = move.covers ?? (tab.kind === "TABLE" ? tab.covers : 0);
+      keepPaidCovers(covers, await paidCoversIn(tx, tabId));
       await tx.tab.update({
         where: { id: tabId },
         data: { kind: "TABLE", tableId: table.id, tableName, covers, pickupAt: null },
@@ -488,6 +515,7 @@ export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Prom
       await chargeCovers(tx, tabId, covers);
     } else {
       if (tab.kind === "TAKEAWAY") throw new AppError("VALIDATION_FAILED", "È già un asporto.");
+      keepPaidCovers(0, await paidCoversIn(tx, tabId));
       const customerName = move.customerName ?? tab.customerName;
       await tx.tab.update({
         where: { id: tabId },
@@ -529,12 +557,13 @@ export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Prom
 }
 
 /**
- * Someone pays their part before the bill is closed (their drinks, their pizza): those lines stay on
- * the bill, marked paid, and what is still to collect goes down. The day close counts the money now.
+ * Someone pays their part before the bill is closed (their drinks, their pizza, the coperti of the
+ * people they pay for): those lines stay on the bill, marked paid, and what is still to collect goes
+ * down. The day close counts the money now.
  */
 export async function payTabLines(tabId: string, input: TabPayInput, actor: Viewer): Promise<TabDetailDTO> {
   await db.$transaction(async (tx) => {
-    await lockOpenTab(tx, tabId);
+    const tab = await lockOpenTab(tx, tabId);
     const items = await tx.orderItem.findMany({
       where: { id: { in: input.lines.map((l) => l.itemId) }, order: { tabId, cancelledAt: null } },
       select: {
@@ -568,6 +597,30 @@ export async function payTabLines(tabId: string, input: TabPayInput, actor: View
         data: { paidQuantity: { increment: l.quantity } },
       });
     }
+    if (input.covers > 0) {
+      const paid = await paidCoversIn(tx, tabId);
+      const left = tab.kind === "TABLE" ? tab.covers - paid : 0;
+      if (input.covers > left)
+        throw new AppError(
+          "CONFLICT",
+          left === 0
+            ? "I coperti sono già tutti pagati."
+            : `Coperti: ne ${left === 1 ? "resta da pagare 1" : `restano da pagare ${left}`}.`,
+        );
+      // As charged on the bill: the coperti add up to it to the cent.
+      const fee = await tx.order.aggregate({
+        where: { tabId, cancelledAt: null },
+        _sum: { serviceFeeCents: true },
+      });
+      const all = fee._sum.serviceFeeCents ?? 0;
+      lines.push({
+        itemId: "",
+        quantity: input.covers,
+        name: "Coperto",
+        cents: shareOf(all, tab.covers, paid + input.covers) - shareOf(all, tab.covers, paid),
+        covers: true,
+      });
+    }
     const cents = lines.reduce((s, l) => s + l.cents, 0);
     const payment = await tx.tabPayment.create({
       data: {
@@ -585,7 +638,7 @@ export async function payTabLines(tabId: string, input: TabPayInput, actor: View
         action: "tab.part_paid",
         entityType: "Tab",
         entityId: tabId,
-        after: { paymentId: payment.id, method: input.method, cents, lines },
+        after: { paymentId: payment.id, method: input.method, cents, lines, covers: input.covers },
       },
       tx,
     );
@@ -600,7 +653,8 @@ export async function undoTabPayment(tabId: string, paymentId: string, actor: Vi
     await lockOpenTab(tx, tabId);
     const payment = await tx.tabPayment.findFirst({ where: { id: paymentId, tabId } });
     if (!payment) throw new AppError("NOT_FOUND", "Pagamento non trovato: ricarica la pagina.");
-    for (const l of paymentLines(payment.lines))
+    // The coperti paid are simply to pay again: nothing to mark on the dishes.
+    for (const l of paymentLines(payment.lines).filter((x) => !x.covers))
       await tx.orderItem.updateMany({
         where: { id: l.itemId, paidQuantity: { gte: l.quantity } },
         data: { paidQuantity: { decrement: l.quantity } },

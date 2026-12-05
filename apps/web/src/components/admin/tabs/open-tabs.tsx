@@ -430,7 +430,10 @@ function BillCard({ tab }: { tab: TabDetailDTO }) {
         ))}
         {cover ? (
           <li className="flex justify-between gap-3 text-fg-muted">
-            <span>Coperto</span>
+            <span>
+              Coperto{tab.covers ? ` · ${tab.covers}` : ""}
+              <PaidBadge paid={tab.paidCovers} of={tab.covers} />
+            </span>
             <span className="tabular-nums">{formatEuro(cover)}</span>
           </li>
         ) : null}
@@ -454,6 +457,17 @@ function BillCard({ tab }: { tab: TabDetailDTO }) {
   );
 }
 
+/** "Pagato", "2 di 4 pagati": what was paid before closing. */
+function PaidBadge({ paid, of }: { paid: number; of: number }) {
+  if (paid <= 0) return null;
+  return (
+    <Badge tone="success" className="ml-2 align-middle">
+      <Check className="size-3" />
+      {paid >= of ? "Pagato" : `${paid} di ${of} pagat${paid === 1 ? "o" : "i"}`}
+    </Badge>
+  );
+}
+
 /** One line of the bill; with `prices`, also the price of one when there are more. */
 function ItemLine({ item: i, prices = false }: { item: BillItem; prices?: boolean }) {
   return (
@@ -462,14 +476,7 @@ function ItemLine({ item: i, prices = false }: { item: BillItem; prices?: boolea
         <span className="font-semibold">
           {i.quantity}× {i.name}
         </span>
-        {i.paidQuantity > 0 ? (
-          <Badge tone="success" className="ml-2 align-middle">
-            <Check className="size-3" />
-            {i.paidQuantity >= i.quantity
-              ? "Pagato"
-              : `${i.paidQuantity} di ${i.quantity} pagat${i.paidQuantity === 1 ? "o" : "i"}`}
-          </Badge>
-        ) : null}
+        <PaidBadge paid={i.paidQuantity} of={i.quantity} />
         {i.variant ? <span className="text-fg-muted"> · {i.variant}</span> : null}
         {i.asStarter ? <span className="text-fg-muted"> · come antipasto</span> : null}
         {i.modifiers.map((m) => (
@@ -528,7 +535,10 @@ function WholeComanda({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }
       <div className="space-y-1 border-t border-line pt-3">
         {cover ? (
           <div className="flex items-baseline justify-between text-body-sm text-fg-muted">
-            <span>Coperto{tab.covers ? ` · ${tab.covers}` : ""}</span>
+            <span>
+              Coperto{tab.covers ? ` · ${tab.covers}` : ""}
+              <PaidBadge paid={tab.paidCovers} of={tab.covers} />
+            </span>
             <span className="tabular-nums">{formatEuro(cover)}</span>
           </div>
         ) : null}
@@ -734,6 +744,14 @@ function LinesPanel({
   const qc = useQueryClient();
   const router = useRouter();
   const [picked, setPicked] = useState<Record<string, number>>({});
+  /** "Pago io per 2": the coperti of the people they pay for. */
+  const [covers, setCovers] = useState(0);
+  const coverFee = tab.orders.filter((o) => !o.cancelled).reduce((s, o) => s + o.serviceFeeCents, 0);
+  const withCovers = mode === "part" && tab.kind === "TABLE" && tab.covers > 0 && coverFee > 0;
+  const coversLeft = withCovers ? Math.max(0, tab.covers - tab.paidCovers) : 0;
+  const coversCents = covers
+    ? shareOf(coverFee, tab.covers, tab.paidCovers + covers) - shareOf(coverFee, tab.covers, tab.paidCovers)
+    : 0;
   const orders = tab.orders.filter((o) => !o.cancelled && o.items.length > 0);
   const items = orders.flatMap((o) => o.items);
   const free = (i: (typeof items)[number]) => i.quantity - i.paidQuantity;
@@ -753,7 +771,7 @@ function LinesPanel({
           shareOf(i.lineTotalCents, i.quantity, i.paidQuantity + n) -
           shareOf(i.lineTotalCents, i.quantity, i.paidQuantity)
       : s;
-  }, 0);
+  }, coversCents);
   const names = items
     .filter((i) => picked[i.id])
     .map((i) => `${picked[i.id]}× ${i.name}`)
@@ -780,7 +798,7 @@ function LinesPanel({
   };
 
   const pay = useMutation({
-    mutationFn: (method: "CASH" | "CARD") => api.admin.tabs.pay(tab.id, { lines, method }),
+    mutationFn: (method: "CASH" | "CARD") => api.admin.tabs.pay(tab.id, { lines, covers, method }),
     onSuccess: (next, method) => {
       haptics.success();
       const payment = next.payments.at(-1);
@@ -836,6 +854,44 @@ function LinesPanel({
             : "Scegli cosa togliere dal conto."}
       </p>
       <div className="space-y-4">
+        {withCovers ? (
+          <section aria-label="Coperti">
+            <div className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-line">
+              <button
+                type="button"
+                disabled={coversLeft === 0}
+                onClick={() => setCovers(covers === coversLeft ? 0 : coversLeft)}
+                className="min-w-0 flex-1 text-left disabled:cursor-not-allowed"
+              >
+                <span className={cn("block text-body-sm font-semibold", coversLeft === 0 && "text-fg-muted")}>
+                  {tab.covers} {tab.covers === 1 ? "Coperto" : "Coperti"}
+                </span>
+                <span className="block text-caption text-fg-muted">
+                  {formatEuro(Math.round(coverFee / tab.covers))} l&apos;uno
+                  {tab.paidCovers > 0
+                    ? coversLeft === 0
+                      ? " · pagati"
+                      : ` · ${tab.paidCovers} già ${tab.paidCovers === 1 ? "pagato" : "pagati"}`
+                    : " · per quante persone paga?"}
+                </span>
+              </button>
+              {coversLeft === 0 ? (
+                <Badge tone="success">
+                  <Check className="size-3" /> Pagati
+                </Badge>
+              ) : (
+                <QuantityStepper
+                  size="sm"
+                  value={covers}
+                  min={0}
+                  max={coversLeft}
+                  label="Coperti"
+                  onChange={setCovers}
+                />
+              )}
+            </div>
+          </section>
+        ) : null}
         {orders.map((o) => (
           <section key={o.id}>
             {orders.length > 1 ? (
@@ -899,7 +955,7 @@ function LinesPanel({
             <Button
               variant="dark"
               size="lg"
-              disabled={count === 0}
+              disabled={count + covers === 0}
               loading={pay.isPending && pay.variables === "CASH"}
               onClick={() => pay.mutate("CASH")}
             >
@@ -908,7 +964,7 @@ function LinesPanel({
             <Button
               variant="dark"
               size="lg"
-              disabled={count === 0}
+              disabled={count + covers === 0}
               loading={pay.isPending && pay.variables === "CARD"}
               onClick={() => pay.mutate("CARD")}
             >
