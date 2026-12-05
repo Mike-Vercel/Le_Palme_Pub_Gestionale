@@ -103,7 +103,10 @@ describe("code pages", () => {
   });
 
   it("falls back to plain letters where the table has no accents", () => {
-    expect(toPrintable("Perché più 12,00 €", "ascii")).toBe("Perche piu 12,00 EUR");
+    // Italian accents as typed without them: "già" → "gia'", never "gi".
+    expect(toPrintable("Perché più 12,00 €", "ascii")).toBe("Perche' piu' 12,00 EUR");
+    expect(toPrintable("Già sono state pagate, è così", "ascii")).toBe("Gia' sono state pagate, e' cosi'");
+    expect(toPrintable("Señor Müller", "ascii")).toBe("Senor Muller");
     expect(toPrintable("Prezzo € 5", "cp850")).toBe("Prezzo EUR 5");
     expect(encodeText("€", "wpc1252")).toEqual([0x80]);
   });
@@ -639,9 +642,9 @@ describe("phone numbers", () => {
 describe("ESC/POS", () => {
   const escpos = { columns: 48, codePage: "cp858" as const, ...t20.capabilities };
 
-  it("initializes, selects PC858 and cuts", () => {
+  it("initializes, leaves Chinese mode, selects PC858 and cuts", () => {
     const bytes = [...renderEscPos(orderTicket(order, ctx)!, escpos)];
-    expect(bytes.slice(0, 5)).toEqual([0x1b, 0x40, 0x1b, 0x74, 19]);
+    expect(bytes.slice(0, 7)).toEqual([0x1b, 0x40, 0x1c, 0x2e, 0x1b, 0x74, 19]);
     expect(bytes.slice(-4)).toEqual([0x1d, 0x56, 0x42, 0x00]);
     // Double width+height for the order number, reverse printing on.
     const hex = Buffer.from(bytes).toString("hex");

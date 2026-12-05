@@ -83,12 +83,16 @@ const FALLBACK: Record<string, string> = {
   Ø: "O",
 };
 
+/** à è é ì ò ù (and capitals), decomposed: an accent Italian writes as an apostrophe when it cannot print it. */
+const GRAVE_OR_ACUTE = /^[aeiouAEIOU][̀́]$/u;
+
 const PICTOGRAPH = /\p{Extended_Pictographic}|\p{Variation_Selector}|‍/u;
 const WIDE_SCRIPT = /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}/u;
 
 /**
  * Text made only of characters the code page can print, one character = one printed column.
- * Accents survive where the table has them ("Perché" stays), otherwise they are dropped ("Perche").
+ * Accents survive where the table has them ("Perché" stays); otherwise an Italian accent becomes an
+ * apostrophe ("Perche'", "gia'") and other marks are dropped ("Señor" → "Senor").
  */
 export function toPrintable(text: string, codePage: CodePage): string {
   const table = TABLES[codePage];
@@ -107,6 +111,9 @@ export function toPrintable(text: string, codePage: CodePage): string {
     } else if (FALLBACK[ch] !== undefined) {
       const sub = FALLBACK[ch]!;
       out += [...sub].every((c) => c.charCodeAt(0) < 0x7f || table.has(c)) ? sub : "?";
+    } else if (GRAVE_OR_ACUTE.test(ch.normalize("NFD"))) {
+      // Without accents, as Italian is typed on a keyboard without them: "già" → "gia'".
+      out += `${ch.normalize("NFD")[0]}'`;
     } else {
       const base = ch.normalize("NFD").replace(/\p{Mark}/gu, "");
       out += base && [...base].every((c) => c.charCodeAt(0) < 0x7f) ? base : "?";

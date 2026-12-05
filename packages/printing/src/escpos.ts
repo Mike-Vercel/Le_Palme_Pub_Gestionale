@@ -9,6 +9,7 @@ import type { CodePage } from "./models";
  */
 
 const ESC = 0x1b;
+const FS = 0x1c;
 const GS = 0x1d;
 const LF = 0x0a;
 
@@ -27,6 +28,10 @@ function render(doc: TicketDocument, options: EscPosOptions): number[] {
   const out: number[] = [
     ESC,
     0x40, // ESC @: initialize (clears styles left by other programs)
+    // FS .: out of Chinese/Kanji mode. Compatible printers often start in it, and then skip the
+    // accented letters ("già" came out "gi"); printers without that mode ignore it.
+    FS,
+    0x2e,
     ESC,
     0x74,
     ESC_T[options.codePage], // ESC t n: character table
