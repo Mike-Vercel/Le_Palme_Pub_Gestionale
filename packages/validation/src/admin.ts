@@ -110,6 +110,8 @@ export const variantInput = z.object({
     .min(1, { error: "Scrivi il nome del formato." })
     .max(60, { error: "Nome del formato: al massimo 60 caratteri." }),
   priceCents: cents,
+  /** To take away, when it differs from the table's; null = the same. */
+  takeawayPriceCents: cents.nullable().default(null),
   isAvailable: z.boolean().default(true),
   isDefault: z.boolean().default(false),
 });
@@ -124,6 +126,8 @@ export const productInput = z.object({
   ingredients: z.array(z.string().trim().min(1).max(60)).default([]),
   posCode: optionalText(12),
   priceCents: cents.min(0),
+  /** To take away, when it costs less than at the table; null = the same. */
+  takeawayPriceCents: cents.nullable().default(null),
   vatRateBps: z.number().int().min(0).max(2_500).default(1_000),
   isVisible: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
@@ -344,6 +348,12 @@ export const staffOrderLine = z
     /** Ingredients left out ("senza cipolla"). */
     removed: z.array(z.string().trim().min(1).max(60)).max(15).default([]),
     notes: optionalText(200),
+    /** "È come antipasto?": a pizza to come out with the antipasti. */
+    asStarter: z.boolean().default(false),
+    /** Pizza half and half: the other half (the first is `productId`). */
+    half: uuid.nullable().default(null),
+    /** Pizza "familiare". */
+    family: z.boolean().default(false),
   })
   .superRefine((line, ctx) => {
     if (line.productId) return;
@@ -455,9 +465,9 @@ export type TabRemoveInput = z.infer<typeof tabRemoveInput>;
 
 /** "Ristampa" from Conti aperti: some comande of the tab, where they normally go or on one printer. */
 export const tabPrintInput = z.object({
-  orderIds: z.array(uuid).min(1, { error: "Scegli almeno una comanda." }).max(50),
-  /** One printer, or each comanda's own printers when missing. */
-  printerId: uuid.nullable().default(null),
+  orderIds: z.array(uuid).min(1, { error: "Scegli almeno una comanda." }),
+  /** Always the one printer chosen: a reprint comes out once, there. */
+  printerId: uuid,
 });
 export type TabPrintInput = z.infer<typeof tabPrintInput>;
 

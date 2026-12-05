@@ -1,6 +1,6 @@
 "use client";
 
-import { formatEuro } from "@lepalme/domain";
+import { FAMILY_SURCHARGE_CENTS, formatEuro } from "@lepalme/domain";
 import type { OpenTabDTO, StaffMenuDTO, StaffMenuProductDTO } from "@lepalme/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -50,9 +50,13 @@ import {
   emptyDraft,
   euroInput,
   draftFrom,
+  hasMeal,
   indexProducts,
+  isPizzaSection,
+  lineKind,
   lineName,
   menuCents,
+  menuFor,
   parseEuro,
   pickupIso,
   productOf,
@@ -93,8 +97,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     staleTime: 60_000,
     refetchOnMount: "always",
   });
-  const menu = data ?? initial;
-  const products = indexProducts(menu);
+  const base = data ?? initial;
   // Tables and takeaways open now: kept fresh, another waiter may have opened (or closed) one.
   const { data: openTabs } = useQuery({
     queryKey: ["admin", "tabs"],
@@ -117,8 +120,8 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
 
   // The comanda lives in the browser until it is sent (survives a reload or a locked phone).
   const raw = useSyncExternalStore(subscribeDraft, readDraftRaw, () => null);
-  const draft = draftFrom(raw, menu);
-  const setDraft: SetDraft = (update) => writeDraft(withKey(update(draftFrom(readDraftRaw(), menu))));
+  const draft = draftFrom(raw, base);
+  const setDraft: SetDraft = (update) => writeDraft(withKey(update(draftFrom(readDraftRaw(), base))));
   const [editing, setEditing] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   /** "Scrivi qui" / "Aggiungi al menu" open: what was searched, the section on screen. */
@@ -137,8 +140,8 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     window.history.replaceState(null, "", window.location.pathname);
     const tab = initial.openTabs.find((t) => t.id === id);
     if (!tab) return;
-    const d = draftFrom(readDraftRaw(), menu);
-    const room = menu.rooms.find((r) => r.tables.some((t) => t.id === tab.tableId));
+    const d = draftFrom(readDraftRaw(), base);
+    const room = base.rooms.find((r) => r.tables.some((t) => t.id === tab.tableId));
     writeDraft(
       withKey(
         tab.kind === "TABLE"
@@ -150,7 +153,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const table = menu.rooms
+  const table = base.rooms
     .flatMap((r) => r.tables.map((t) => ({ ...t, room: r })))
     .find((t) => t.id === draft.tableId);
   const tableTab =
@@ -160,6 +163,11 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   const takeawayTab =
     draft.mode === "TAKEAWAY" && draft.tabId ? (openTabs.find((t) => t.id === draft.tabId) ?? null) : null;
   const openTab = tableTab ?? takeawayTab;
+  // Drinks cost "servito" only at a table with a pizza or a panino (on its bill or in this comanda);
+  // to take away, or with drinks and antipasti only, the lower price.
+  const served = draft.mode === "TABLE" && (!!tableTab?.served || hasMeal(draft, base));
+  const menu = menuFor(base, served);
+  const products = indexProducts(menu);
   // A table already open keeps its guests until the waiter changes them.
   const covers =
     draft.mode === "TABLE" ? (draft.coversTouched || !tableTab ? draft.covers : tableTab.covers) : 0;
@@ -179,13 +187,15 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   const send = useMutation({
     mutationFn: () => {
       const newTakeaway = draft.mode === "TAKEAWAY" && !draft.tabId;
+      // At a table the name is only to remember it by (kept when the table has none yet).
+      const named = newTakeaway || draft.mode === "TABLE";
       return api.admin.orders.create({
         idempotencyKey: draft.idempotencyKey,
         mode: draft.mode,
         tableId: draft.mode === "TABLE" ? draft.tableId : null,
         tabId: draft.mode === "TAKEAWAY" ? draft.tabId : null,
         covers: draft.mode === "TABLE" && draft.coversTouched ? draft.covers : null,
-        customerName: newTakeaway && draft.customerName.trim() ? draft.customerName.trim() : null,
+        customerName: named && draft.customerName.trim() ? draft.customerName.trim() : null,
         customerPhone: newTakeaway && draft.customerPhone.trim() ? draft.customerPhone : null,
         pickupAt: newTakeaway ? pickupIso(draft.pickupTime) : null,
         notes: draft.notes,
@@ -199,6 +209,9 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           priceCents: l.priceCents ?? null,
           name: l.productId ? null : (l.name ?? null),
           categoryId: l.productId ? null : (l.categoryId ?? null),
+          asStarter: !!l.asStarter,
+          half: l.productId ? (l.half ?? null) : null,
+          family: l.productId ? !!l.family : false,
         })),
       });
     },
@@ -223,7 +236,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           duration: 10_000,
         });
       setReviewOpen(false);
-      const sent = draftFrom(readDraftRaw(), menu);
+      const sent = draftFrom(readDraftRaw(), base);
       writeDraft(emptyDraft(menu, { mode: sent.mode, roomId: sent.roomId }));
       void qc.invalidateQueries({ queryKey: ["admin", "tabs"] });
     },
@@ -270,7 +283,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     const variant = product.variants.find((v) => v.isAvailable) ?? null;
     if (product.variants.length > 0 && !variant) return;
     haptics.tap();
-    const { draft: next, key } = addProduct(draftFrom(readDraftRaw(), menu), product, variant?.id ?? null);
+    const { draft: next, key } = addProduct(draftFrom(readDraftRaw(), base), product, variant?.id ?? null);
     writeDraft(withKey(next));
     // Sizes, brands, fillings to choose: chosen straight away.
     if (product.variants.length > 1 || product.options.some((g) => g.minSelect > 0)) setEditing(key);
@@ -280,7 +293,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   /** "Ci sono aggiunte?" → Sì: the one just added gets its own line (the others stay as they are). */
   const additionsForLast = (key: string) => {
     setAsking(null);
-    const d = draftFrom(readDraftRaw(), menu);
+    const d = draftFrom(readDraftRaw(), base);
     const line = d.lines.find((l) => l.key === key);
     if (!line) return;
     if (line.quantity === 1) return setAdding(key);
@@ -298,7 +311,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   const editingLine = draft.lines.find((l) => l.key === editing) ?? null;
   const addWritten = (free: Parameters<typeof addFreeLine>[1]) => {
     haptics.tap();
-    const { draft: next } = addFreeLine(draftFrom(readDraftRaw(), menu), free);
+    const { draft: next } = addFreeLine(draftFrom(readDraftRaw(), base), free);
     writeDraft(withKey(next));
     setWriting(null);
     toast(`${free.name.trim()} in comanda`, { id: "added", duration: 2200 });
@@ -415,6 +428,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           key={editingLine.key}
           line={editingLine}
           product={productOf(products, editingLine)}
+          products={products}
           categories={menu.categories}
           setDraft={setDraft}
           onAdditions={() => {
@@ -459,6 +473,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           key={addingLine.key}
           line={addingLine}
           product={productOf(products, addingLine)}
+          products={products}
           setDraft={setDraft}
           onClose={() => setAdding(null)}
         />
@@ -571,7 +586,7 @@ function DestinationPicker({
                       setChoosing(false);
                     }}
                     aria-pressed={selected}
-                    aria-label={`${room.name}, tavolo ${t.label}${tab ? `, occupato: ${formatEuro(tab.totalCents)}` : ", libero"}`}
+                    aria-label={`${room.name}, tavolo ${t.label}${tab ? `, occupato: da pagare ${formatEuro(leftToPay(tab))}` : ", libero"}`}
                     className={cn(
                       "flex h-14 tap flex-col items-center justify-center rounded-md ring-1 transition-colors ring-inset",
                       selected
@@ -589,7 +604,7 @@ function DestinationPicker({
                           selected ? "opacity-85" : "text-red-700 dark:text-red-200",
                         )}
                       >
-                        {formatEuro(tab.totalCents)}
+                        {formatEuro(leftToPay(tab))}
                       </span>
                     ) : null}
                   </button>
@@ -636,6 +651,20 @@ function DestinationPicker({
                 />
               </div>
             </div>
+            {tableTab && tableTab.customerName ? null : (
+              <Field label="Nome" optional hint="Solo per ricordarti il tavolo (es. Rossi).">
+                {(field) => (
+                  <Input
+                    {...field}
+                    value={draft.customerName}
+                    onChange={(e) => setDraft((d) => ({ ...d, customerName: e.target.value }))}
+                    placeholder="Es. Rossi"
+                    autoComplete="off"
+                    maxLength={80}
+                  />
+                )}
+              </Field>
+            )}
             {tableTab ? <OpenTabNote tab={tableTab} /> : null}
           </div>
         )
@@ -701,6 +730,9 @@ function DestinationPicker({
   );
 }
 
+/** What the table still has to pay: some may have paid their part already. */
+const leftToPay = (tab: OpenTabDTO) => Math.max(0, tab.totalCents - tab.paidCents);
+
 /** "Conto aperto": what is already on the tab this comanda is added to. */
 function OpenTabNote({ tab }: { tab: OpenTabDTO }) {
   return (
@@ -709,7 +741,9 @@ function OpenTabNote({ tab }: { tab: OpenTabDTO }) {
       <div className="min-w-0 flex-1 text-body-sm">
         <p className="font-bold">
           Conto aperto · {tab.comande} {tab.comande === 1 ? "comanda" : "comande"} ·{" "}
-          {formatEuro(tab.totalCents)}
+          {tab.paidCents > 0
+            ? `da pagare ${formatEuro(leftToPay(tab))} (già pagato ${formatEuro(tab.paidCents)})`
+            : formatEuro(tab.totalCents)}
         </p>
         <p className="text-fg-muted">
           {tab.kind === "TABLE"
@@ -1029,8 +1063,9 @@ function ComandaPanel({
               const product = productOf(products, line);
               if (line.productId && !product) return null;
               const variant = product ? variantOf(product, line.variantId) : null;
-              const unit = unitCents(line, product);
-              const listed = menuCents(line, product);
+              const unit = unitCents(line, product, products);
+              const listed = menuCents(line, product, products);
+              const kind = lineKind(line);
               const corrected = product && line.priceCents != null && line.priceCents !== listed;
               const category = line.productId ? null : categoryOfLine(categories, line);
               return (
@@ -1046,7 +1081,7 @@ function ComandaPanel({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-body font-bold">
-                        {line.quantity}× {lineName(line, product) || "Senza nome"}
+                        {line.quantity}× {lineName(line, product, products) || "Senza nome"}
                         {line.extras.length ? (
                           <span className="font-semibold text-jade-600">
                             {" "}
@@ -1062,6 +1097,7 @@ function ComandaPanel({
                       {variant ? (
                         <span className="block text-caption text-fg-muted">{variant.name}</span>
                       ) : null}
+                      {kind ? <span className="block text-caption font-semibold text-fg">{kind}</span> : null}
                       {corrected ? (
                         <span className="block text-caption font-semibold text-saffron-700">
                           Prezzo corretto: {formatEuro(line.priceCents!)} (menu {formatEuro(listed!)})
@@ -1357,9 +1393,96 @@ function SwipeToEdit({
 
 /* ------------------------------------------------------------------ one dish, changed as asked */
 
+/** Pizza half and half: the other half, chosen among the pizzas of the menu. */
+function HalfPicker({
+  line,
+  product,
+  products,
+  categories,
+  update,
+}: {
+  line: DraftLine;
+  product: StaffMenuProductDTO;
+  products: ProductIndex;
+  categories: MenuCategory[];
+  update: (patch: Partial<DraftLine>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const half = line.half ? products.get(line.half) : undefined;
+  const pizzas = categories
+    .filter(isPizzaSection)
+    .flatMap((c) => c.products)
+    .filter((p) => p.id !== product.id && p.isAvailable && p.variants.length === 0);
+  const q = query.trim().toLowerCase();
+  const shown = q ? pizzas.filter((p) => p.name.toLowerCase().includes(q)) : pizzas;
+  return (
+    <div>
+      <p className="mb-2 text-body-sm font-semibold">
+        Mezza e mezza <span className="font-normal text-fg-muted">· costa la metà più cara</span>
+      </p>
+      {half ? (
+        <div className="flex items-center gap-2 rounded-xl bg-surface px-4 py-3 ring-1 ring-line">
+          <span className="min-w-0 flex-1 text-body-sm">
+            Metà <strong>{product.name}</strong> · metà <strong>{half.name}</strong>
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+            Cambia
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => update({ half: null, priceCents: null })}>
+            Intera
+          </Button>
+        </div>
+      ) : !open ? (
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+          <Plus className="size-4" /> Scegli l&apos;altra metà
+        </Button>
+      ) : null}
+      {open ? (
+        <div className="mt-2 space-y-2">
+          <Input
+            type="search"
+            aria-label="Cerca la pizza dell'altra metà"
+            placeholder="Cerca la pizza…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+          />
+          <ul className="max-h-64 space-y-1 overflow-y-auto rounded-xl ring-1 ring-line">
+            {shown.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.select();
+                    update({ half: p.id, priceCents: null });
+                    setOpen(false);
+                    setQuery("");
+                  }}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-body-sm hover:bg-surface-2"
+                >
+                  <span className="font-semibold">{p.name}</span>
+                  <span className="text-fg-muted tabular-nums">{formatEuro(p.priceCents)}</span>
+                </button>
+              </li>
+            ))}
+            {shown.length === 0 ? (
+              <li className="px-4 py-3 text-body-sm text-fg-muted">Nessuna pizza con questo nome.</li>
+            ) : null}
+          </ul>
+          <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+            Annulla
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function LineEditor({
   line,
   product,
+  products,
   categories,
   setDraft,
   onAdditions,
@@ -1368,6 +1491,8 @@ function LineEditor({
   line: DraftLine;
   /** Undefined: a line written by hand. */
   product: StaffMenuProductDTO | undefined;
+  /** The whole menu (the other half of a pizza). */
+  products: ProductIndex;
   categories: MenuCategory[];
   setDraft: SetDraft;
   /** Opens "Aggiunte" for this line (this window closes). */
@@ -1385,9 +1510,18 @@ function LineEditor({
     : (product?.ingredients.find((i) => i.toLowerCase() === "pomodoro") ?? null);
   const white = tomato !== null && line.removed.includes(tomato);
   const extrasCents = line.extras.reduce((t, e) => t + e.priceCents * e.quantity, 0);
-  const listed = menuCents(line, product);
-  const base = baseCents(line, product);
-  const ingredients = (product?.ingredients ?? []).filter((i) => i !== tomato);
+  const listed = menuCents(line, product, products);
+  const base = baseCents(line, product, products);
+  // A pizza (its section prints as PIZZE): familiare, half and half, "come antipasto".
+  const pizza =
+    !!product &&
+    product.variants.length === 0 &&
+    categories.some((c) => isPizzaSection(c) && c.products.some((p) => p.id === product.id));
+  const half = line.half ? products.get(line.half) : undefined;
+  // Half and half: what can be left out of either half.
+  const ingredients = [...new Set([...(product?.ingredients ?? []), ...(half?.ingredients ?? [])])].filter(
+    (i) => i !== tomato,
+  );
 
   const toggleRemoved = (ingredient: string) =>
     update({
@@ -1424,8 +1558,8 @@ function LineEditor({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={product?.name ?? (line.name?.trim() || "Scritto a mano")}
-      description={formatEuro(unitCents(line, product)) + (line.quantity > 1 ? " l'uno" : "")}
+      title={product ? lineName(line, product, products) : line.name?.trim() || "Scritto a mano"}
+      description={formatEuro(unitCents(line, product, products)) + (line.quantity > 1 ? " l'uno" : "")}
       size="md"
       footer={
         <div className="flex w-full flex-wrap items-center gap-2">
@@ -1613,6 +1747,67 @@ function LineEditor({
               </Chip>
             </div>
           </div>
+        ) : null}
+
+        {pizza && product ? (
+          <>
+            <div>
+              <p className="mb-2 text-body-sm font-semibold">Formato</p>
+              <div className="flex flex-wrap gap-2">
+                <Chip
+                  tone="ink"
+                  selected={!line.family}
+                  onClick={() => update({ family: false, priceCents: null })}
+                >
+                  Normale
+                </Chip>
+                <Chip
+                  tone="ink"
+                  selected={!!line.family}
+                  onClick={() => {
+                    haptics.select();
+                    update({ family: true, priceCents: null });
+                  }}
+                >
+                  Familiare
+                </Chip>
+              </div>
+              {line.family ? (
+                <p className="mt-2 text-caption text-fg-muted">
+                  Familiare: {half ? "le due metà" : "due volte la pizza"} +{" "}
+                  {formatEuro(FAMILY_SURCHARGE_CENTS)}.
+                </p>
+              ) : null}
+            </div>
+            <HalfPicker
+              line={line}
+              product={product}
+              products={products}
+              categories={categories}
+              update={update}
+            />
+            <div>
+              <p className="mb-2 text-body-sm font-semibold">È come antipasto?</p>
+              <div className="flex flex-wrap gap-2">
+                <Chip tone="ink" selected={!line.asStarter} onClick={() => update({ asStarter: false })}>
+                  No
+                </Chip>
+                <Chip
+                  tone="ink"
+                  selected={!!line.asStarter}
+                  onClick={() => {
+                    haptics.select();
+                    update({ asStarter: true });
+                  }}
+                >
+                  Sì, come antipasto
+                </Chip>
+              </div>
+              {line.asStarter ? (
+                <p className="mt-2 text-caption text-fg-muted">Esce in comanda insieme agli antipasti.</p>
+              ) : null}
+            </div>
+          </>
         ) : null}
 
         {ingredients.length > 0 ? (
@@ -1894,11 +2089,13 @@ function WriteDialog({
 function AdditionsDialog({
   line,
   product,
+  products,
   setDraft,
   onClose,
 }: {
   line: DraftLine;
   product: StaffMenuProductDTO | undefined;
+  products: ProductIndex;
   setDraft: SetDraft;
   onClose: () => void;
 }) {
@@ -1911,7 +2108,7 @@ function AdditionsDialog({
   );
   const has = (n: string) => extras.some((e) => e.name.toLowerCase() === n.toLowerCase());
   const extrasCents = extras.reduce((t, e) => t + e.priceCents * e.quantity, 0);
-  const unit = baseCents(line, product) + extrasCents;
+  const unit = baseCents(line, product, products) + extrasCents;
 
   const toggle = (n: string, priceCents: number, group?: StaffMenuProductDTO["options"][number]) => {
     if (has(n)) return setExtras(extras.filter((e) => e.name.toLowerCase() !== n.toLowerCase()));

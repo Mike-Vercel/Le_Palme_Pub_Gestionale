@@ -6,7 +6,10 @@ import {
   draftFrom,
   duplicateLine,
   emptyDraft,
+  hasMeal,
   indexProducts,
+  lineName,
+  menuFor,
   parseEuro,
   pickupIso,
   totals,
@@ -19,6 +22,7 @@ const margherita = {
   name: "Margherita",
   description: null,
   priceCents: 550,
+  takeawayPriceCents: null,
   variants: [],
   ingredients: ["Pomodoro", "Mozzarella fior di latte"],
   options: [],
@@ -31,8 +35,14 @@ const patatine = {
   name: "Patatine fritte",
   priceCents: 200,
   variants: [
-    { id: "v-piccola", name: "Vaschetta piccola", priceCents: 200, isAvailable: true },
-    { id: "v-cestino", name: "Cestino", priceCents: 600, isAvailable: true },
+    {
+      id: "v-piccola",
+      name: "Vaschetta piccola",
+      priceCents: 200,
+      takeawayPriceCents: null,
+      isAvailable: true,
+    },
+    { id: "v-cestino", name: "Cestino", priceCents: 600, takeawayPriceCents: null, isAvailable: true },
   ],
   ingredients: [],
 };
@@ -146,5 +156,47 @@ describe("comanda dal telefono", () => {
     expect(new Date(pickupIso("20:30", now)!).getDate()).toBe(4);
     expect(new Date(pickupIso("00:30", now)!).getDate()).toBe(5);
     expect(pickupIso("", now)).toBeNull();
+  });
+});
+
+describe("pizze e prezzi d'asporto", () => {
+  const capricciosa = { ...margherita, id: "p-capricciosa", name: "Capricciosa", priceCents: 700 };
+  const te = { ...margherita, id: "p-te", name: "Tè alla pesca", priceCents: 200, takeawayPriceCents: 180 };
+  const full: StaffMenuDTO = {
+    ...menu,
+    categories: [
+      { id: "c1", name: "Pizze", ticketSection: "PIZZE", products: [margherita, capricciosa] },
+      { id: "c2", name: "Bibite", ticketSection: "BIBITE", products: [te] },
+    ],
+  };
+
+  it("mezza e mezza costa la metà più cara; la familiare le due metà + 2 euro + aggiunte", () => {
+    const products = indexProducts(full);
+    let d = addProduct(emptyDraft(full), margherita, null).draft;
+    d = { ...d, lines: d.lines.map((l) => ({ ...l, half: "p-capricciosa" })) };
+    expect(totals(d, products, 0).itemsCents).toBe(700);
+    expect(lineName(d.lines[0]!, margherita, products)).toBe("Margherita / Capricciosa");
+    d = {
+      ...d,
+      lines: d.lines.map((l) => ({
+        ...l,
+        family: true,
+        extras: [{ name: "Bufala", priceCents: 150, quantity: 1 }],
+      })),
+    };
+    expect(totals(d, products, 0).itemsCents).toBe(550 + 700 + 200 + 150);
+    // A pizza with a half (or familiare) is not merged with the next plain one.
+    d = addProduct(d, margherita, null).draft;
+    expect(d.lines).toHaveLength(2);
+  });
+
+  it("da asporto il menu ha i prezzi d'asporto", () => {
+    const away = menuFor(full, false);
+    expect(indexProducts(away).get("p-te")!.priceCents).toBe(180);
+    expect(indexProducts(away).get("p-margherita")!.priceCents).toBe(550);
+    expect(menuFor(full, true)).toBe(full);
+    // A pizza in the comanda: the drinks are "servito".
+    expect(hasMeal(addProduct(emptyDraft(full), margherita, null).draft, full)).toBe(true);
+    expect(hasMeal(addProduct(emptyDraft(full), te, null).draft, full)).toBe(false);
   });
 });

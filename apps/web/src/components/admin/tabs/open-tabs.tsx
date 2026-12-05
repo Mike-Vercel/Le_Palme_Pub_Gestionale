@@ -386,6 +386,7 @@ function TabSheet({
                             </Badge>
                           ) : null}
                           {i.variant ? <span className="text-fg-muted"> · {i.variant}</span> : null}
+                          {i.asStarter ? <span className="text-fg-muted"> · come antipasto</span> : null}
                           {i.modifiers.map((m) => (
                             <span
                               key={`${m.name}-${m.removed}`}
@@ -854,7 +855,9 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
   }, [data, orders, status]);
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const chosen = picked ?? defaults;
-  const [printerId, setPrinterId] = useState("");
+  // Always asked: the reprint comes out once, on the printer chosen (the only one, if there is one).
+  const [pickedPrinter, setPrinterId] = useState("");
+  const printerId = pickedPrinter || (data?.printers.length === 1 ? data.printers[0]!.id : "");
   const toggle = (id: string) => {
     const next = new Set(chosen);
     if (next.has(id)) next.delete(id);
@@ -862,7 +865,7 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
     setPicked(next);
   };
   const print = useMutation({
-    mutationFn: () => api.admin.tabs.print(tab.id, { orderIds: [...chosen], printerId: printerId || null }),
+    mutationFn: () => api.admin.tabs.print(tab.id, { orderIds: [...chosen], printerId }),
     onSuccess: (r) => {
       haptics.success();
       toast.success(r.comande === 1 ? "Ristampa inviata" : `${r.comande} comande ristampate`, {
@@ -930,21 +933,16 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
         </p>
       ) : (
         <div className="space-y-2">
-          <p className="text-body-sm font-semibold">Dove</p>
+          <p className="text-body-sm font-semibold">Su quale stampante?</p>
           <Segmented
-            ariaLabel="Dove ristampare"
+            ariaLabel="Su quale stampante ristampare"
             tone="ink"
             value={printerId}
             onChange={setPrinterId}
-            options={[
-              { value: "", label: "Come sempre" },
-              ...data.printers.map((p) => ({ value: p.id, label: p.name })),
-            ]}
+            options={data.printers.map((p) => ({ value: p.id, label: p.name }))}
           />
           <p className="text-caption text-fg-muted">
-            {printerId
-              ? "Solo su questa stampante, con quello che si fa lì."
-              : "Ogni postazione riceve la sua parte, come quando mandi la comanda."}
+            Esce una volta sola, solo lì, con quello che si fa in quella postazione.
           </p>
         </div>
       )}
@@ -956,14 +954,16 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
           block
           size="lg"
           variant="dark"
-          disabled={chosen.size === 0 || data.printers.length === 0}
+          disabled={chosen.size === 0 || !printerId}
           loading={print.isPending}
           onClick={() => print.mutate()}
         >
           <Printer className="size-4" />
           {chosen.size === 0
             ? "Scegli una comanda"
-            : chosen.size === 1
+            : !printerId
+              ? "Scegli la stampante"
+              : chosen.size === 1
               ? "Ristampa la comanda"
               : `Ristampa ${chosen.size} comande`}
         </Button>

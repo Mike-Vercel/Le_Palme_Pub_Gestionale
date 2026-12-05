@@ -291,6 +291,8 @@ export interface AdminVariantDTO {
   id: string;
   name: string;
   priceCents: Cents;
+  /** To take away, when it differs from the table's (null = the same). */
+  takeawayPriceCents: Cents | null;
   isAvailable: boolean;
   isDefault: boolean;
 }
@@ -306,6 +308,8 @@ export interface AdminProductDTO {
   ingredients: string[];
   posCode: string | null;
   priceCents: Cents;
+  /** To take away, when it differs from the table's (null = the same). */
+  takeawayPriceCents: Cents | null;
   vatRateBps: number;
   isVisible: boolean;
   isFeatured: boolean;
@@ -723,7 +727,15 @@ export interface StaffMenuProductDTO {
   description: string | null;
   /** Price of the default variant when there are sizes. */
   priceCents: Cents;
-  variants: { id: string; name: string; priceCents: Cents; isAvailable: boolean }[];
+  /** To take away, when it costs less (a drink: 180 instead of 200); null = the same. */
+  takeawayPriceCents: Cents | null;
+  variants: {
+    id: string;
+    name: string;
+    priceCents: Cents;
+    takeawayPriceCents: Cents | null;
+    isAvailable: boolean;
+  }[];
   /** What can be left out or doubled ("Pomodoro", "Mozzarella fior di latte"…). */
   ingredients: string[];
   /**
@@ -776,6 +788,8 @@ export interface OpenTabDTO {
   covers: number;
   openedAt: ISODateString;
   openedByName: string | null;
+  /** At least one pizza or panino: the drinks are "servito" (they cost more than without). */
+  served: boolean;
   /** Comande sent (cancelled ones excluded). */
   comande: number;
   /** What the customers spend so far: dishes and coperto. */
@@ -808,6 +822,8 @@ export interface TabOrderDTO {
     lineTotalCents: Cents;
     /** How many of them were paid before closing. */
     paidQuantity: number;
+    /** Asked "come antipasto": it came out with the antipasti. */
+    asStarter: boolean;
   }[];
 }
 

@@ -29,7 +29,11 @@ async function ok<T>(res: Res): Promise<T> {
 }
 
 interface Menu {
-  categories: { id: string; name: string; products: { id: string; name: string; priceCents: number }[] }[];
+  categories: {
+    id: string;
+    name: string;
+    products: { id: string; name: string; priceCents: number; takeawayPriceCents: number | null }[];
+  }[];
   rooms: { id: string; name: string; tables: { id: string; label: string }[] }[];
   coverChargeCents: number;
 }
@@ -239,6 +243,9 @@ test.describe("Conti aperti e chiusura di giornata", () => {
       lines: [{ productId: coca.id, quantity: 2 }],
     });
     expect(drink).toMatchObject({ sequence: 2, tabId: takeaway.tabId, printers: 0 });
+    // To take away the drinks cost less: €1.80 instead of €2.
+    expect(coca.takeawayPriceCents).toBe(180);
+    expect(drink.totalCents).toBe(2 * 180);
     const pizza = await send({
       mode: "TAKEAWAY",
       tabId: takeaway.tabId,
@@ -265,6 +272,10 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     expect(moved).toMatchObject({ kind: "TABLE", label: "Sala 1 · Tavolo 9", covers: 2, comande: 3 });
     // Coperto on its first comanda, added to the bill.
     expect(moved.orders![0]!.serviceFeeCents).toBe(2 * menu.coverChargeCents);
+    // Sitting down, the drinks take the price served at the table.
+    const drinkLine = moved.orders!.find((o) => o.number === drink.number)!.items[0]!;
+    expect(drinkLine.lineTotalCents).toBe(2 * coca.priceCents);
+    expect(moved.orders!.find((o) => o.number === drink.number)!.totalCents).toBe(2 * coca.priceCents);
     // Takeaway to table prints nothing (on hold until the owner decides).
     await new Promise((r) => setTimeout(r, 3_000));
     expect(atBar()).not.toContain("SPOSTATO");
@@ -286,12 +297,17 @@ test.describe("Conti aperti e chiusura di giornata", () => {
       mode: "TABLE",
       tableId: table("4").id,
       covers: 2,
+      // A name to remember the table by.
+      customerName: "Rossi",
       lines: [
         { productId: bruschette.id, quantity: 2 },
         { productId: coca.id, quantity: 2 },
       ],
     });
     expect(starters.printers).toBe(1);
+    expect(starters.label).toBe("Sala 1 · Tavolo 4 · Rossi");
+    // Drinks and antipasti only: the drinks are not "servito" (€1.80).
+    expect(starters.totalCents).toBe(2 * bruschette.priceCents + 2 * 180 + 2 * menu.coverChargeCents);
     const withPizza = await send({
       mode: "TABLE",
       tableId: table("4").id,
@@ -310,6 +326,11 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     const tabId = starters.tabId;
     const detail = () => waiter.get(`/api/v1/admin/tabs/${tabId}`).then((r) => ok<Tab>(r));
     let t4 = await detail();
+    // The first pizza arrived: the drinks already on the bill are "servito" now.
+    expect(
+      t4.orders!.find((o) => o.number === starters.number)!.items.find((i) => i.name === "Coca Cola")!
+        .lineTotalCents,
+    ).toBe(2 * coca.priceCents);
     const line = (order: 1 | 2, name: string) =>
       t4
         .orders!.find((o) => o.number === (order === 1 ? starters.number : withPizza.number))!
@@ -402,6 +423,30 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     );
     expect(closed4.paidCardCents).toBe(margherita.priceCents);
     expect(closed4.paidCashCents).toBe(t4.totalCents - margherita.priceCents);
+
+    // ---- Table 3: a familiare half margherita half napoli, and a napoli "come antipasto".
+    const family = await send({
+      mode: "TABLE",
+      tableId: table("3").id,
+      lines: [
+        { productId: margherita.id, half: napoli.id, family: true, quantity: 1 },
+        { productId: napoli.id, asStarter: true, quantity: 1 },
+      ],
+    });
+    // Familiare: both halves + €2; the napoli at its price.
+    expect(family.totalCents).toBe(margherita.priceCents + napoli.priceCents + 200 + napoli.priceCents);
+    await expect.poll(atPizzeria, { timeout: 20_000 }).toContain(`#${family.number}`);
+    const familyTicket = atPizzeria().slice(atPizzeria().lastIndexOf(`#${family.number}`));
+    for (const part of ["Margherita / Napoli", "Familiare", "ANTIPASTI", "PIZZE"])
+      expect(familyTicket).toContain(part);
+    // The napoli asked as a starter comes first, with the antipasti.
+    expect(familyTicket.indexOf("ANTIPASTI")).toBeLessThan(familyTicket.indexOf("PIZZE"));
+    await ok(
+      await waiter.post(`/api/v1/admin/tabs/${family.tabId}/close`, {
+        data: { method: "CASH" },
+        headers: json,
+      }),
+    );
 
     // ---- One more guest at table 8; then the bills are paid.
     const four = await ok<Tab>(

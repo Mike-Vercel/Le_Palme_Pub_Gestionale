@@ -42,6 +42,7 @@ function toAdminProduct(p: AdminProductRow): AdminProductDTO {
     ingredients: p.ingredients,
     posCode: p.posCode,
     priceCents: p.priceCents,
+    takeawayPriceCents: p.takeawayPriceCents,
     vatRateBps: p.vatRateBps,
     isVisible: p.isVisible,
     isFeatured: p.isFeatured,
@@ -59,6 +60,7 @@ function toAdminProduct(p: AdminProductRow): AdminProductDTO {
       id: v.id,
       name: v.name,
       priceCents: v.priceCents,
+      takeawayPriceCents: v.takeawayPriceCents,
       isAvailable: v.isAvailable,
       isDefault: v.isDefault,
     })),
@@ -258,6 +260,8 @@ export async function saveProduct(
       priceCents: input.variants.length
         ? Math.min(...input.variants.map((v) => v.priceCents))
         : input.priceCents,
+      // Formats keep their own prices, the same to take away.
+      takeawayPriceCents: input.variants.length ? null : input.takeawayPriceCents,
       vatRateBps: input.vatRateBps,
       isVisible: input.isVisible,
       isFeatured: input.isFeatured,
@@ -317,6 +321,7 @@ export async function saveProduct(
       const data = {
         name: v.name,
         priceCents: v.priceCents,
+        takeawayPriceCents: v.takeawayPriceCents,
         isAvailable: v.isAvailable,
         isDefault: v.isDefault,
         position,

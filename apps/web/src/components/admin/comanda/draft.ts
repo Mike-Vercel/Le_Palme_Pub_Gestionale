@@ -1,3 +1,4 @@
+import { isMealSection, pizzaName, pizzaPriceCents } from "@lepalme/domain";
 import type { StaffMenuDTO, StaffMenuProductDTO } from "@lepalme/types";
 
 /**
@@ -31,6 +32,12 @@ export interface DraftLine {
   name?: string;
   /** Line written by hand: the menu section it goes with (printers, heading); null = the till only. */
   categoryId?: string | null;
+  /** "È come antipasto?" yes: it prints with the antipasti. */
+  asStarter?: boolean;
+  /** Pizza half and half: the other half. */
+  half?: string | null;
+  /** Pizza "familiare". */
+  family?: boolean;
 }
 
 export interface Draft {
@@ -132,32 +139,115 @@ export function variantOf(product: StaffMenuProductDTO, variantId: string | null
 }
 
 /** Price of one before the extras: the one typed by the waiter, else the menu's. */
-export function baseCents(line: DraftLine, product: StaffMenuProductDTO | undefined): number {
+export function baseCents(
+  line: DraftLine,
+  product: StaffMenuProductDTO | undefined,
+  products?: ProductIndex,
+): number {
   if (line.priceCents != null) return line.priceCents;
-  if (!product) return 0;
-  return variantOf(product, line.variantId)?.priceCents ?? product.priceCents;
+  return menuCents(line, product, products) ?? 0;
 }
 
-/** The menu's price of one (size included), before any correction. */
-export function menuCents(line: DraftLine, product: StaffMenuProductDTO | undefined): number | null {
+/**
+ * The menu's price of one (size included), before any correction: half and half costs the dearer
+ * half, a familiare both halves plus the surcharge (`products` finds the other half).
+ */
+export function menuCents(
+  line: DraftLine,
+  product: StaffMenuProductDTO | undefined,
+  products?: ProductIndex,
+): number | null {
   if (!product) return null;
-  return variantOf(product, line.variantId)?.priceCents ?? product.priceCents;
+  const main = variantOf(product, line.variantId)?.priceCents ?? product.priceCents;
+  const half = line.half ? products?.get(line.half) : undefined;
+  return pizzaPriceCents(main, half ? half.priceCents : null, !!line.family);
 }
 
-export function unitCents(line: DraftLine, product: StaffMenuProductDTO | undefined): number {
+export function unitCents(
+  line: DraftLine,
+  product: StaffMenuProductDTO | undefined,
+  products?: ProductIndex,
+): number {
   if (!product && line.productId) return 0;
-  return baseCents(line, product) + line.extras.reduce((s, e) => s + e.priceCents * e.quantity, 0);
+  return baseCents(line, product, products) + line.extras.reduce((s, e) => s + e.priceCents * e.quantity, 0);
 }
 
-/** What the line is called on the comanda. */
-export function lineName(line: DraftLine, product: StaffMenuProductDTO | undefined): string {
-  return product?.name ?? line.name ?? "";
+/** What the line is called on the comanda: "Margherita / Capricciosa" for half and half. */
+export function lineName(
+  line: DraftLine,
+  product: StaffMenuProductDTO | undefined,
+  products?: ProductIndex,
+): string {
+  if (!product) return line.name ?? "";
+  const half = line.half ? products?.get(line.half) : undefined;
+  return pizzaName(product.name, half?.name ?? null);
+}
+
+/** How it is made, besides its ingredients: "Familiare · metà e metà · come antipasto". */
+export function lineKind(line: DraftLine): string | null {
+  const parts = [
+    line.family ? "Familiare" : null,
+    line.half ? "metà e metà" : null,
+    line.asStarter ? "come antipasto" : null,
+  ];
+  const shown = parts.filter(Boolean);
+  return shown.length ? shown.join(" · ") : null;
 }
 
 export function isPlain(line: DraftLine): boolean {
   return (
-    line.removed.length === 0 && line.extras.length === 0 && !line.notes.trim() && line.priceCents == null
+    line.removed.length === 0 &&
+    line.extras.length === 0 &&
+    !line.notes.trim() &&
+    line.priceCents == null &&
+    !line.asStarter &&
+    !line.half &&
+    !line.family
   );
+}
+
+/**
+ * The menu at the prices that apply: drinks cost "servito" only at a table with a pizza or a panino;
+ * otherwise (takeaway, drinks and antipasti only) the lower price of each product and format
+ * (empty = the same).
+ */
+export function menuFor(menu: StaffMenuDTO, served: boolean): StaffMenuDTO {
+  if (served) return menu;
+  const cheaper = menu.categories.some((c) =>
+    c.products.some(
+      (p) => p.takeawayPriceCents !== null || p.variants.some((v) => v.takeawayPriceCents !== null),
+    ),
+  );
+  if (!cheaper) return menu;
+  return {
+    ...menu,
+    categories: menu.categories.map((c) => ({
+      ...c,
+      products: c.products.map((p) => {
+        const variants = p.variants.map((v) => ({ ...v, priceCents: v.takeawayPriceCents ?? v.priceCents }));
+        return {
+          ...p,
+          priceCents: variants[0]?.priceCents ?? p.takeawayPriceCents ?? p.priceCents,
+          variants,
+        };
+      }),
+    })),
+  };
+}
+
+/** The comanda has a pizza, a panino or a hamburger: at a table the drinks then cost "servito". */
+export function hasMeal(draft: Pick<Draft, "lines">, menu: StaffMenuDTO): boolean {
+  const meals = menu.categories.filter(isMealSection);
+  const sections = new Set(meals.map((c) => c.id));
+  const dishes = new Set(meals.flatMap((c) => c.products.map((p) => p.id)));
+  return draft.lines.some((l) =>
+    l.productId ? dishes.has(l.productId) : !!l.categoryId && sections.has(l.categoryId),
+  );
+}
+
+/** The pizzas of the menu (their section prints as PIZZE): they can be half and half or familiare. */
+export function isPizzaSection(category: { name: string; ticketSection: string | null }): boolean {
+  return /pizz/i.test(category.ticketSection ?? category.name);
 }
 
 /** One more of a dish: the same plain line grows, otherwise a new line. Returns the line's key. */
@@ -243,7 +333,10 @@ export function pickupIso(hhmm: string, now = new Date()): string | null {
  * (an addition charges only the difference).
  */
 export function totals(draft: Draft, products: ProductIndex, coverChargeCents: number, chargedCovers = 0) {
-  const itemsCents = draft.lines.reduce((s, l) => s + unitCents(l, productOf(products, l)) * l.quantity, 0);
+  const itemsCents = draft.lines.reduce(
+    (s, l) => s + unitCents(l, productOf(products, l), products) * l.quantity,
+    0,
+  );
   const coversCents = draft.mode === "TABLE" ? (draft.covers - chargedCovers) * coverChargeCents : 0;
   const count = draft.lines.reduce((n, l) => n + l.quantity, 0);
   return { itemsCents, coversCents, totalCents: itemsCents + coversCents, count };
@@ -312,8 +405,12 @@ function parseDraft(raw: string | null, menu: StaffMenuDTO): Draft | null {
       tableId: saved.tableId && tables.has(saved.tableId) ? saved.tableId : null,
       // Dishes removed from the menu in the meantime are dropped; lines written by hand stay (a
       // section gone from the menu leaves them to the till).
-      lines: saved.lines.flatMap((l) => {
-        if (l.productId) return products.has(l.productId) ? [l] : [];
+      lines: saved.lines.flatMap((l): DraftLine[] => {
+        // The other half gone from the menu: a whole pizza again.
+        if (l.productId)
+          return products.has(l.productId)
+            ? [{ ...l, half: l.half && products.has(l.half) ? l.half : null }]
+            : [];
         if (!l.name?.trim() || typeof l.priceCents !== "number") return [];
         return [{ ...l, categoryId: l.categoryId && categories.has(l.categoryId) ? l.categoryId : null }];
       }),

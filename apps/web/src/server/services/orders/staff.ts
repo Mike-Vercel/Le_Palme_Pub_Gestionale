@@ -1,5 +1,14 @@
 import "server-only";
-import { computeTotals, formatOrderNumber, tableDisplayName } from "@lepalme/domain";
+import {
+  computeTotals,
+  defaultServedCents,
+  formatOrderNumber,
+  pizzaName,
+  pizzaPriceCents,
+  pizzaVariant,
+  servedPriceCents,
+  tableDisplayName,
+} from "@lepalme/domain";
 import type { StaffMenuDTO, StaffMenuProductDTO, StaffOrderResultDTO } from "@lepalme/types";
 import type { StaffOrderInput, staffMenuProductInput } from "@lepalme/validation";
 import type { z } from "zod";
@@ -19,6 +28,7 @@ import {
   COVER_VAT_BPS,
   listOpenTabs,
   lockTab,
+  repriceTab,
   tabLabel,
   tabUpdated,
   UNNAMED_TAKEAWAY,
@@ -51,10 +61,12 @@ function toStaffProduct(
     name: p.name,
     description: p.description,
     priceCents: p.variants[0]?.priceCents ?? p.priceCents,
+    takeawayPriceCents: p.variants.length ? null : p.takeawayPriceCents,
     variants: p.variants.map((v) => ({
       id: v.id,
       name: v.name,
       priceCents: v.priceCents,
+      takeawayPriceCents: v.takeawayPriceCents,
       isAvailable: v.isAvailable,
     })),
     ingredients: p.ingredients,
@@ -255,11 +267,13 @@ const modifiersOf = (line: StaffOrderInput["lines"][number]) => [
 ];
 
 /**
- * Prices the lines on the current menu (or at the price the waiter typed); every problem is reported
- * with the dish name.
+ * Prices the lines on the current menu (or at the price the waiter typed): to take away some drinks
+ * cost less. Every problem is reported with the dish name.
  */
-async function priceLines(input: StaffOrderInput, now: Date) {
-  const productIds = input.lines.flatMap((l) => (l.productId ? [l.productId] : []));
+async function priceLines(input: StaffOrderInput, now: Date, atTable: boolean) {
+  const productIds = input.lines.flatMap((l) =>
+    l.productId ? [l.productId, ...(l.half ? [l.half] : [])] : [],
+  );
   const categoryIds = input.lines.flatMap((l) => (!l.productId && l.categoryId ? [l.categoryId] : []));
   const [products, categories] = await Promise.all([
     db.product.findMany({
@@ -298,6 +312,10 @@ async function priceLines(input: StaffOrderInput, now: Date) {
         lineTotalCents: unitPriceCents * line.quantity,
         vatRateBps: category?.products[0]?.vatRateBps ?? FREE_LINE_VAT_BPS,
         notes: line.notes,
+        asStarter: line.asStarter,
+        halfProductId: null,
+        family: false,
+        priceOverridden: true,
         allergens: [],
         modifiers: modifiersOf(line),
       };
@@ -318,21 +336,36 @@ async function priceLines(input: StaffOrderInput, now: Date) {
     }
     if (line.quantity > p.maxQuantityPerLine)
       throw new AppError("VALIDATION_FAILED", `${p.name}: al massimo ${p.maxQuantityPerLine} per riga.`);
-    // A price corrected by the waiter replaces the menu's (the extras stay on top).
-    const unitPriceCents = (line.priceCents ?? variant?.priceCents ?? p.priceCents) + extrasCents;
+    // Pizza half and half: the other half, whole and available.
+    const half = line.half ? byId.get(line.half) : null;
+    if (line.half && !half)
+      throw new AppError("PRODUCT_UNAVAILABLE", `${p.name}: l'altra metà non è più nel menu.`);
+    if (half && !available(half, now)) throw new AppError("PRODUCT_UNAVAILABLE", `${half.name} è esaurito.`);
+    // Served at the table or taken away, half and half, familiare. A price corrected by the waiter
+    // replaces the menu's (the extras stay on top).
+    const menuPrice = pizzaPriceCents(
+      servedPriceCents(variant ?? p, atTable),
+      half ? defaultServedCents(half, atTable) : null,
+      line.family,
+    );
+    const unitPriceCents = (line.priceCents ?? menuPrice) + extrasCents;
     return {
       productId: p.id,
       variantId: variant?.id ?? null,
       categoryId: null,
-      name: p.name,
+      name: pizzaName(p.name, half?.name ?? null),
       posCode: p.posCode,
-      variantName: variant?.name ?? null,
+      variantName: pizzaVariant(variant?.name ?? null, !!half, line.family),
       quantity: line.quantity,
       unitPriceCents,
       lineTotalCents: unitPriceCents * line.quantity,
       vatRateBps: p.vatRateBps,
       notes: line.notes,
-      allergens: p.allergens.map((a) => a.allergen),
+      asStarter: line.asStarter,
+      halfProductId: half?.id ?? null,
+      family: line.family,
+      priceOverridden: line.priceCents !== null,
+      allergens: [...new Set([...p.allergens, ...(half?.allergens ?? [])].map((a) => a.allergen))],
       modifiers: modifiersOf(line),
     };
   });
@@ -369,7 +402,7 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
     });
   const tableName = table ? tableDisplayName(table.room.name, table.label) : null;
 
-  const lines = await priceLines(input, now);
+  const lines = await priceLines(input, now, atTable);
 
   const order = await db
     .$transaction(async (tx) => {
@@ -383,6 +416,8 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
               kind: "TABLE",
               tableId: table!.id,
               tableName,
+              // A name to remember the table by ("Rossi"), if the waiter wrote one.
+              customerName: input.customerName,
               covers: input.covers ?? 0,
               openedAt: now,
               openedById: viewer.userId,
@@ -417,6 +452,8 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
       if (!tab) throw new AppError("NOT_FOUND", "Conto non trovato: ricarica la pagina.");
       if (tab.closedAt)
         throw new AppError("CONFLICT", "Questo conto è già stato chiuso: scegli di nuovo tavolo o asporto.");
+      if (atTable && input.customerName && !tab.customerName)
+        await tx.tab.update({ where: { id: tab.id }, data: { customerName: input.customerName } });
       const previous = await tx.order.aggregate({ where: { tabId }, _max: { tabSequence: true } });
       const sequence = (previous._max.tabSequence ?? 0) + 1;
       // Guests: set when the table opens, changed by a later comanda only when the waiter says so.
@@ -500,6 +537,9 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
           },
         },
       });
+      // Drinks are "servito" only at a table with a pizza or a panino: the first one makes the drinks
+      // already on the bill (and in this comanda) cost so; without, they keep the lower price.
+      await repriceTab(tx, tab.id);
       if (atTable && covers !== tab.covers) {
         await tx.tab.update({ where: { id: tab.id }, data: { covers } });
         await chargeCovers(tx, tab.id, covers);

@@ -52,6 +52,8 @@ export interface LePalmeMenu {
       name: string;
       description: string | null;
       priceCents: number;
+      /** To take away, when it costs less than at the table (most drinks: 180 instead of 200). */
+      takeawayPriceCents?: number;
       variants: { name: string; priceCents: number }[];
       allergens: Allergen[];
       allergensDeclared: boolean;
@@ -195,6 +197,7 @@ export async function seedLePalmeMenu(db: Database) {
           description: p.description,
           ingredients: ingredientsOf(p.description),
           priceCents: p.priceCents,
+          takeawayPriceCents: p.takeawayPriceCents ?? null,
           vatRateBps: menu.vatRateBps,
           tags: p.tags,
           spicyLevel: p.spicyLevel,

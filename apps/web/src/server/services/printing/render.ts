@@ -42,6 +42,9 @@ export function connectionLabel(p: Pick<Printer, "transport" | "host" | "port" |
   return p.target ?? "?";
 }
 
+/** Heading of the dishes asked "come antipasto". */
+const STARTERS = "ANTIPASTI";
+
 /** What a ticket needs of an order line. */
 export const ticketItemInclude = {
   modifiers: true,
@@ -75,9 +78,12 @@ export function toTicketItem(i: TicketItemRow, quantity = i.quantity): TicketIte
     unitPriceCents: i.unitPriceCents,
     lineTotalCents: i.unitPriceCents * quantity,
     categoryId: i.product?.categoryId ?? i.categoryId,
-    section: category
-      ? { name: category.ticketSection?.trim() || category.name, position: category.position }
-      : null,
+    // "Come antipasto": with the antipasti, at the top of the ticket.
+    section: i.asStarter
+      ? { name: STARTERS, position: -1 }
+      : category
+        ? { name: category.ticketSection?.trim() || category.name, position: category.position }
+        : null,
   };
 }
 

@@ -42,6 +42,8 @@ interface VariantDraft {
   id?: string;
   name: string;
   price: string;
+  /** To take away: empty = as served. */
+  takeaway: string;
   isAvailable: boolean;
   isDefault: boolean;
 }
@@ -168,12 +170,14 @@ export function ProductEditor({
   const [ingredients, setIngredients] = useState(product?.ingredients.join(", ") ?? "");
   const [posCode, setPosCode] = useState(product?.posCode ?? "");
   const [price, setPrice] = useState(centsToInput(product?.priceCents ?? null));
+  const [takeaway, setTakeaway] = useState(centsToInput(product?.takeawayPriceCents ?? null));
   const [vat, setVat] = useState(product?.vatRateBps ?? 1000);
   const [variants, setVariants] = useState<VariantDraft[]>(
     product?.variants.map((v) => ({
       id: v.id,
       name: v.name,
       price: centsToInput(v.priceCents),
+      takeaway: centsToInput(v.takeawayPriceCents),
       isAvailable: v.isAvailable,
       isDefault: v.isDefault,
     })) ?? [],
@@ -219,14 +223,21 @@ export function ProductEditor({
     const priceCents = parseEuroToCents(price);
     if (name.trim().length < 2) next.name = "Inserisci il nome.";
     if (!variants.length && priceCents === null) next.priceCents = "Prezzo non valido (es. 8,90).";
+    // To take away: empty = the same as served.
+    const takeawayCents = takeaway.trim() ? parseEuroToCents(takeaway) : null;
+    if (!variants.length && takeaway.trim() && takeawayCents === null)
+      next.takeawayPriceCents = "Prezzo non valido (es. 1,80).";
     const variantInputs = variants.map((v, i) => {
       const cents = parseEuroToCents(v.price);
+      const away = v.takeaway.trim() ? parseEuroToCents(v.takeaway) : null;
       if (!v.name.trim()) next[`variants.${i}.name`] = "Nome variante mancante.";
       if (cents === null) next[`variants.${i}.priceCents`] = "Prezzo non valido.";
+      if (v.takeaway.trim() && away === null) next[`variants.${i}.takeawayPriceCents`] = "Prezzo non valido.";
       return {
         ...(v.id ? { id: v.id } : {}),
         name: v.name.trim(),
         priceCents: cents ?? 0,
+        takeawayPriceCents: away,
         isAvailable: v.isAvailable,
         isDefault: v.isDefault,
       };
@@ -245,6 +256,7 @@ export function ProductEditor({
         .filter(Boolean),
       posCode: posCode.trim() || null,
       priceCents: priceCents ?? 0,
+      takeawayPriceCents: variants.length ? null : takeawayCents,
       vatRateBps: vat,
       isVisible: visible,
       isFeatured: featured,
@@ -391,17 +403,39 @@ export function ProductEditor({
       <Section title="Prezzo">
         <div className="grid gap-4 md:grid-cols-2">
           {variants.length === 0 ? (
-            <Field label="Prezzo (€)" error={errors.priceCents}>
-              {(p) => (
-                <Input
-                  {...p}
-                  inputMode="decimal"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="8,90"
-                />
-              )}
-            </Field>
+            <>
+              <Field
+                label="Servito (€)"
+                hint="Al tavolo con almeno una pizza o un panino."
+                error={errors.priceCents}
+              >
+                {(p) => (
+                  <Input
+                    {...p}
+                    inputMode="decimal"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="2,00"
+                  />
+                )}
+              </Field>
+              <Field
+                label="Non servito (€)"
+                optional
+                hint="Asporto, o al tavolo con solo bevande e antipasti. Vuoto = come servito. L'app sceglie da sola."
+                error={errors.takeawayPriceCents}
+              >
+                {(p) => (
+                  <Input
+                    {...p}
+                    inputMode="decimal"
+                    value={takeaway}
+                    onChange={(e) => setTakeaway(e.target.value)}
+                    placeholder={price || "1,80"}
+                  />
+                )}
+              </Field>
+            </>
           ) : null}
           <Field label="IVA">
             {(p) => (
@@ -429,8 +463,16 @@ export function ProductEditor({
               <span className="font-normal text-fg-muted">(es. porzione piccola / grande)</span>
             )}
           </p>
+          {variants.length ? (
+            <div className="grid grid-cols-[1fr_84px_84px_auto_auto] gap-2 text-caption font-semibold text-fg-muted">
+              <span>Nome</span>
+              <span>Servito €</span>
+              <span>Non servito €</span>
+              <span className="col-span-2" />
+            </div>
+          ) : null}
           {variants.map((v, i) => (
-            <div key={v.id ?? i} className="grid grid-cols-[1fr_120px_auto_auto] items-start gap-2">
+            <div key={v.id ?? i} className="grid grid-cols-[1fr_84px_84px_auto_auto] items-start gap-2">
               <Input
                 aria-label="Nome variante"
                 value={v.name}
@@ -449,6 +491,16 @@ export function ProductEditor({
                   setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))
                 }
                 placeholder="0,00"
+              />
+              <Input
+                aria-label="Prezzo variante non servito"
+                inputMode="decimal"
+                value={v.takeaway}
+                aria-invalid={!!errors[`variants.${i}.takeawayPriceCents`]}
+                onChange={(e) =>
+                  setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, takeaway: e.target.value } : x)))
+                }
+                placeholder={v.price || "come servito"}
               />
               <label className="flex h-12 items-center gap-2 text-caption">
                 <Checkbox
@@ -475,7 +527,13 @@ export function ProductEditor({
             onClick={() =>
               setVariants((vs) => [
                 ...vs,
-                { name: "", price: vs.length ? "" : price, isAvailable: true, isDefault: vs.length === 0 },
+                {
+                  name: "",
+                  price: vs.length ? "" : price,
+                  takeaway: vs.length ? "" : takeaway,
+                  isAvailable: true,
+                  isDefault: vs.length === 0,
+                },
               ])
             }
           >

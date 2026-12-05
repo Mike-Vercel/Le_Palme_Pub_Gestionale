@@ -15,7 +15,9 @@ datasource db {
   provider = "postgresql"
 }
 
-/* ============================================================== enums */
+/**
+ * ============================================================== enums
+ */
 
 enum Role {
   CUSTOMER
@@ -294,7 +296,9 @@ enum PrintJobStatus {
   CANCELLED
 }
 
-/* ============================================================== identity (Better Auth) */
+/**
+ * ============================================================== identity (Better Auth)
+ */
 
 model User {
   id                 String    @id @default(uuid(7)) @db.Uuid
@@ -386,7 +390,9 @@ model Verification {
   @@map("verifications")
 }
 
-/* ============================================================== customers */
+/**
+ * ============================================================== customers
+ */
 
 model CustomerProfile {
   id                   String           @id @default(uuid(7)) @db.Uuid
@@ -445,35 +451,37 @@ model Favorite {
   @@map("favorites")
 }
 
-/* ============================================================== catalog */
+/**
+ * ============================================================== catalog
+ */
 
 model Category {
-  id             String        @id @default(uuid(7)) @db.Uuid
-  slug           String        @unique
-  name           String
-  description    String?
-  position       Int           @default(0)
-  isVisible      Boolean       @default(true)
+  id               String        @id @default(uuid(7)) @db.Uuid
+  slug             String        @unique
+  name             String
+  description      String?
+  position         Int           @default(0)
+  isVisible        Boolean       @default(true)
   /// Daily window "HH:mm" (restaurant time) when the category's dishes can be ordered, e.g. dinner
   /// only; null = all day. A window may cross midnight (from > until).
-  availableFrom  String?
-  availableUntil String?
+  availableFrom    String?
+  availableUntil   String?
   /// Heading of this section on the printed comanda ("ANTIPASTI", "PIZZE"): categories with the
   /// same heading print together. Null = the category's name.
-  ticketSection  String?
+  ticketSection    String?
   /// Made in the kitchen or at the pizzeria (pizzas, panini…), not just handed over (drinks): a
   /// comanda added to a takeaway prints only if it has something to prepare.
-  needsPreparation Boolean     @default(true)
+  needsPreparation Boolean       @default(true)
   /// Optional explicit cover; defaults to the first product photo.
-  coverImageId   String?       @db.Uuid
-  coverImage     ProductImage? @relation("CategoryCover", fields: [coverImageId], references: [id], onDelete: SetNull)
-  sourceProvider String?
-  sourceId       String?
-  products       Product[]
+  coverImageId     String?       @db.Uuid
+  coverImage       ProductImage? @relation("CategoryCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  sourceProvider   String?
+  sourceId         String?
+  products         Product[]
   /// Lines written by hand in a comanda ("Scrivi qui") that go with this section.
-  orderItems     OrderItem[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  orderItems       OrderItem[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   @@unique([sourceProvider, sourceId])
   @@index([position])
@@ -481,10 +489,10 @@ model Category {
 }
 
 model Product {
-  id                    String                 @id @default(uuid(7)) @db.Uuid
-  slug                  String                 @unique
-  categoryId            String                 @db.Uuid
-  category              Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  id                    String       @id @default(uuid(7)) @db.Uuid
+  slug                  String       @unique
+  categoryId            String       @db.Uuid
+  category              Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   name                  String
   nameZh                String?
   description           String?
@@ -493,28 +501,31 @@ model Product {
   /// Code printed on the restaurant menu/POS (e.g. "D03"). Not unique at the source.
   posCode               String?
   priceCents            Int
-  vatRateBps            Int                    @default(1000)
+  /// Price to take away when it differs from the table's (a drink: €2 at the table, €1.80 to take
+  /// away). Null = the same. Products with formats keep their formats' prices.
+  takeawayPriceCents    Int?
+  vatRateBps            Int          @default(1000)
   /// "Esaurito" toggle. Effective availability also considers `unavailableUntil`.
-  isAvailable           Boolean                @default(true)
+  isAvailable           Boolean      @default(true)
   /// "Disponibile nuovamente domani": the product becomes orderable again at this instant.
   unavailableUntil      DateTime?
-  isVisible             Boolean                @default(true)
-  isFeatured            Boolean                @default(false)
+  isVisible             Boolean      @default(true)
+  isFeatured            Boolean      @default(false)
   tags                  ProductTag[]
-  spicyLevel            Int                    @default(0)
-  excludedFromDiscounts Boolean                @default(false)
+  spicyLevel            Int          @default(0)
+  excludedFromDiscounts Boolean      @default(false)
   /// False when the allergen list was never declared: the UI then asks customers to contact the restaurant.
-  allergensDeclared     Boolean                @default(false)
-  maxQuantityPerLine    Int                    @default(30)
-  position              Int                    @default(0)
+  allergensDeclared     Boolean      @default(false)
+  maxQuantityPerLine    Int          @default(30)
+  position              Int          @default(0)
   /// A combo: several dishes at a special price (contents in ComboItem, shown in "Offerte").
-  isCombo               Boolean                @default(false)
+  isCombo               Boolean      @default(false)
   sourceProvider        String?
   sourceId              String?
   /// Untouched source values (names, description) kept for audits and re-imports.
   sourceData            Json?
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
   deletedAt             DateTime?
 
   images         ProductImage[]
@@ -570,16 +581,18 @@ model ProductImage {
 }
 
 model ProductVariant {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  productId   String   @db.Uuid
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  name        String
-  priceCents  Int
-  isAvailable Boolean  @default(true)
-  isDefault   Boolean  @default(false)
-  position    Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  productId          String   @db.Uuid
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name               String
+  priceCents         Int
+  /// To take away, when it differs from the table's (an amaro served or to take away). Null = the same.
+  takeawayPriceCents Int?
+  isAvailable        Boolean  @default(true)
+  isDefault          Boolean  @default(false)
+  position           Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   orderItems OrderItem[]
 
@@ -597,12 +610,12 @@ model AllergenInfo {
 }
 
 model ProductAllergen {
-  productId String       @db.Uuid
-  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
-  allergen  Allergen
-  info      AllergenInfo @relation(fields: [allergen], references: [code])
+  productId  String       @db.Uuid
+  product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  allergen   Allergen
+  info       AllergenInfo @relation(fields: [allergen], references: [code])
   /// "Può contenere tracce di…" when true.
-  mayContain Boolean     @default(false)
+  mayContain Boolean      @default(false)
 
   @@id([productId, allergen])
   @@map("product_allergens")
@@ -660,7 +673,9 @@ model ProductModifierGroup {
   @@map("product_modifier_groups")
 }
 
-/* ============================================================== cart */
+/**
+ * ============================================================== cart
+ */
 
 /// Account cart, synchronised across devices (web, PWA, native). Guests keep the cart on the device.
 model Cart {
@@ -695,7 +710,9 @@ model CartItem {
   @@map("cart_items")
 }
 
-/* ============================================================== orders */
+/**
+ * ============================================================== orders
+ */
 
 model Order {
   id              String          @id @default(uuid(7)) @db.Uuid
@@ -848,6 +865,15 @@ model OrderItem {
   /// Open tables: how many of these the customers already paid before closing the bill
   /// ("le birre le pago io"). Paid ones stay on the bill, marked, and cannot be taken off.
   paidQuantity          Int                 @default(0)
+  /// A pizza (or any dish) asked "come antipasto": it prints under ANTIPASTI, to come out first.
+  asStarter             Boolean             @default(false)
+  /// Pizza half and half: the other half (the first is `productId`). Kept to price it again when the
+  /// bill moves between table and takeaway.
+  halfProductId         String?             @db.Uuid
+  /// Pizza "familiare": both halves (or the same pizza twice) plus the surcharge.
+  family                Boolean             @default(false)
+  /// The waiter typed the price: it stays when the bill moves between table and takeaway.
+  priceOverridden       Boolean             @default(false)
   modifiers             OrderItemModifier[]
 
   @@index([orderId])
@@ -887,7 +913,9 @@ model OrderStatusHistory {
   @@map("order_status_history")
 }
 
-/* ============================================================== payments */
+/**
+ * ============================================================== payments
+ */
 
 model Payment {
   id                String          @id @default(uuid(7)) @db.Uuid
@@ -962,7 +990,9 @@ model IdempotencyRecord {
   @@map("idempotency_records")
 }
 
-/* ============================================================== delivery */
+/**
+ * ============================================================== delivery
+ */
 
 model DeliveryZone {
   id                         String           @id @default(uuid(7)) @db.Uuid
@@ -993,12 +1023,12 @@ model DeliveryZone {
 }
 
 model Delivery {
-  id                    String         @id @default(uuid(7)) @db.Uuid
-  orderId               String         @unique @db.Uuid
-  order                 Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  riderId               String?        @db.Uuid
-  rider                 Rider?         @relation(fields: [riderId], references: [id], onDelete: SetNull)
-  status                DeliveryStatus @default(UNASSIGNED)
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  orderId               String          @unique @db.Uuid
+  order                 Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  riderId               String?         @db.Uuid
+  rider                 Rider?          @relation(fields: [riderId], references: [id], onDelete: SetNull)
+  status                DeliveryStatus  @default(UNASSIGNED)
   assignedAt            DateTime?
   toRestaurantAt        DateTime?
   arrivedAtRestaurantAt DateTime?
@@ -1008,8 +1038,8 @@ model Delivery {
   cancelledAt           DateTime?
   nearbyNotifiedAt      DateTime?
   cashCollectedCents    Int?
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
   locations             RiderLocation[]
 
   @@index([riderId, status])
@@ -1060,7 +1090,9 @@ model RiderLocation {
   @@map("rider_locations")
 }
 
-/* ============================================================== promotions & loyalty */
+/**
+ * ============================================================== promotions & loyalty
+ */
 
 model Coupon {
   id                  String            @id @default(uuid(7)) @db.Uuid
@@ -1175,7 +1207,9 @@ model LoyaltyReward {
   @@map("loyalty_rewards")
 }
 
-/* ============================================================== notifications & consent */
+/**
+ * ============================================================== notifications & consent
+ */
 
 model Notification {
   id        String               @id @default(uuid(7)) @db.Uuid
@@ -1279,7 +1313,9 @@ model ConsentRecord {
   @@map("consent_records")
 }
 
-/* ============================================================== restaurant configuration */
+/**
+ * ============================================================== restaurant configuration
+ */
 
 /// Singleton row ("default") holding every setting editable from the admin.
 model RestaurantSettings {
@@ -1379,7 +1415,9 @@ model Closure {
   @@map("closures")
 }
 
-/* ============================================================== table service */
+/**
+ * ============================================================== table service
+ */
 
 /// A dining room of the pub ("Sala 1", "Le Palme", "Ingresso"): waiters pick the room, then the table.
 model DiningRoom {
@@ -1494,7 +1532,9 @@ model DayClose {
   @@map("day_closes")
 }
 
-/* ============================================================== support & audit */
+/**
+ * ============================================================== support & audit
+ */
 
 model SupportTicket {
   id        String           @id @default(uuid(7)) @db.Uuid
@@ -1573,88 +1613,90 @@ model RateLimit {
   @@map("rate_limits")
 }
 
-/* ============================================================== printing */
+/**
+ * ============================================================== printing
+ */
 
 /// A computer of the restaurant running the Le Palme Pub print service ("Le Palme Stampa"): it is on the
 /// same network as the printers, which the cloud cannot reach. Authenticated by a secret key.
 model PrintAgent {
-  id         String    @id @default(uuid(7)) @db.Uuid
-  name       String
+  id               String    @id @default(uuid(7)) @db.Uuid
+  name             String
   /// SHA-256 of the secret key (the key itself is shown once, at creation).
-  tokenHash  String    @unique
+  tokenHash        String    @unique
   /// Last characters of the key, to recognise it.
-  tokenHint  String
-  lastSeenAt DateTime?
+  tokenHint        String
+  lastSeenAt       DateTime?
   /// When the service started (it stays fully awake for a while after a restart).
-  startedAt  DateTime?
-  version    String?
-  hostname   String?
-  platform   String?
+  startedAt        DateTime?
+  version          String?
+  hostname         String?
+  platform         String?
   /// Stay awake until then (a test print or a reprint requested while the restaurant is closed).
-  wakeUntil  DateTime?
+  wakeUntil        DateTime?
   /// Printers found on the restaurant network by the last search ([{ host, port }]).
-  discovered      Json?
-  discoveredAt    DateTime?
+  discovered       Json?
+  discoveredAt     DateTime?
   /// The back office asked for a new search of the network.
-  scanRequestedAt DateTime?
+  scanRequestedAt  DateTime?
   /// The back office ("Controllo stampanti…" when the app opens) asked to check every printer now.
   checkRequestedAt DateTime?
   /// The last check asked for has been done (statuses reported right after).
-  checkedAt       DateTime?
-  revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-  printers   Printer[]
+  checkedAt        DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  printers         Printer[]
 
   @@map("print_agents")
 }
 
 model Printer {
-  id                 String            @id @default(uuid(7)) @db.Uuid
-  name               String
-  role               PrinterRole       @default(KITCHEN)
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  name                String
+  role                PrinterRole       @default(KITCHEN)
   /// Key of the model list in @lepalme/printing (e.g. "epson-tm-t20iii").
-  model              String
-  agentId            String?           @db.Uuid
-  agent              PrintAgent?       @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  model               String
+  agentId             String?           @db.Uuid
+  agent               PrintAgent?       @relation(fields: [agentId], references: [id], onDelete: SetNull)
   /// "tcp" (network), "windows-share" or "device".
-  transport          String            @default("tcp")
-  host               String?
-  port               Int               @default(9100)
+  transport           String            @default("tcp")
+  host                String?
+  port                Int               @default(9100)
   /// Network card of the printer (learned by the print computer): if the router gives the printer a
   /// new address, the print computer finds it again by this and updates `host` by itself.
-  macAddress         String?
+  macAddress          String?
   /// Windows shared printer name or Linux device path.
-  target             String?
-  paperWidthMm       Int               @default(80)
+  target              String?
+  paperWidthMm        Int               @default(80)
   /// Characters per line, when the model default does not fit this printer.
-  columns            Int?
-  codePage           String?
-  copies             Int               @default(1)
+  columns             Int?
+  codePage            String?
+  copies              Int               @default(1)
   /// Prices, totals and "non fiscal" footer (till copy).
-  showPrices         Boolean           @default(false)
+  showPrices          Boolean           @default(false)
   /// Print each order as soon as it is accepted.
-  autoPrint          Boolean           @default(true)
+  autoPrint           Boolean           @default(true)
   /// Print a "cancelled" ticket when a printed order is cancelled.
-  printCancellations Boolean           @default(true)
+  printCancellations  Boolean           @default(true)
   /// Only these menu categories (empty = whole order).
-  categoryIds        String[]          @db.Uuid
+  categoryIds         String[]          @db.Uuid
   /// Also these, but only when the comanda has a dish of `sideWithCategoryIds`: the antipasti reach
   /// the pizzeria only together with pizzas (antipasti and drinks alone stay at the bancone).
   sideCategoryIds     String[]          @default([]) @db.Uuid
   sideWithCategoryIds String[]          @default([]) @db.Uuid
   /// Only these order types (empty = all).
-  fulfillmentTypes   FulfillmentType[]
+  fulfillmentTypes    FulfillmentType[]
   /// Ask the printer for paper/cover state (ESC/POS printers that support it).
-  statusCheck        Boolean           @default(true)
-  isEnabled          Boolean           @default(true)
-  position           Int               @default(0)
-  status             PrinterStatus     @default(UNKNOWN)
-  statusDetail       String?
-  statusAt           DateTime?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-  jobs               PrintJob[]
+  statusCheck         Boolean           @default(true)
+  isEnabled           Boolean           @default(true)
+  position            Int               @default(0)
+  status              PrinterStatus     @default(UNKNOWN)
+  statusDetail        String?
+  statusAt            DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  jobs                PrintJob[]
 
   @@index([agentId])
   @@map("printers")

@@ -1,5 +1,12 @@
 import "server-only";
-import { computeTotals, tableDisplayName } from "@lepalme/domain";
+import {
+  computeTotals,
+  defaultServedCents,
+  isMealSection,
+  pizzaPriceCents,
+  servedPriceCents,
+  tableDisplayName,
+} from "@lepalme/domain";
 import type { OpenTabDTO, OrderStatus, TabDetailDTO } from "@lepalme/types";
 import type { TabCloseInput, TabPayInput, TabRemoveInput } from "@lepalme/validation";
 import type { Viewer } from "../../auth/session";
@@ -27,6 +34,17 @@ export const COVER_VAT_BPS = 1000;
 /** What an unnamed takeaway is called on the order lists. */
 export const UNNAMED_TAKEAWAY = "Asporto";
 
+/** What tells whether a line is a meal (pizza, panino, hamburger). */
+const mealSelect = {
+  product: { select: { category: { select: { name: true, ticketSection: true } } } },
+  category: { select: { name: true, ticketSection: true } },
+} satisfies Prisma.OrderItemSelect;
+
+function isMeal(i: Prisma.OrderItemGetPayload<{ select: typeof mealSelect }>): boolean {
+  const category = i.product?.category ?? i.category;
+  return !!category && isMealSection(category);
+}
+
 const summarySelect = {
   id: true,
   kind: true,
@@ -44,7 +62,13 @@ const summarySelect = {
   paidCardCents: true,
   orders: {
     orderBy: { tabSequence: "asc" },
-    select: { displayNumber: true, cancelledAt: true, totalCents: true, placedAt: true },
+    select: {
+      displayNumber: true,
+      cancelledAt: true,
+      totalCents: true,
+      placedAt: true,
+      items: { select: mealSelect },
+    },
   },
   payments: { select: { cashCents: true, cardCents: true } },
 } satisfies Prisma.TabSelect;
@@ -56,7 +80,11 @@ export function tabLabel(
   tab: Pick<TabSummaryRow, "kind" | "tableName" | "customerName">,
   firstNumber: string | null,
 ): string {
-  if (tab.kind === "TABLE") return tab.tableName ?? "Tavolo";
+  if (tab.kind === "TABLE") {
+    const table = tab.tableName ?? "Tavolo";
+    // A name the waiter wrote to remember the table by.
+    return tab.customerName ? `${table} · ${tab.customerName}` : table;
+  }
   if (tab.customerName) return `Asporto · ${tab.customerName}`;
   return firstNumber ? `Asporto ${firstNumber}` : "Asporto";
 }
@@ -74,6 +102,7 @@ function toSummary(t: TabSummaryRow): OpenTabDTO {
     covers: t.covers,
     openedAt: t.openedAt.toISOString(),
     openedByName: t.openedByName,
+    served: t.kind === "TABLE" && active.some((o) => o.items.some(isMeal)),
     comande: active.length,
     totalCents: active.reduce((s, o) => s + o.totalCents, 0),
     paidCents: t.payments.reduce((s, p) => s + p.cashCents + p.cardCents, 0),
@@ -124,6 +153,8 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
                 notes: true,
                 lineTotalCents: true,
                 paidQuantity: true,
+                asStarter: true,
+                ...mealSelect,
                 modifiers: { select: { name: true, quantity: true, groupName: true } },
               },
             },
@@ -173,6 +204,7 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
         notes: i.notes,
         lineTotalCents: i.lineTotalCents,
         paidQuantity: i.paidQuantity,
+        asStarter: i.asStarter,
       })),
     })),
     payments: tab.payments.map((p) => ({
@@ -294,6 +326,8 @@ export async function afterTabOrderCancelled(tx: Tx, tabId: string): Promise<voi
     });
     return;
   }
+  // The last pizza gone: the drinks are no longer "servito".
+  await repriceTab(tx, tabId);
   if (tab.kind === "TABLE" && tab.covers) await chargeCovers(tx, tabId, tab.covers);
 }
 
@@ -422,6 +456,8 @@ export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Prom
           scheduledFor: null,
         },
       });
+      // A takeaway sitting down: with a pizza or a panino the drinks become "servito".
+      if (tab.kind !== "TABLE") await repriceTab(tx, tabId);
       await chargeCovers(tx, tabId, covers);
     } else {
       if (tab.kind === "TAKEAWAY") throw new AppError("VALIDATION_FAILED", "È già un asporto.");
@@ -440,6 +476,8 @@ export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Prom
           customerName: customerName ?? UNNAMED_TAKEAWAY,
         },
       });
+      // Taken away after all: the takeaway prices.
+      await repriceTab(tx, tabId);
       await chargeCovers(tx, tabId, 0);
     }
 
@@ -623,6 +661,8 @@ export async function removeTabLines(tabId: string, input: TabRemoveInput, actor
       );
       for (const a of queued) agents.add(a);
     }
+    // The last pizza taken off: the drinks are no longer "servito".
+    await repriceTab(tx, tabId);
     await audit(
       { actor, action: "tab.lines_removed", entityType: "Tab", entityId: tabId, after: { lines: removedLog } },
       tx,
@@ -638,6 +678,83 @@ export async function removeTabLines(tabId: string, input: TabRemoveInput, actor
   await nudgeAgents(agentIds);
   await announce(tabId);
   return getTab(tabId);
+}
+
+/**
+ * The drinks of a bill cost "servito" only at a table with at least one pizza or panino (antipasti
+ * do not count): with the first pizza, or once it goes, or when the customers move between table
+ * and takeaway, every line takes its price again. Prices typed by the waiter and lines already
+ * paid stay as they were.
+ */
+export async function repriceTab(tx: Tx, tabId: string): Promise<void> {
+  const tab = await tx.tab.findUnique({ where: { id: tabId }, select: { kind: true } });
+  if (!tab) return;
+  const served =
+    tab.kind === "TABLE" &&
+    (await tx.orderItem.findMany({ where: { order: { tabId, cancelledAt: null } }, select: mealSelect })).some(
+      isMeal,
+    );
+  await repriceServed(tx, tabId, served);
+}
+
+async function repriceServed(tx: Tx, tabId: string, atTable: boolean) {
+  const items = await tx.orderItem.findMany({
+    where: { order: { tabId, cancelledAt: null }, productId: { not: null }, priceOverridden: false, paidQuantity: 0 },
+    select: {
+      id: true,
+      orderId: true,
+      quantity: true,
+      unitPriceCents: true,
+      halfProductId: true,
+      family: true,
+      product: { select: { priceCents: true, takeawayPriceCents: true } },
+      variant: { select: { priceCents: true, takeawayPriceCents: true } },
+      modifiers: { select: { quantity: true, unitPriceCents: true } },
+    },
+  });
+  const halfIds = [...new Set(items.flatMap((i) => (i.halfProductId ? [i.halfProductId] : [])))];
+  const halves = new Map(
+    (halfIds.length
+      ? await tx.product.findMany({
+          where: { id: { in: halfIds } },
+          select: {
+            id: true,
+            priceCents: true,
+            takeawayPriceCents: true,
+            variants: { select: { priceCents: true, takeawayPriceCents: true, isDefault: true } },
+          },
+        })
+      : []
+    ).map((p) => [p.id, p]),
+  );
+  const changed = new Set<string>();
+  for (const i of items) {
+    const main = i.variant ?? i.product;
+    if (!main) continue;
+    const half = i.halfProductId ? halves.get(i.halfProductId) : null;
+    // The other half left the menu: the price stays as it was.
+    if (i.halfProductId && !half) continue;
+    const extras = i.modifiers.reduce((s, m) => s + m.unitPriceCents * m.quantity, 0);
+    const unit =
+      pizzaPriceCents(
+        servedPriceCents(main, atTable),
+        half ? defaultServedCents(half, atTable) : null,
+        i.family,
+      ) + extras;
+    if (unit === i.unitPriceCents) continue;
+    await tx.orderItem.update({
+      where: { id: i.id },
+      data: { unitPriceCents: unit, lineTotalCents: unit * i.quantity },
+    });
+    changed.add(i.orderId);
+  }
+  if (changed.size === 0) return;
+  const config = await loadRestaurantConfig();
+  const orders = await tx.order.findMany({
+    where: { id: { in: [...changed] } },
+    select: { id: true, serviceFeeCents: true },
+  });
+  for (const o of orders) await retotalOrder(tx, o.id, o.serviceFeeCents, config.deliveryFeeVatRateBps);
 }
 
 /** Totals of a comanda after its lines changed (VAT included, coperto kept). */
