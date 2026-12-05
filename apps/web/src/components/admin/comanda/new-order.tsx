@@ -45,6 +45,7 @@ import {
   CHANGE_HANDOFF_KEY,
   DEFAULT_EXTRA_CENTS,
   MAX_QUANTITY,
+  ownPriceOf,
   addFamily,
   addFreeLine,
   addLines,
@@ -2546,8 +2547,9 @@ function AdditionsDialog({
   const [extras, setExtras] = useState<DraftExtra[]>(line.extras);
   const [name, setName] = useState("");
   const [price, setPrice] = useState(euroInput(DEFAULT_EXTRA_CENTS));
-  // On a pizza only its own choices ("Rosso o Bianco", the filling) stay: no Disaronno or vodka.
-  const groups = (product?.options ?? []).filter((g) => !toppings || g.minSelect > 0);
+  // On a pizza all its own options ("Rosso o Bianco", the schiacciata's ripieni at their prices),
+  // never the bar's additions (Disaronno, vodka).
+  const groups = (product?.options ?? []).filter((g) => !toppings || !g.bar || g.minSelect > 0);
   const inGroups = (n: string) =>
     groups.some((g) => g.options.some((o) => o.name.toLowerCase() === n.toLowerCase()));
   const doubles = (product?.ingredients ?? []).filter((i) => !inGroups(i));
@@ -2701,7 +2703,8 @@ function AdditionsDialog({
               const cents = parseEuro(price);
               if (!name.trim()) return;
               if (cents === null) return toast.error("Prezzo non valido: es. 1,50");
-              if (!has(name.trim())) toggle(name.trim(), cents);
+              // One of the dish's own options written by hand: at its price.
+              if (!has(name.trim())) toggle(name.trim(), ownPriceOf(product, name) ?? cents);
               setName("");
             }}
           >

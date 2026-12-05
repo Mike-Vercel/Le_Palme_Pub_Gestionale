@@ -755,6 +755,11 @@ export interface StaffMenuOptionGroupDTO {
   minSelect: number;
   /** How many can be chosen at most (0 = no limit). */
   maxSelect: number;
+  /**
+   * The bar's additions (Disaronno, vodka…): also on drinks or other dishes outside pizzas, panini
+   * and hamburger. Never offered on a pizza unless it must be chosen.
+   */
+  bar: boolean;
   options: { id: string; name: string; priceCents: Cents; isAvailable: boolean }[];
 }
 

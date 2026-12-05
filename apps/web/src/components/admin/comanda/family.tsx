@@ -10,7 +10,15 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { haptics } from "@/lib/haptics";
-import { DEFAULT_EXTRA_CENTS, euroInput, isPizzaSection, onHalf, parseEuro, type DraftExtra } from "./draft";
+import {
+  DEFAULT_EXTRA_CENTS,
+  euroInput,
+  isPizzaSection,
+  onHalf,
+  ownPriceOf,
+  parseEuro,
+  type DraftExtra,
+} from "./draft";
 
 type MenuCategory = StaffMenuDTO["categories"][number];
 type Toppings = StaffMenuDTO["pizzaExtras"];
@@ -323,16 +331,18 @@ function HalfExtras({
         <div className="flex flex-wrap gap-2">
           {toppings.map((t) => {
             const on = has(t.name);
+            // The pizza's own option of that name first (a schiacciata's ripieni at their price).
+            const own = ownPriceOf(product, t.name) ?? t.priceCents;
             // Chosen, it shows what it costs on this pizza (a topping never priced takes the box's).
             const cents = on
               ? extras.find((e) => e.name.toLowerCase() === t.name.toLowerCase())!.priceCents
-              : t.priceCents;
+              : own;
             return (
               <Chip
                 tone="ink"
                 key={t.name}
                 selected={on}
-                onClick={() => toggle(t.name, t.priceCents ?? parseEuro(price) ?? DEFAULT_EXTRA_CENTS)}
+                onClick={() => toggle(t.name, own ?? parseEuro(price) ?? DEFAULT_EXTRA_CENTS)}
               >
                 {on ? null : <Plus className="size-3.5" />}
                 {t.name}
@@ -365,7 +375,7 @@ function HalfExtras({
           const cents = parseEuro(price);
           if (!name.trim()) return;
           if (cents === null) return toast.error("Prezzo non valido: es. 1,50");
-          if (!has(name.trim())) toggle(name.trim(), cents);
+          if (!has(name.trim())) toggle(name.trim(), ownPriceOf(product, name) ?? cents);
           setName("");
         }}
       >

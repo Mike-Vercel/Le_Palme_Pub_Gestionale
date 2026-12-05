@@ -192,6 +192,20 @@ export function indexProducts(menu: StaffMenuDTO): ProductIndex {
   return new Map(menu.categories.flatMap((c) => c.products.map((p) => [p.id, p] as const)));
 }
 
+/**
+ * What an addition costs on this dish when it is one of its own options (the schiacciata's
+ * "Ripieni": Salsiccia € 2), before the price the toppings of every pizza have. Null: not one.
+ */
+export function ownPriceOf(product: StaffMenuProductDTO | undefined, name: string): number | null {
+  const n = name.trim().toLowerCase();
+  for (const g of product?.options ?? []) {
+    if (g.bar) continue;
+    const o = g.options.find((x) => x.name.trim().toLowerCase() === n);
+    if (o) return o.priceCents;
+  }
+  return null;
+}
+
 export function productOf(products: ProductIndex, line: Pick<DraftLine, "productId">) {
   return line.productId ? products.get(line.productId) : undefined;
 }

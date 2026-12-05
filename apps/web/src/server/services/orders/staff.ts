@@ -3,6 +3,7 @@ import {
   computeTotals,
   defaultServedCents,
   formatOrderNumber,
+  isMealSection,
   offHalfName,
   pizzaName,
   pizzaPriceCents,
@@ -58,6 +59,7 @@ const staffProductInclude = {
 function toStaffProduct(
   p: Prisma.ProductGetPayload<{ include: typeof staffProductInclude }>,
   now: Date,
+  barGroups: ReadonlySet<string> = new Set(),
 ): StaffMenuProductDTO {
   return {
     id: p.id,
@@ -80,6 +82,7 @@ function toStaffProduct(
         name: group.name,
         minSelect: group.minSelect,
         maxSelect: group.maxSelect,
+        bar: barGroups.has(group.id),
         options: group.modifiers.map((m) => ({
           id: m.id,
           name: m.name,
@@ -164,6 +167,12 @@ export async function staffMenu(): Promise<StaffMenuDTO> {
     listOpenTabs(),
     pizzaExtras(),
   ]);
+  // Groups the drinks (or anything outside pizzas, panini, hamburger) use too: the bar's additions.
+  const barGroups = new Set(
+    categories
+      .filter((c) => !isMealSection(c))
+      .flatMap((c) => c.products.flatMap((p) => p.modifierGroups.map(({ group }) => group.id))),
+  );
   return {
     categories: categories
       .filter((c) => c.products.length > 0)
@@ -171,7 +180,7 @@ export async function staffMenu(): Promise<StaffMenuDTO> {
         id: c.id,
         name: c.name,
         ticketSection: c.ticketSection?.trim() || null,
-        products: c.products.map((p) => toStaffProduct(p, now)),
+        products: c.products.map((p) => toStaffProduct(p, now, barGroups)),
       })),
     rooms: rooms
       .map((r) => ({ ...r, tables: r.tables.filter((t) => t.isActive) }))

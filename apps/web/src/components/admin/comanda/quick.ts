@@ -384,10 +384,11 @@ function extraFor(
   m: Menu,
 ): { extra: DraftExtra; choice: boolean; doubt: string | null } {
   const pizza = m.pizzaIds.has(product.id);
+  const own = product.options.flatMap((g) =>
+    g.options.map((o) => ({ name: o.name, priceCents: o.priceCents, choice: g.minSelect > 0 })),
+  );
   const candidates = [
-    ...product.options.flatMap((g) =>
-      g.options.map((o) => ({ name: o.name, priceCents: o.priceCents, choice: g.minSelect > 0 })),
-    ),
+    ...own,
     ...(pizza
       ? m.toppings.map((t) => ({
           name: t.name,
@@ -397,7 +398,10 @@ function extraFor(
       : []),
     ...product.ingredients.map((name) => ({ name, priceCents: DEFAULT_EXTRA_CENTS, choice: false })),
   ];
-  const best = bestOf(ws, candidates, (c) => c.name);
+  // The dish's own options first, at their price (the schiacciata's ripieni: Salsiccia € 2), then
+  // the toppings every pizza has.
+  const mine = bestOf(ws, own, (c) => c.name);
+  const best = mine && mine.score >= SURE ? mine : bestOf(ws, candidates, (c) => c.name);
   if (best && best.score >= SURE) {
     const { name, priceCents, choice } = best.item;
     return {

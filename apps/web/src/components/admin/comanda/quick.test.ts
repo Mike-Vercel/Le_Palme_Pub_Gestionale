@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { StaffMenuDTO } from "@lepalme/types";
 import { describe, expect, it } from "vitest";
-import { indexProducts, unitCents } from "./draft";
+import { indexProducts, ownPriceOf, unitCents } from "./draft";
 import { fold, parseQuick } from "./quick";
 
 /** The pub's menu as transcribed (data/lepalme/menu.json), shaped as the phone receives it. */
@@ -77,6 +77,7 @@ const menu: StaffMenuDTO = {
           name: g.name,
           minSelect: g.minSelect ?? 0,
           maxSelect: g.maxSelect,
+          bar: g.id === "aggiunte-bar",
           options: g.options.map((o, i) => ({ id: `${g.id}-${i}`, isAvailable: true, ...o })),
         })),
       tags: [],
@@ -235,6 +236,41 @@ describe("scrivi la comanda come un messaggio", () => {
     ]);
     // On one pizza only: that same pizza.
     expect(split("1 capricciosa (1 senza pomodoro)")).toEqual([[id("Capricciosa"), 1, ["Pomodoro"], []]]);
+  });
+
+  it("i ripieni della schiacciata ai loro prezzi, anche se non obbligatori", () => {
+    // The owner's "Ripieni": optional, Salsiccia at € 2; the pizzas' salsiccia is learned at € 1.
+    const ripieni = {
+      id: "ripieni",
+      name: "Ripieni",
+      minSelect: 0,
+      maxSelect: 10,
+      bar: false,
+      options: [
+        { id: "r-1", name: "Salsiccia", priceCents: 200, isAvailable: true },
+        { id: "r-2", name: "Rucola", priceCents: 150, isAvailable: true },
+      ],
+    };
+    const owner: typeof menu = {
+      ...menu,
+      categories: menu.categories.map((c) => ({
+        ...c,
+        products: c.products.map((p) => (p.name === "Schiacciata" ? { ...p, options: [ripieni] } : p)),
+      })),
+      pizzaExtras: [{ name: "Salsiccia", priceCents: 100 }, ...menu.pizzaExtras],
+    };
+    const { lines } = parseQuick("schiacciata + salsiccia e rucola\nmargherita + salsiccia", owner);
+    expect(lines[0]!.line!.extras).toEqual([
+      { name: "Salsiccia", priceCents: 200, quantity: 1 },
+      { name: "Rucola", priceCents: 150, quantity: 1 },
+    ]);
+    // On a pizza without ripieni, the toppings' price.
+    expect(lines[1]!.line!.extras).toEqual([{ name: "Salsiccia", priceCents: 100, quantity: 1 }]);
+    const schiacciata = indexProducts(owner).get(id("Schiacciata"));
+    expect(ownPriceOf(schiacciata, " salsiccia ")).toBe(200);
+    expect(ownPriceOf(schiacciata, "Patatine")).toBeNull();
+    // The bar's additions are never a pizza's own.
+    expect(ownPriceOf(products.get(id("Gin Tonic")), "Disaronno")).toBeNull();
   });
 
   it("i dubbi si dicono, quello che non c'è resta fuori", () => {
