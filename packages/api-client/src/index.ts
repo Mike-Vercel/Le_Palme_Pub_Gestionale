@@ -35,6 +35,8 @@ import type {
   StaffOrderResultDTO,
   OpenTabDTO,
   TabDetailDTO,
+  TabPrintsDTO,
+  TabReprintResultDTO,
   DayCloseDTO,
   DayCloseScreenDTO,
   AuditEntryDTO,
@@ -83,6 +85,9 @@ import type {
   tabMoveInput,
   tabUpdateInput,
   tabCloseInput,
+  tabPayInput,
+  tabPrintInput,
+  tabRemoveInput,
   dayCloseInput,
   diningTableAddInput,
   diningTableInput,
@@ -410,6 +415,21 @@ export function createApiClient(options: ApiClientOptions) {
         close: (id: string, input: z.input<typeof tabCloseInput>) =>
           request<TabDetailDTO>("POST", `/admin/tabs/${id}/close`, input),
         reopen: (id: string) => request<TabDetailDTO>("POST", `/admin/tabs/${id}/reopen`, {}),
+        /** Someone pays their part now (cash or card): the lines stay on the bill, marked paid. */
+        pay: (id: string, input: z.input<typeof tabPayInput>) =>
+          request<TabDetailDTO>("POST", `/admin/tabs/${id}/payments`, input),
+        /** A payment made by mistake: the lines are to be paid again. */
+        unpay: (id: string, paymentId: string) =>
+          request<TabDetailDTO>("DELETE", `/admin/tabs/${id}/payments/${paymentId}`),
+        /** Lines taken off (the stations that printed them get a «TOLTO» ticket). */
+        remove: (id: string, input: z.input<typeof tabRemoveInput>) =>
+          request<TabDetailDTO>("POST", `/admin/tabs/${id}/remove`, input),
+        /** How each comanda printed, and the printers to choose from for a reprint. */
+        prints: (id: string, signal?: AbortSignal) =>
+          request<TabPrintsDTO>("GET", `/admin/tabs/${id}/print`, undefined, { signal }),
+        /** Print comande of the tab again: where they normally go, or on one printer. */
+        print: (id: string, input: z.input<typeof tabPrintInput>) =>
+          request<TabReprintResultDTO>("POST", `/admin/tabs/${id}/print`, input),
       },
       /** "Chiusura di giornata": the day so far, closing it, past closures. */
       dayClose: {

@@ -83,6 +83,11 @@ export interface TicketContext {
   showPrices: boolean;
   /** Only these categories (null = the whole order). */
   categoryIds: string[] | null;
+  /**
+   * Also these categories, but only when the order has a dish of `withCategoryIds` (the antipasti
+   * at the pizzeria, only together with pizzas).
+   */
+  sides?: TicketSides | null;
   timeZone: string;
   printedAt: Date;
   /** Printed again on request. */
@@ -130,10 +135,27 @@ const PAYMENT_LABEL: Record<TicketOrder["paymentMethod"], string> = {
   ONLINE: "ONLINE",
 };
 
+export interface TicketSides {
+  categoryIds: string[];
+  withCategoryIds: string[];
+}
+
+/** The side categories apply: the order has a dish of one of the categories they go with. */
+export function sidesApply(sides: TicketSides | null | undefined, present: Iterable<string | null>): boolean {
+  if (!sides || sides.categoryIds.length === 0) return false;
+  const here = new Set(present);
+  return sides.withCategoryIds.some((c) => here.has(c));
+}
+
 /** Items this station prepares. */
-export function itemsFor(order: TicketOrder, categoryIds: string[] | null): TicketItem[] {
+export function itemsFor(
+  order: TicketOrder,
+  categoryIds: string[] | null,
+  sides?: TicketSides | null,
+): TicketItem[] {
   if (!categoryIds || categoryIds.length === 0) return order.items;
   const set = new Set(categoryIds);
+  if (sidesApply(sides, order.items.map((i) => i.categoryId))) for (const c of sides!.categoryIds) set.add(c);
   return order.items.filter((i) => i.categoryId !== null && set.has(i.categoryId));
 }
 
@@ -404,7 +426,7 @@ function totals(order: TicketOrder): Block[] {
 
 /** The order ticket ("comanda") for one station; null when nothing of the order is made there. */
 export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocument | null {
-  const items = itemsFor(order, ctx.categoryIds);
+  const items = itemsFor(order, ctx.categoryIds, ctx.sides);
   if (items.length === 0) return null;
   const filtered = items.length !== order.items.length;
   const count = items.reduce((n, i) => n + i.quantity, 0);
@@ -540,6 +562,37 @@ export function cancellationTicket(
     { kind: "text", text: `${ctx.restaurantName} · ${time(ctx.printedAt, ctx.timeZone)}`, align: "center" },
     { kind: "cut" },
   );
+  return { blocks };
+}
+
+/**
+ * Lines taken off a comanda the station had already printed (a mistake, a change of mind): "TOLTO",
+ * so they are not prepared. Null when none of them is made at this station.
+ */
+export function removedTicket(
+  order: Pick<TicketOrder, "number" | "fulfillment" | "tableName" | "customerName">,
+  removed: TicketItem[],
+  ctx: Pick<TicketContext, "restaurantName" | "station" | "timeZone" | "printedAt" | "categoryIds">,
+): TicketDocument | null {
+  const set = ctx.categoryIds?.length ? new Set(ctx.categoryIds) : null;
+  const items = set ? removed.filter((i) => i.categoryId !== null && set.has(i.categoryId)) : removed;
+  if (items.length === 0) return null;
+  const count = items.reduce((n, i) => n + i.quantity, 0);
+  const blocks: Block[] = [
+    { kind: "text", text: ctx.station.toUpperCase(), align: "center", bold: true },
+    { kind: "text", text: "TOLTO", align: "center", bold: true, size: "big", invert: true },
+    { kind: "feed", lines: 1 },
+    { kind: "text", text: `#${order.number}`, align: "center", bold: true, size: "big" },
+    { kind: "text", text: destination(order), align: "center", bold: true, size: "big" },
+    { kind: "feed", lines: 1 },
+    { kind: "text", text: "Non preparare:", align: "center", bold: true, size: "tall" },
+    ...itemBlocks(items, false),
+    { kind: "rule" },
+    { kind: "text", text: `Articoli tolti: ${count}`, bold: true },
+    { kind: "feed", lines: 1 },
+    { kind: "text", text: `${ctx.restaurantName} · ${time(ctx.printedAt, ctx.timeZone)}`, align: "center" },
+    { kind: "cut" },
+  ];
   return { blocks };
 }
 

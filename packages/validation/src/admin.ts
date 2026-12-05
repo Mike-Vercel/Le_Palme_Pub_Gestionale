@@ -423,6 +423,39 @@ export const tabCloseInput = z.discriminatedUnion("method", [
 ]);
 export type TabCloseInput = z.infer<typeof tabCloseInput>;
 
+/** Lines of an open bill and how many of each (to pay now, or to take off). */
+const tabLines = z
+  .array(
+    z.object({
+      itemId: uuid,
+      quantity: z.number().int().min(1).max(999),
+    }),
+  )
+  .min(1, { error: "Scegli almeno una cosa." })
+  .max(200)
+  .refine((lines) => new Set(lines.map((l) => l.itemId)).size === lines.length, {
+    error: "Ogni riga una volta sola.",
+  });
+
+/** Someone pays their part before the bill is closed: these lines, in cash or by card. */
+export const tabPayInput = z.object({
+  lines: tabLines,
+  method: z.enum(["CASH", "CARD"]),
+});
+export type TabPayInput = z.infer<typeof tabPayInput>;
+
+/** Lines taken off the bill (a mistake, a change of mind): the stations that printed them are told. */
+export const tabRemoveInput = z.object({ lines: tabLines });
+export type TabRemoveInput = z.infer<typeof tabRemoveInput>;
+
+/** "Ristampa" from Conti aperti: some comande of the tab, where they normally go or on one printer. */
+export const tabPrintInput = z.object({
+  orderIds: z.array(uuid).min(1, { error: "Scegli almeno una comanda." }).max(50),
+  /** One printer, or each comanda's own printers when missing. */
+  printerId: uuid.nullable().default(null),
+});
+export type TabPrintInput = z.infer<typeof tabPrintInput>;
+
 /** "Chiusura di giornata". `force`: close even with tables still open (they go to the next day). */
 export const dayCloseInput = z.object({
   force: z.boolean().default(false),
@@ -659,6 +692,12 @@ export const printerInput = z
     // Off by default: a cancelled order prints nothing (no wasted paper).
     printCancellations: z.boolean().default(false),
     categoryIds: z.array(uuid).max(100).default([]),
+    /**
+     * Also these, only together with a dish of `sideWithCategoryIds` (antipasti with pizzas). Left
+     * out = unchanged (the printer window does not edit them yet).
+     */
+    sideCategoryIds: z.array(uuid).max(100).optional(),
+    sideWithCategoryIds: z.array(uuid).max(100).optional(),
     fulfillmentTypes: z.array(orderFulfillmentType).max(3).default([]),
     statusCheck: z.boolean().default(true),
     isEnabled: z.boolean().default(true),

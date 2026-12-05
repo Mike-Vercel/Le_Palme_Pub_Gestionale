@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { printerModel } from "@lepalme/printing";
-import type { PrintAgent, Printer, PrinterStatus } from "@lepalme/db";
+import type { PrintAgent, Printer, PrinterStatus, Prisma } from "@lepalme/db";
 import { z } from "zod";
 import { db } from "../../db";
 import { audit } from "../../audit";
@@ -259,7 +259,7 @@ async function applyResults(agentId: string, results: SyncInput["results"], now:
         },
       });
       // A failed ticket of the same order and printer has now been printed: no longer an alert.
-      if (job.orderId && job.kind !== "ORDER_CANCELLED")
+      if (job.orderId && (job.kind === "ORDER_AUTO" || job.kind === "ORDER_REPRINT"))
         await db.printJob.updateMany({
           where: {
             orderId: job.orderId,
@@ -527,6 +527,43 @@ async function workWaiter(agentId: string) {
   };
 }
 
+/**
+ * Printers left without a print computer (the one they used was disconnected) go to the only print
+ * computer there is. With none or several they wait: someone chooses in Stampanti.
+ */
+export async function adoptOrphanPrinters(
+  client: Prisma.TransactionClient | typeof db = db,
+): Promise<{ id: string; name: string; printers: number } | null> {
+  const agents = await client.printAgent.findMany({
+    where: { revokedAt: null },
+    select: { id: true, name: true },
+    take: 2,
+  });
+  if (agents.length !== 1) return null;
+  const agent = agents[0]!;
+  const { count } = await client.printer.updateMany({
+    where: { agentId: null },
+    data: { agentId: agent.id, status: "UNKNOWN", statusDetail: null, statusAt: null },
+  });
+  if (count === 0) return null;
+  // It picks up its new printers at once.
+  await client.printAgent.update({
+    where: { id: agent.id },
+    data: { wakeUntil: new Date(Date.now() + 15 * 60_000) },
+  });
+  await audit(
+    {
+      actor: null,
+      action: "printing.printers_adopted",
+      entityType: "PrintAgent",
+      entityId: agent.id,
+      after: { name: agent.name, printers: count },
+    },
+    client,
+  );
+  return { ...agent, printers: count };
+}
+
 export async function syncAgent(agent: PrintAgent, input: SyncInput, signal: AbortSignal) {
   const now = new Date();
   const startedAt = input.agent.startedAt ? new Date(input.agent.startedAt) : agent.startedAt;
@@ -551,8 +588,12 @@ export async function syncAgent(agent: PrintAgent, input: SyncInput, signal: Abo
     !input.agent.scanning &&
     !!updated.scanRequestedAt &&
     (!updated.discoveredAt || updated.scanRequestedAt > updated.discoveredAt);
-  if (!agent.lastSeenAt || now.getTime() - agent.lastSeenAt.getTime() > ONLINE_WINDOW_MS)
+  if (!agent.lastSeenAt || now.getTime() - agent.lastSeenAt.getTime() > ONLINE_WINDOW_MS) {
+    // Just installed or switched on: printers without a print computer become its own when it is
+    // the only one (e.g. the old one was disconnected).
+    await adoptOrphanPrinters().catch((error: unknown) => logger.warn("printer adoption failed", { error }));
     await publish(["kitchen"], { type: "print.updated", printerId: null, orderId: null });
+  }
 
   const acked = await applyResults(agent.id, input.results, now);
   await applyMacs(agent.id, input.macs);

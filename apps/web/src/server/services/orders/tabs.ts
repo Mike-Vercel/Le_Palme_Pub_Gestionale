@@ -1,13 +1,14 @@
 import "server-only";
 import { computeTotals, tableDisplayName } from "@lepalme/domain";
 import type { OpenTabDTO, OrderStatus, TabDetailDTO } from "@lepalme/types";
-import type { TabCloseInput } from "@lepalme/validation";
+import type { TabCloseInput, TabPayInput, TabRemoveInput } from "@lepalme/validation";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
 import { db, type Prisma } from "../../db";
 import { AppError } from "../../errors";
 import { publish } from "../../realtime/bus";
-import { nudgeAgents, queueTabMoved } from "../printing/queue";
+import { nudgeAgents, queueItemsRemoved, queueTabMoved } from "../printing/queue";
+import { ticketItemInclude, toTicketItem } from "../printing/render";
 import { loadRestaurantConfig } from "../restaurant";
 import { runOrderCommand } from "./commands";
 import { REMOVED_GROUP } from "./staff-extras";
@@ -45,6 +46,7 @@ const summarySelect = {
     orderBy: { tabSequence: "asc" },
     select: { displayNumber: true, cancelledAt: true, totalCents: true, placedAt: true },
   },
+  payments: { select: { cashCents: true, cardCents: true } },
 } satisfies Prisma.TabSelect;
 
 type TabSummaryRow = Prisma.TabGetPayload<{ select: typeof summarySelect }>;
@@ -74,6 +76,7 @@ function toSummary(t: TabSummaryRow): OpenTabDTO {
     openedByName: t.openedByName,
     comande: active.length,
     totalCents: active.reduce((s, o) => s + o.totalCents, 0),
+    paidCents: t.payments.reduce((s, p) => s + p.cashCents + p.cardCents, 0),
     lastOrderAt: t.orders.at(-1)?.placedAt.toISOString() ?? null,
   };
 }
@@ -120,22 +123,30 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
                 variantName: true,
                 notes: true,
                 lineTotalCents: true,
+                paidQuantity: true,
                 modifiers: { select: { name: true, quantity: true, groupName: true } },
               },
             },
           },
+        },
+        payments: {
+          orderBy: { createdAt: "asc" },
+          select: { id: true, createdAt: true, createdByName: true, cashCents: true, cardCents: true, lines: true },
         },
       },
     }),
     loadRestaurantConfig(),
   ]);
   if (!tab) throw new AppError("NOT_FOUND", "Conto non trovato.");
+  const prepaidCash = tab.payments.reduce((s, p) => s + p.cashCents, 0);
+  const prepaidCard = tab.payments.reduce((s, p) => s + p.cardCents, 0);
   return {
     ...toSummary(tab),
     closedAt: tab.closedAt?.toISOString() ?? null,
     closedByName: tab.closedByName,
-    paidCashCents: tab.paidCashCents,
-    paidCardCents: tab.paidCardCents,
+    // The whole bill: what was paid before closing and the rest at the end.
+    paidCashCents: tab.paidCashCents === null ? null : tab.paidCashCents + prepaidCash,
+    paidCardCents: tab.paidCardCents === null ? null : tab.paidCardCents + prepaidCard,
     coverChargeCents: config.coverChargeCents,
     orders: tab.orders.map((o) => ({
       id: o.id,
@@ -161,9 +172,42 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
         })),
         notes: i.notes,
         lineTotalCents: i.lineTotalCents,
+        paidQuantity: i.paidQuantity,
       })),
     })),
+    payments: tab.payments.map((p) => ({
+      id: p.id,
+      createdAt: p.createdAt.toISOString(),
+      byName: p.createdByName,
+      cashCents: p.cashCents,
+      cardCents: p.cardCents,
+      lines: paymentLines(p.lines).map((l) => ({ name: l.name, quantity: l.quantity })),
+    })),
   };
+}
+
+/** A line paid before closing, as kept on the payment. */
+interface PaidLine {
+  itemId: string;
+  quantity: number;
+  name: string;
+  cents: number;
+}
+
+function paymentLines(lines: Prisma.JsonValue): PaidLine[] {
+  return Array.isArray(lines) ? (lines as unknown as PaidLine[]) : [];
+}
+
+/**
+ * The price of the first `n` of a line of `quantity`: paid a few at a time, the parts add up to the
+ * line total to the cent.
+ */
+function shareOf(lineTotalCents: number, quantity: number, n: number): number {
+  return Math.round((lineTotalCents * n) / quantity);
+}
+
+function lineName(i: { name: string; variantName: string | null }): string {
+  return i.variantName ? `${i.name} (${i.variantName})` : i.name;
 }
 
 /** Locks the tab until the transaction ends: additions and moves of one tab never interleave. */
@@ -420,17 +464,227 @@ export async function moveTab(tabId: string, move: TabMove, actor: Viewer): Prom
 }
 
 /**
+ * Someone pays their part before the bill is closed (their drinks, their pizza): those lines stay on
+ * the bill, marked paid, and what is still to collect goes down. The day close counts the money now.
+ */
+export async function payTabLines(tabId: string, input: TabPayInput, actor: Viewer): Promise<TabDetailDTO> {
+  await db.$transaction(async (tx) => {
+    await lockOpenTab(tx, tabId);
+    const items = await tx.orderItem.findMany({
+      where: { id: { in: input.lines.map((l) => l.itemId) }, order: { tabId, cancelledAt: null } },
+      select: { id: true, name: true, variantName: true, quantity: true, paidQuantity: true, lineTotalCents: true },
+    });
+    if (items.length !== input.lines.length)
+      throw new AppError("CONFLICT", "Il conto è cambiato nel frattempo: ricarica la pagina.");
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const lines: PaidLine[] = [];
+    for (const l of input.lines) {
+      const item = byId.get(l.itemId)!;
+      const left = item.quantity - item.paidQuantity;
+      if (l.quantity > left)
+        throw new AppError(
+          "CONFLICT",
+          left === 0 ? `${item.name}: già pagato.` : `${item.name}: ne restano da pagare ${left}.`,
+        );
+      const cents =
+        shareOf(item.lineTotalCents, item.quantity, item.paidQuantity + l.quantity) -
+        shareOf(item.lineTotalCents, item.quantity, item.paidQuantity);
+      lines.push({ itemId: item.id, quantity: l.quantity, name: lineName(item), cents });
+      await tx.orderItem.update({ where: { id: item.id }, data: { paidQuantity: { increment: l.quantity } } });
+    }
+    const cents = lines.reduce((s, l) => s + l.cents, 0);
+    const payment = await tx.tabPayment.create({
+      data: {
+        tabId,
+        cashCents: input.method === "CASH" ? cents : 0,
+        cardCents: input.method === "CARD" ? cents : 0,
+        lines: lines as unknown as Prisma.InputJsonValue,
+        createdById: actor.userId,
+        createdByName: actor.name,
+      },
+    });
+    await audit(
+      {
+        actor,
+        action: "tab.part_paid",
+        entityType: "Tab",
+        entityId: tabId,
+        after: { paymentId: payment.id, method: input.method, cents, lines },
+      },
+      tx,
+    );
+  });
+  await announce(tabId);
+  return getTab(tabId);
+}
+
+/** A part payment recorded by mistake: its lines are to be paid again. */
+export async function undoTabPayment(tabId: string, paymentId: string, actor: Viewer): Promise<TabDetailDTO> {
+  await db.$transaction(async (tx) => {
+    await lockOpenTab(tx, tabId);
+    const payment = await tx.tabPayment.findFirst({ where: { id: paymentId, tabId } });
+    if (!payment) throw new AppError("NOT_FOUND", "Pagamento non trovato: ricarica la pagina.");
+    for (const l of paymentLines(payment.lines))
+      await tx.orderItem.updateMany({
+        where: { id: l.itemId, paidQuantity: { gte: l.quantity } },
+        data: { paidQuantity: { decrement: l.quantity } },
+      });
+    await tx.tabPayment.delete({ where: { id: paymentId } });
+    await audit(
+      {
+        actor,
+        action: "tab.part_payment_undone",
+        entityType: "Tab",
+        entityId: tabId,
+        before: { paymentId, cashCents: payment.cashCents, cardCents: payment.cardCents, lines: payment.lines },
+      },
+      tx,
+    );
+  });
+  await announce(tabId);
+  return getTab(tabId);
+}
+
+/**
+ * Lines taken off an open bill (a mistake, a change of mind). Paid ones cannot be. The stations that
+ * already printed the comanda get a "TOLTO" ticket; a comanda left with nothing is cancelled instead
+ * (its stations get "ORDINE ANNULLATO", the coperto moves to the next comanda).
+ */
+export async function removeTabLines(tabId: string, input: TabRemoveInput, actor: Viewer): Promise<TabDetailDTO> {
+  const config = await loadRestaurantConfig();
+  const { agentIds, cancel } = await db.$transaction(async (tx) => {
+    await lockOpenTab(tx, tabId);
+    const items = await tx.orderItem.findMany({
+      where: { id: { in: input.lines.map((l) => l.itemId) }, order: { tabId, cancelledAt: null } },
+      include: ticketItemInclude,
+    });
+    if (items.length !== input.lines.length)
+      throw new AppError("CONFLICT", "Il conto è cambiato nel frattempo: ricarica la pagina.");
+    const take = new Map(input.lines.map((l) => [l.itemId, l.quantity]));
+    for (const item of items) {
+      const n = take.get(item.id)!;
+      const free = item.quantity - item.paidQuantity;
+      if (n > free)
+        throw new AppError(
+          "CONFLICT",
+          free === 0
+            ? `${item.name}: è già pagato, non si può togliere.`
+            : `${item.name}: ${item.paidQuantity} già ${item.paidQuantity === 1 ? "pagato" : "pagati"}, puoi toglierne al massimo ${free}.`,
+        );
+    }
+    const orderIds = [...new Set(items.map((i) => i.orderId))];
+    const orders = await tx.order.findMany({
+      where: { id: { in: orderIds } },
+      select: {
+        id: true,
+        displayNumber: true,
+        deliveredAt: true,
+        serviceFeeCents: true,
+        items: { select: { id: true, quantity: true, product: { select: { categoryId: true } }, categoryId: true } },
+      },
+    });
+    const agents = new Set<string>();
+    const cancel: string[] = [];
+    const removedLog: { order: string; name: string; quantity: number }[] = [];
+    for (const order of orders) {
+      const mine = items.filter((i) => i.orderId === order.id);
+      for (const i of mine) removedLog.push({ order: order.displayNumber, name: lineName(i), quantity: take.get(i.id)! });
+      const present = new Set(order.items.flatMap((i) => [i.product?.categoryId ?? i.categoryId ?? ""]));
+      // Everything of this comanda goes: it is cancelled as a whole (after this transaction). Its
+      // stations get "ORDINE ANNULLATO"; those set not to print cancellations get "TOLTO" anyway.
+      const emptied = order.items.every((i) => (take.get(i.id) ?? 0) === i.quantity);
+      if (emptied && !order.deliveredAt) {
+        cancel.push(order.id);
+        const queued = await queueItemsRemoved(
+          tx,
+          order.id,
+          mine.map((i) => toTicketItem(i, take.get(i.id)!)),
+          present,
+          { onlyWithoutCancellations: true },
+        );
+        for (const a of queued) agents.add(a);
+        continue;
+      }
+      for (const i of mine) {
+        const left = i.quantity - take.get(i.id)!;
+        if (left === 0) await tx.orderItem.delete({ where: { id: i.id } });
+        else
+          await tx.orderItem.update({
+            where: { id: i.id },
+            data: { quantity: left, lineTotalCents: i.unitPriceCents * left },
+          });
+      }
+      await retotalOrder(tx, order.id, order.serviceFeeCents, config.deliveryFeeVatRateBps);
+      const queued = await queueItemsRemoved(
+        tx,
+        order.id,
+        mine.map((i) => toTicketItem(i, take.get(i.id)!)),
+        present,
+      );
+      for (const a of queued) agents.add(a);
+    }
+    await audit(
+      { actor, action: "tab.lines_removed", entityType: "Tab", entityId: tabId, after: { lines: removedLog } },
+      tx,
+    );
+    return { agentIds: [...agents], cancel };
+  });
+  for (const orderId of cancel)
+    await runOrderCommand(
+      orderId,
+      { type: "CANCEL", reason: "Tolto dal conto" },
+      { actor: "staff", userId: actor.userId, role: actor.role, note: "Tolto tutto dal conto" },
+    );
+  await nudgeAgents(agentIds);
+  await announce(tabId);
+  return getTab(tabId);
+}
+
+/** Totals of a comanda after its lines changed (VAT included, coperto kept). */
+async function retotalOrder(tx: Tx, orderId: string, serviceFeeCents: number, deliveryVatRateBps: number) {
+  const items = await tx.orderItem.findMany({
+    where: { orderId },
+    select: { lineTotalCents: true, vatRateBps: true },
+  });
+  const totals = computeTotals({
+    lines: items.map((i) => ({ lineTotalCents: i.lineTotalCents, vatRateBps: i.vatRateBps, discountEligible: false })),
+    itemsDiscountCents: 0,
+    deliveryFeeCents: 0,
+    deliveryDiscountCents: 0,
+    deliveryVatRateBps,
+    serviceFeeCents,
+    serviceFeeVatRateBps: COVER_VAT_BPS,
+    tipCents: 0,
+  });
+  await tx.order.update({
+    where: { id: orderId },
+    data: {
+      subtotalCents: totals.subtotalCents,
+      taxCents: totals.taxCents,
+      totalCents: totals.totalCents,
+      vatBreakdown: totals.vatBreakdown as unknown as Prisma.InputJsonValue,
+    },
+  });
+  await tx.payment.updateMany({
+    where: { orderId, provider: "CASH", status: "PENDING" },
+    data: { amountCents: totals.totalCents },
+  });
+}
+
+/**
  * Paid (cash, card or both): the table is free again. Its comande still on the board are marked
  * served (a takeaway: handed over).
  */
 export async function closeTab(tabId: string, payment: TabCloseInput, actor: Viewer): Promise<TabDetailDTO> {
   const orders = await db.$transaction(async (tx) => {
     const tab = await lockOpenTab(tx, tabId);
-    const totals = await tx.order.aggregate({
-      where: { tabId, cancelledAt: null },
-      _sum: { totalCents: true },
-    });
-    const totalCents = totals._sum.totalCents ?? 0;
+    const [totals, prepaid] = await Promise.all([
+      tx.order.aggregate({ where: { tabId, cancelledAt: null }, _sum: { totalCents: true } }),
+      tx.tabPayment.aggregate({ where: { tabId }, _sum: { cashCents: true, cardCents: true } }),
+    ]);
+    const paidBefore = (prepaid._sum.cashCents ?? 0) + (prepaid._sum.cardCents ?? 0);
+    // What is left to collect: some may have paid their part already.
+    const totalCents = Math.max(0, (totals._sum.totalCents ?? 0) - paidBefore);
     const cash =
       payment.method === "CASH"
         ? totalCents
@@ -475,6 +729,7 @@ export async function closeTab(tabId: string, payment: TabCloseInput, actor: Vie
           tableName: tab.tableName,
           customerName: tab.customerName,
           totalCents,
+          paidBefore,
           cashCents: cash,
           cardCents: totalCents - cash,
         },

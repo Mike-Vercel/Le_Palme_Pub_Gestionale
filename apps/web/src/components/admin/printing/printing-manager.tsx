@@ -66,6 +66,7 @@ const JOB_KIND: Record<PrintJobDTO["kind"], string> = {
   ORDER_REPRINT: "Ristampa",
   ORDER_CANCELLED: "Annullamento",
   TAB_MOVED: "Spostamento",
+  ITEMS_REMOVED: "Tolto",
   DAY_CLOSE: "Chiusura",
   TEST: "Prova",
 };
@@ -739,6 +740,12 @@ export function PrintingManager({ initial, timeZone }: { initial: PrintingOvervi
                       <Badge tone="outline">
                         {p.categoryIds.length ? p.categoryIds.map(categoryName).join(", ") : "Tutto il menu"}
                       </Badge>
+                      {p.sideCategoryIds.length ? (
+                        <Badge tone="outline">
+                          {p.sideCategoryIds.map(categoryName).join(", ")} solo con{" "}
+                          {p.sideWithCategoryIds.map(categoryName).join(", ")}
+                        </Badge>
+                      ) : null}
                       {p.fulfillmentTypes.length === 1 ? (
                         <Badge tone="outline">
                           Solo {p.fulfillmentTypes[0] === "DELIVERY" ? "consegne" : "ritiri"}
@@ -1017,7 +1024,9 @@ export function PrintingManager({ initial, timeZone }: { initial: PrintingOvervi
           confirm?.kind === "printer"
             ? "Non riceverà più comande. Lo storico delle sue stampe viene cancellato."
             : confirm?.kind === "agent"
-              ? "La sua chiave smette di funzionare e le sue stampanti restano senza computer finché non ne scegli un altro."
+              ? data.agents.length === 2
+                ? `La sua chiave smette di funzionare e le sue stampanti passano da sole a ${data.agents.find((a) => a.id !== confirm.agent.id)?.name ?? "l’altro computer"}.`
+                : "La sua chiave smette di funzionare. Se resta un solo computer, le stampanti passano da sole a quello; altrimenti scegli tu in Modifica."
               : "La chiave attuale smette subito di funzionare: dovrai reinstallare Le Palme Stampa con quella nuova."
         }
         confirmLabel={

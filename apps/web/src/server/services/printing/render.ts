@@ -7,6 +7,7 @@ import {
   movedTicket,
   orderTicket,
   printerModel,
+  removedTicket,
   renderEscPos,
   renderFpMate,
   renderText,
@@ -14,6 +15,7 @@ import {
   type CodePage,
   type DayCloseTicketReport,
   type TicketDocument,
+  type TicketItem,
   type TicketOrder,
 } from "@lepalme/printing";
 import type { Printer, PrintJobKind, Prisma } from "@lepalme/db";
@@ -40,21 +42,47 @@ export function connectionLabel(p: Pick<Printer, "transport" | "host" | "port" |
   return p.target ?? "?";
 }
 
-const orderInclude = {
-  items: {
-    orderBy: { position: "asc" },
-    include: {
-      modifiers: true,
-      product: {
-        select: {
-          categoryId: true,
-          category: { select: { name: true, position: true, ticketSection: true } },
-        },
-      },
-      // A line written by hand goes with a section of its own.
+/** What a ticket needs of an order line. */
+export const ticketItemInclude = {
+  modifiers: true,
+  product: {
+    select: {
+      categoryId: true,
       category: { select: { name: true, position: true, ticketSection: true } },
     },
   },
+  // A line written by hand goes with a section of its own.
+  category: { select: { name: true, position: true, ticketSection: true } },
+} satisfies Prisma.OrderItemInclude;
+
+type TicketItemRow = Prisma.OrderItemGetPayload<{ include: typeof ticketItemInclude }>;
+
+/** An order line as the ticket prints it (`quantity`: how many, e.g. only those taken off). */
+export function toTicketItem(i: TicketItemRow, quantity = i.quantity): TicketItem {
+  const category = i.product?.category ?? i.category;
+  return {
+    quantity,
+    name: i.name,
+    code: i.posCode,
+    variant: i.variantName,
+    modifiers: i.modifiers.map((m) => ({
+      name: m.name,
+      quantity: m.quantity,
+      unitPriceCents: m.unitPriceCents,
+      removed: m.groupName === REMOVED_GROUP,
+    })),
+    notes: i.notes,
+    unitPriceCents: i.unitPriceCents,
+    lineTotalCents: i.unitPriceCents * quantity,
+    categoryId: i.product?.categoryId ?? i.categoryId,
+    section: category
+      ? { name: category.ticketSection?.trim() || category.name, position: category.position }
+      : null,
+  };
+}
+
+const orderInclude = {
+  items: { orderBy: { position: "asc" }, include: ticketItemInclude },
   tab: {
     select: {
       kind: true,
@@ -120,28 +148,7 @@ function toTicketOrder(o: LoadedOrder): TicketOrder {
     addressDetails: details.length ? details.join(" · ") : null,
     riderNotes: o.riderNotes,
     kitchenNotes: o.kitchenNotes,
-    items: o.items.map((i) => {
-      const category = i.product?.category ?? i.category;
-      return {
-        quantity: i.quantity,
-        name: i.name,
-        code: i.posCode,
-        variant: i.variantName,
-        modifiers: i.modifiers.map((m) => ({
-          name: m.name,
-          quantity: m.quantity,
-          unitPriceCents: m.unitPriceCents,
-          removed: m.groupName === REMOVED_GROUP,
-        })),
-        notes: i.notes,
-        unitPriceCents: i.unitPriceCents,
-        lineTotalCents: i.lineTotalCents,
-        categoryId: i.product?.categoryId ?? i.categoryId,
-        section: category
-          ? { name: category.ticketSection?.trim() || category.name, position: category.position }
-          : null,
-      };
-    }),
+    items: o.items.map((i) => ({ ...toTicketItem(i), lineTotalCents: i.lineTotalCents })),
     paymentMethod: o.paymentMethod,
     toCollectCents: o.paymentMethod === "ONLINE" ? null : o.totalCents,
     subtotalCents: o.subtotalCents,
@@ -197,6 +204,9 @@ export async function ticketFor(
     station: printer.name,
     showPrices: printer.showPrices,
     categoryIds: printer.categoryIds.length ? printer.categoryIds : null,
+    sides: printer.sideCategoryIds.length
+      ? { categoryIds: printer.sideCategoryIds, withCategoryIds: printer.sideWithCategoryIds }
+      : null,
     timeZone: config.timezone,
     printedAt: now,
     reprint: job.kind === "ORDER_REPRINT",
@@ -208,6 +218,16 @@ export async function ticketFor(
   if (job.kind === "TAB_MOVED") {
     const numbers = order.tab?.orders.map((t) => t.displayNumber) ?? [order.displayNumber];
     return movedTicket(ticket, numbers, job.detail ?? "?", ctx);
+  }
+  if (job.kind === "ITEMS_REMOVED") {
+    // The lines this station makes were chosen when the ticket was queued.
+    let removed: TicketItem[] = [];
+    try {
+      removed = JSON.parse(job.detail ?? "[]") as TicketItem[];
+    } catch {
+      return null;
+    }
+    return removedTicket(ticket, removed, { ...ctx, categoryIds: null });
   }
   return orderTicket(ticket, ctx);
 }

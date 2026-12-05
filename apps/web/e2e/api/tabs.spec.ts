@@ -8,8 +8,8 @@ import { admin, deviceHeaders, expect, ORIGIN, signInApi, staff, test } from "..
 
 /**
  * Open tables and takeaways ("conti") and the end of the day, end to end with the real print
- * service and two fake printers: the bancone (whole comanda, prices) and the pizzeria (antipasti
- * and pizzas).
+ * service and two fake printers: the bancone (whole comanda, prices) and the pizzeria (pizzas, and
+ * the antipasti only together with pizzas).
  *  - a table keeps its bill: every addition prints, marked "AGGIUNTA";
  *  - a takeaway prints its first comanda; an addition prints only with something to prepare;
  *  - a takeaway that sits down moves to a table (nothing prints, on hold), a change of table prints
@@ -19,13 +19,8 @@ import { admin, deviceHeaders, expect, ORIGIN, signInApi, staff, test } from "..
 
 const json = { "Content-Type": "application/json", Origin: ORIGIN };
 const SCRIPT = path.resolve(__dirname, "../../public/stampa/lepalme-stampa.mjs");
-const FOOD = [
-  "Stuzzicheria fredda",
-  "Stuzzicheria calda",
-  "Pizze classiche",
-  "Pizze speciali",
-  "Pizze con bufala",
-];
+const PIZZE = ["Pizze classiche", "Pizze speciali", "Pizze con bufala"];
+const ANTIPASTI = ["Stuzzicheria fredda", "Stuzzicheria calda"];
 
 type Res = Awaited<ReturnType<APIRequestContext["get"]>>;
 async function ok<T>(res: Res): Promise<T> {
@@ -55,10 +50,20 @@ interface Tab {
   covers: number;
   comande: number;
   totalCents: number;
+  paidCents?: number;
+  payments?: { id: string; cashCents: number; cardCents: number }[];
   paidCashCents?: number | null;
   paidCardCents?: number | null;
   closedAt?: string | null;
-  orders?: { number: string; sequence: number; serviceFeeCents: number; totalCents: number }[];
+  orders?: {
+    id: string;
+    number: string;
+    sequence: number;
+    cancelled: boolean;
+    serviceFeeCents: number;
+    totalCents: number;
+    items: { id: string; name: string; quantity: number; paidQuantity: number; lineTotalCents: number }[];
+  }[];
 }
 
 test.describe("Conti aperti e chiusura di giornata", () => {
@@ -86,8 +91,9 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     fakes = [bar, pizzeria];
     await signInApi(request, admin());
     const menu = await ok<Menu>(await request.get("/api/v1/admin/orders/menu"));
-    const food = menu.categories.filter((c) => FOOD.includes(c.name)).map((c) => c.id);
-    expect(food.length).toBe(FOOD.length);
+    const pizze = menu.categories.filter((c) => PIZZE.includes(c.name)).map((c) => c.id);
+    const antipasti = menu.categories.filter((c) => ANTIPASTI.includes(c.name)).map((c) => c.id);
+    expect(pizze.length + antipasti.length).toBe(PIZZE.length + ANTIPASTI.length);
     const find = (name: string) => {
       const p = menu.categories.flatMap((c) => c.products).find((x) => x.name === name);
       expect(p, `${name} nel menu`).toBeTruthy();
@@ -97,6 +103,7 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     const napoli = find("Napoli");
     const moretti = find("Moretti 66cl");
     const coca = find("Coca Cola");
+    const bruschette = find("Bruschette Classiche (6pz)");
     const sala1 = menu.rooms.find((r) => r.name === "Sala 1")!;
     const table = (label: string) => sala1.tables.find((t) => t.label === label)!;
 
@@ -111,7 +118,13 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     const created = await ok<{ token: string; agent: { id: string } }>(
       await request.post("/api/v1/admin/printing/agents", { data: { name: "E2E conti" }, headers: json }),
     );
-    const printer = (name: string, port: number, categoryIds: string[], showPrices: boolean) =>
+    const printer = (
+      name: string,
+      port: number,
+      categoryIds: string[],
+      showPrices: boolean,
+      extra: Record<string, unknown> = {},
+    ) =>
       request
         .post("/api/v1/admin/printing/printers", {
           data: {
@@ -124,12 +137,17 @@ test.describe("Conti aperti e chiusura di giornata", () => {
             port,
             categoryIds,
             showPrices,
+            ...extra,
           },
           headers: json,
         })
         .then((r) => ok<{ id: string }>(r));
     const barPrinter = await printer("Bancone", bar.port, [], true);
-    const pizzaPrinter = await printer("Pizzeria", pizzeria.port, food, false);
+    // Antipasti at the pizzeria only together with pizzas.
+    const pizzaPrinter = await printer("Pizzeria", pizzeria.port, pizze, false, {
+      sideCategoryIds: antipasti,
+      sideWithCategoryIds: pizze,
+    });
     ids = { agentId: created.agent.id, printerIds: [barPrinter.id, pizzaPrinter.id] };
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "lepalme-conti-e2e-"));
     fs.writeFileSync(
@@ -263,6 +281,128 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     await expect.poll(atPizzeria, { timeout: 20_000 }).toContain("SPOSTATO");
     expect(atPizzeria().slice(atPizzeria().lastIndexOf("SPOSTATO"))).toContain("Servire al tavolo.");
 
+    // ---- Table 4: antipasti and drinks only stay at the bancone; with a pizza they reach the pizzeria.
+    const starters = await send({
+      mode: "TABLE",
+      tableId: table("4").id,
+      covers: 2,
+      lines: [
+        { productId: bruschette.id, quantity: 2 },
+        { productId: coca.id, quantity: 2 },
+      ],
+    });
+    expect(starters.printers).toBe(1);
+    const withPizza = await send({
+      mode: "TABLE",
+      tableId: table("4").id,
+      lines: [
+        { productId: bruschette.id, quantity: 1 },
+        { productId: margherita.id, quantity: 2 },
+      ],
+    });
+    expect(withPizza.printers).toBe(2);
+    await expect.poll(atPizzeria, { timeout: 20_000 }).toContain(`#${withPizza.number}`);
+    expect(atPizzeria().slice(atPizzeria().lastIndexOf(`#${withPizza.number}`))).toContain(
+      "Bruschette Classiche",
+    );
+    await expect.poll(atBar, { timeout: 20_000 }).toContain(`#${starters.number}`);
+    expect(atPizzeria()).not.toContain(`#${starters.number}`);
+    const tabId = starters.tabId;
+    const detail = () => waiter.get(`/api/v1/admin/tabs/${tabId}`).then((r) => ok<Tab>(r));
+    let t4 = await detail();
+    const line = (order: 1 | 2, name: string) =>
+      t4
+        .orders!.find((o) => o.number === (order === 1 ? starters.number : withPizza.number))!
+        .items.find((i) => i.name === name)!;
+
+    // Someone pays their Coca Cola now: it stays on the bill, marked; the rest is still to collect.
+    const cocaLine = line(1, "Coca Cola");
+    t4 = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/payments`, {
+        data: { method: "CASH", lines: [{ itemId: cocaLine.id, quantity: 1 }] },
+        headers: json,
+      }),
+    );
+    expect(t4.paidCents).toBe(coca.priceCents);
+    expect(line(1, "Coca Cola").paidQuantity).toBe(1);
+    // A paid line cannot be taken off.
+    const paidOff = await waiter.post(`/api/v1/admin/tabs/${tabId}/remove`, {
+      data: { lines: [{ itemId: cocaLine.id, quantity: 2 }] },
+      headers: json,
+    });
+    expect(paidOff.status()).toBe(409);
+    // Paid by mistake: undone.
+    t4 = await ok<Tab>(
+      await waiter.delete(`/api/v1/admin/tabs/${tabId}/payments/${t4.payments![0]!.id}`, { headers: json }),
+    );
+    expect(t4.paidCents).toBe(0);
+    expect(line(1, "Coca Cola").paidQuantity).toBe(0);
+
+    // One margherita less: both stations printed it, both get "TOLTO".
+    const before4 = t4.totalCents;
+    t4 = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/remove`, {
+        data: { lines: [{ itemId: line(2, "Margherita").id, quantity: 1 }] },
+        headers: json,
+      }),
+    );
+    expect(t4.totalCents).toBe(before4 - margherita.priceCents);
+    expect(line(2, "Margherita").quantity).toBe(1);
+    await expect.poll(atPizzeria, { timeout: 20_000 }).toContain("TOLTO");
+    await expect.poll(atBar, { timeout: 20_000 }).toContain("TOLTO");
+    expect(atPizzeria().slice(atPizzeria().lastIndexOf("TOLTO"))).toContain("Margherita");
+    // The antipasti-and-drinks comanda goes as a whole: cancelled. These stations do not print
+    // cancellations, so the bancone (the only one that printed it) gets "TOLTO" all the same.
+    t4 = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/remove`, {
+        data: {
+          lines: [
+            { itemId: line(1, "Bruschette Classiche (6pz)").id, quantity: 2 },
+            { itemId: line(1, "Coca Cola").id, quantity: 2 },
+          ],
+        },
+        headers: json,
+      }),
+    );
+    expect(t4.orders!.find((o) => o.number === starters.number)!.cancelled).toBe(true);
+    expect(t4.comande).toBe(1);
+    // The coperto moved to the comanda left.
+    expect(t4.orders!.find((o) => o.number === withPizza.number)!.serviceFeeCents).toBe(
+      2 * menu.coverChargeCents,
+    );
+    const lastRemoved = (text: string) => text.slice(text.lastIndexOf("TOLTO"));
+    await expect.poll(() => lastRemoved(atBar()), { timeout: 20_000 }).toContain(`#${starters.number}`);
+    expect(lastRemoved(atBar())).toContain("Bruschette Classiche");
+    expect(atPizzeria()).not.toContain(`#${starters.number}`);
+    expect(atBar()).not.toContain("ORDINE ANNULLATO");
+
+    // "Ristampa" from the bill: how it printed, then again at the pizzeria only.
+    const prints = await ok<{ printers: { id: string }[]; orders: { orderId: string; status: string }[] }>(
+      await waiter.get(`/api/v1/admin/tabs/${tabId}/print`),
+    );
+    expect(prints.orders).toEqual([{ orderId: withPizza.orderId, status: "PRINTED" }]);
+    const reprinted = await ok<{ comande: number; printers: number }>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/print`, {
+        data: { orderIds: [withPizza.orderId], printerId: pizzaPrinter.id },
+        headers: json,
+      }),
+    );
+    expect(reprinted).toEqual({ comande: 1, printers: 1 });
+    await expect.poll(atPizzeria, { timeout: 20_000 }).toContain("RISTAMPA");
+
+    // Paid in part by card, the rest in cash when closing: the bill adds up.
+    t4 = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/payments`, {
+        data: { method: "CARD", lines: [{ itemId: line(2, "Margherita").id, quantity: 1 }] },
+        headers: json,
+      }),
+    );
+    const closed4 = await ok<Tab>(
+      await waiter.post(`/api/v1/admin/tabs/${tabId}/close`, { data: { method: "CASH" }, headers: json }),
+    );
+    expect(closed4.paidCardCents).toBe(margherita.priceCents);
+    expect(closed4.paidCashCents).toBe(t4.totalCents - margherita.priceCents);
+
     // ---- One more guest at table 8; then the bills are paid.
     const four = await ok<Tab>(
       await waiter.post(`/api/v1/admin/tabs/${first.tabId}/covers`, { data: { covers: 4 }, headers: json }),
@@ -306,8 +446,8 @@ test.describe("Conti aperti e chiusura di giornata", () => {
         stillOpen: { count: number };
       };
     }>(await request.get("/api/v1/admin/day-close"));
-    const pizze = screen.current.sections.find((s) => s.name === "PIZZE");
-    expect(pizze?.products.find((p) => p.name === "Margherita")?.quantity).toBeGreaterThanOrEqual(3);
+    const pizzeSection = screen.current.sections.find((s) => s.name === "PIZZE");
+    expect(pizzeSection?.products.find((p) => p.name === "Margherita")?.quantity).toBeGreaterThanOrEqual(3);
     expect(screen.current.sections.find((s) => s.name === "BIRRE")).toBeTruthy();
     expect(screen.current.payments.cardCents).toBeGreaterThanOrEqual(moved.totalCents);
     expect(screen.current.comande).toBeGreaterThanOrEqual(5);

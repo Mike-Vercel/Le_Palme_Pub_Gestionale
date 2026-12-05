@@ -30,7 +30,7 @@ type Client = Prisma.TransactionClient | typeof db;
 const OTHER = "ALTRO";
 
 export async function dayCloseReport(client: Client, from: Date, to: Date): Promise<DayCloseReportDTO> {
-  const [orders, bills, legacyPayments, open] = await Promise.all([
+  const [orders, bills, legacyPayments, open, partPayments] = await Promise.all([
     client.order.findMany({
       where: { placedAt: { gte: from, lt: to }, confirmedAt: { not: null } },
       select: {
@@ -68,6 +68,7 @@ export async function dayCloseReport(client: Client, from: Date, to: Date): Prom
           orderBy: { tabSequence: "asc" },
           select: { displayNumber: true, totalCents: true, cancelledAt: true },
         },
+        payments: { select: { cashCents: true, cardCents: true } },
       },
     }),
     // Comande sent before tables had bills: their cash/POS payment, when it was collected.
@@ -91,9 +92,20 @@ export async function dayCloseReport(client: Client, from: Date, to: Date): Prom
           orderBy: { tabSequence: "asc" },
           select: { displayNumber: true, totalCents: true, cancelledAt: true },
         },
+        payments: { select: { cashCents: true, cardCents: true } },
       },
     }),
+    // Parts of a bill paid before it was closed ("le birre le pago io"): counted when paid.
+    client.tabPayment.findMany({
+      where: { createdAt: { gte: from, lt: to } },
+      select: { cashCents: true, cardCents: true },
+    }),
   ]);
+  const prepaid = (t: { payments: { cashCents: number; cardCents: number }[] }) =>
+    t.payments.reduce((s, p) => s + p.cashCents + p.cardCents, 0);
+  // Still to collect on a bill: its comande, less what was paid before closing.
+  const toCollect = (t: (typeof open)[number]) =>
+    Math.max(0, t.orders.filter((o) => !o.cancelledAt).reduce((s, o) => s + o.totalCents, 0) - prepaid(t));
 
   const active = orders.filter((o) => !o.cancelledAt);
   const cancelled = orders.filter((o) => o.cancelledAt);
@@ -131,18 +143,20 @@ export async function dayCloseReport(client: Client, from: Date, to: Date): Prom
     .filter((b) => b.paidCashCents === null && b.paidCardCents === null)
     .map((t) => ({
       label: tabLabel(t, t.orders[0]?.displayNumber ?? null),
-      totalCents: t.orders.filter((o) => !o.cancelledAt).reduce((s, o) => s + o.totalCents, 0),
+      totalCents: toCollect(t),
     }));
   const cashCents =
     paid.reduce((s, b) => s + (b.paidCashCents ?? 0), 0) +
+    partPayments.reduce((s, p) => s + p.cashCents, 0) +
     legacyPayments.filter((p) => p.provider === "CASH").reduce((s, p) => s + p.amountCents, 0);
   const cardCents =
     paid.reduce((s, b) => s + (b.paidCardCents ?? 0), 0) +
+    partPayments.reduce((s, p) => s + p.cardCents, 0) +
     legacyPayments.filter((p) => p.provider === "POS").reduce((s, p) => s + p.amountCents, 0);
 
   const stillOpen = open.map((t) => ({
     label: tabLabel(t, t.orders[0]?.displayNumber ?? null),
-    totalCents: t.orders.filter((o) => !o.cancelledAt).reduce((s, o) => s + o.totalCents, 0),
+    totalCents: toCollect(t),
   }));
 
   return {
@@ -174,7 +188,7 @@ export async function dayCloseReport(client: Client, from: Date, to: Date): Prom
     },
     payments: {
       // Tables whose comande were all cancelled close at zero: not a bill.
-      bills: paid.filter((b) => (b.paidCashCents ?? 0) + (b.paidCardCents ?? 0) > 0).length,
+      bills: paid.filter((b) => (b.paidCashCents ?? 0) + (b.paidCardCents ?? 0) + prepaid(b) > 0).length,
       cashCents,
       cardCents,
       totalCents: cashCents + cardCents,

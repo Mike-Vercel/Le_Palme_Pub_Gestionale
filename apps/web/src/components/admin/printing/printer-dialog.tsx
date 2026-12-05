@@ -128,6 +128,7 @@ export function PrinterDialog({
 }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<Input>(() => initialForm(printer, overview, prefill));
+  const categoryName = (id: string) => overview.categories.find((c) => c.id === id)?.name ?? "Sezione eliminata";
   // Printers found on the network by the chosen computer (not yet used by another printer).
   const found = (overview.agents.find((a) => a.id === form.agentId)?.discovered ?? []).filter(
     (d) => !d.printerName || (printer && d.host === printer.host && d.port === printer.port),
@@ -452,6 +453,12 @@ export function PrinterDialog({
                 </Chip>
               ))}
             </div>
+            {printer?.sideCategoryIds.length ? (
+              <p className="mt-2 text-caption font-semibold">
+                {printer.sideCategoryIds.map(categoryName).join(", ")}: qui solo se nella comanda c&apos;è anche{" "}
+                {printer.sideWithCategoryIds.map(categoryName).join(", ")}.
+              </p>
+            ) : null}
             <p className="mt-2 text-caption text-fg-muted">
               Esempio: una stampante al bar con solo le bevande. La comanda dice quanti altri prodotti ci sono
               nelle altre postazioni.

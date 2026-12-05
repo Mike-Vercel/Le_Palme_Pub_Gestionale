@@ -9,8 +9,10 @@ import type {
   PrintingOverviewDTO,
   PrintJobDTO,
   PrintPreviewDTO,
+  TabPrintsDTO,
+  TabReprintResultDTO,
 } from "@lepalme/types";
-import type { printerInput } from "@lepalme/validation";
+import type { printerInput, TabPrintInput } from "@lepalme/validation";
 import type { PrintAgent, Printer, PrinterStatus, Prisma } from "@lepalme/db";
 import type { z } from "zod";
 import type { Viewer } from "../../auth/session";
@@ -20,6 +22,7 @@ import { AppError } from "../../errors";
 import { publish } from "../../realtime/bus";
 import {
   ONLINE_WINDOW_MS,
+  adoptOrphanPrinters,
   STANDBY_MS,
   canCheck,
   canSelfUpdate,
@@ -109,6 +112,8 @@ function toPrinterDTO(
     autoPrint: p.autoPrint,
     printCancellations: p.printCancellations,
     categoryIds: p.categoryIds,
+    sideCategoryIds: p.sideCategoryIds,
+    sideWithCategoryIds: p.sideWithCategoryIds,
     fulfillmentTypes: p.fulfillmentTypes,
     statusCheck: p.statusCheck,
     isEnabled: p.isEnabled,
@@ -246,16 +251,29 @@ export async function scanForPrinters(id: string, actor: Viewer): Promise<void> 
   await nudgeAgents([id]);
 }
 
-/** Disconnects a print computer: its key stops working, its printers wait for another one. */
+/**
+ * Disconnects a print computer: its key stops working. Its printers go to the print computer left,
+ * when there is just one (the old PC replaced by the new one); otherwise they wait for a choice.
+ */
 export async function deletePrintAgent(id: string, actor: Viewer): Promise<void> {
-  const agent = await db.printAgent.delete({ where: { id } });
-  await audit({
-    actor,
-    action: "printing.agent_deleted",
-    entityType: "PrintAgent",
-    entityId: id,
-    before: { name: agent.name },
+  const adopted = await db.$transaction(async (tx) => {
+    const agent = await tx.printAgent.delete({ where: { id } });
+    const adopted = await adoptOrphanPrinters(tx);
+    await audit(
+      {
+        actor,
+        action: "printing.agent_deleted",
+        entityType: "PrintAgent",
+        entityId: id,
+        before: { name: agent.name },
+        after: adopted ? { printersMovedTo: adopted.name, printers: adopted.printers } : undefined,
+      },
+      tx,
+    );
+    return adopted;
   });
+  if (adopted) await nudgeAgents([adopted.id]);
+  else await publish(["kitchen"], { type: "print.updated", printerId: null, orderId: null });
 }
 
 /* ------------------------------------------------------------------ printers */
@@ -287,6 +305,8 @@ export async function savePrinter(input: PrinterInput, actor: Viewer, id?: strin
     autoPrint: input.autoPrint,
     printCancellations: input.printCancellations,
     categoryIds: input.categoryIds,
+    ...(input.sideCategoryIds !== undefined ? { sideCategoryIds: input.sideCategoryIds } : {}),
+    ...(input.sideWithCategoryIds !== undefined ? { sideWithCategoryIds: input.sideWithCategoryIds } : {}),
     fulfillmentTypes: input.fulfillmentTypes,
     statusCheck: input.statusCheck,
     isEnabled: input.isEnabled,
@@ -448,6 +468,100 @@ export async function reprintOrder(orderId: string, printerId: string | null, ac
     after: { printerId, printers: result.printers },
   });
   return { printers: result.printers };
+}
+
+/**
+ * "Ristampa" in Conti aperti: how each comanda of the tab printed (the latest ticket on each printer
+ * tells), and the printers to choose from.
+ */
+export async function listTabPrints(tabId: string): Promise<TabPrintsDTO> {
+  const [orders, printers] = await Promise.all([
+    db.order.findMany({
+      where: { tabId, cancelledAt: null },
+      orderBy: { tabSequence: "asc" },
+      select: { id: true },
+    }),
+    db.printer.findMany({
+      where: { isEnabled: true, agentId: { not: null } },
+      orderBy: { position: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
+  const jobs = orders.length
+    ? await db.printJob.findMany({
+        where: { orderId: { in: orders.map((o) => o.id) }, kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] } },
+        orderBy: { createdAt: "asc" },
+        select: { orderId: true, printerId: true, status: true },
+      })
+    : [];
+  const latest = new Map<string, Map<string, string>>();
+  for (const j of jobs) {
+    const byPrinter = latest.get(j.orderId!) ?? new Map<string, string>();
+    byPrinter.set(j.printerId, j.status);
+    latest.set(j.orderId!, byPrinter);
+  }
+  return {
+    printers,
+    orders: orders.map((o) => {
+      const states = [...(latest.get(o.id)?.values() ?? [])].filter((s) => s !== "CANCELLED");
+      const status = states.some((s) => s === "PENDING" || s === "PRINTING")
+        ? "PENDING"
+        : states.includes("FAILED")
+          ? "FAILED"
+          : states.includes("PRINTED")
+            ? "PRINTED"
+            : "NONE";
+      return { orderId: o.id, status };
+    }),
+  };
+}
+
+/** Comande of an open table printed again: where each normally goes, or on the one printer chosen. */
+export async function reprintTab(
+  tabId: string,
+  input: TabPrintInput,
+  actor: Viewer,
+): Promise<TabReprintResultDTO> {
+  const orders = await db.order.findMany({
+    where: { tabId, id: { in: input.orderIds }, cancelledAt: null },
+    orderBy: { tabSequence: "asc" },
+    select: { id: true },
+  });
+  if (orders.length === 0) throw new AppError("NOT_FOUND", "Comanda non trovata: ricarica la pagina.");
+  const printer = input.printerId
+    ? await db.printer.findFirst({
+        where: { id: input.printerId, isEnabled: true, agentId: { not: null } },
+        select: { name: true },
+      })
+    : null;
+  if (input.printerId && !printer)
+    throw new AppError("VALIDATION_FAILED", "Stampante spenta o senza computer di stampa: scegline un'altra.");
+  let comande = 0;
+  let tickets = 0;
+  const agentIds = new Set<string>();
+  for (const o of orders) {
+    const r = await queueReprint(o.id, input.printerId, actor.userId, { onlyItsPart: true });
+    if (r.printers === 0) continue;
+    comande += 1;
+    tickets += r.printers;
+    for (const a of r.agentIds) agentIds.add(a);
+  }
+  if (tickets === 0)
+    throw new AppError(
+      "VALIDATION_FAILED",
+      printer
+        ? `Niente da stampare in ${printer.name}: ${orders.length === 1 ? "questa comanda non ha" : "queste comande non hanno"} prodotti per quella postazione.`
+        : "Nessuna stampante attiva collegata a un computer di stampa.",
+    );
+  await nudgeAgents([...agentIds]);
+  await audit({
+    actor,
+    action: "printing.tab_reprinted",
+    entityType: "Tab",
+    entityId: tabId,
+    after: { orderIds: orders.map((o) => o.id), printerId: input.printerId, printers: tickets },
+  });
+  return { comande, printers: tickets };
 }
 
 /** Prints of one order (order page: "stampata su Cucina alle 19:43"). */

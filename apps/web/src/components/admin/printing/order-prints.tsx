@@ -16,6 +16,7 @@ const KIND: Record<PrintJobDTO["kind"], string> = {
   ORDER_REPRINT: "Ristampa",
   ORDER_CANCELLED: "Annullamento",
   TAB_MOVED: "Spostamento",
+  ITEMS_REMOVED: "Tolto",
   DAY_CLOSE: "Chiusura",
   TEST: "Prova",
 };

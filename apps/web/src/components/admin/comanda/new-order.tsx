@@ -1515,7 +1515,8 @@ function LineEditor({
               </Button>
             ) : null}
             <PriceField
-              key={`price-${base}`}
+              // Another size or brand starts from its own price.
+              key={`price-${line.variantId ?? ""}`}
               cents={base}
               label="Prezzo a pezzo in euro"
               className="h-10 w-24 text-body"
@@ -2115,12 +2116,27 @@ function PriceField({
   className?: string;
 }) {
   const [text, setText] = useState(euroInput(cents));
+  const [shown, setShown] = useState(cents);
+  const [editing, setEditing] = useState(false);
+  // A price changed from outside (another size chosen, "Menu" pressed) shows, unless typing.
+  if (!editing && cents !== shown) {
+    setShown(cents);
+    setText(euroInput(cents));
+  }
   return (
     <span className="relative">
       <input
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onFocus={() => setEditing(true)}
+        // Saved as it is typed: on a phone "Fatto" can close the window before the field loses focus.
+        onChange={(e) => {
+          setText(e.target.value);
+          const parsed = parseEuro(e.target.value);
+          // An empty field while retyping is not a price of 0.
+          if (parsed !== null && e.target.value.trim()) onChange(parsed);
+        }}
         onBlur={() => {
+          setEditing(false);
           const parsed = parseEuro(text);
           if (parsed === null) setText(euroInput(cents));
           else {

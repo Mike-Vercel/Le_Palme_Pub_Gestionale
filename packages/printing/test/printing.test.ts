@@ -9,6 +9,7 @@ import {
   printerModel,
   renderEscPos,
   renderFpMate,
+  removedTicket,
   renderText,
   testTicket,
   ticketSections,
@@ -375,6 +376,39 @@ describe("comanda del pub (tavolo e asporto)", () => {
   it("annullata: dice il tavolo", () => {
     const text = renderText(cancellationTicket(table, ctx, null), opts);
     expect(text).toContain("SALA 1 · TAVOLO 5");
+  });
+
+  it("tolto: solo le righe tolte, e solo quelle della postazione", () => {
+    const removed = [{ ...table.items[0]!, quantity: 1, lineTotalCents: 650 }, table.items[1]!];
+    const text = renderText(removedTicket(table, removed, { ...ctx, categoryIds: null })!, opts);
+    for (const part of [
+      "T O L T O",
+      "# L P - 0 0 1 2",
+      "S A L A   1   ·   T A V O L O   5",
+      "Non preparare:",
+      "M a r g h e r i t a",
+      "M o r e t t i",
+      "Articoli tolti: 4",
+    ])
+      expect(text).toContain(part);
+    const pizzeria = renderText(removedTicket(table, removed, { ...ctx, categoryIds: ["cat-pizze"] })!, opts);
+    expect(pizzeria).toContain("M a r g h e r i t a");
+    expect(pizzeria).not.toContain("M o r e t t i");
+    expect(pizzeria).toContain("Articoli tolti: 1");
+    // Nothing of it is made at the bar: no ticket.
+    expect(removedTicket(table, removed, { ...ctx, categoryIds: ["cat-dolci"] })).toBeNull();
+  });
+
+  it("antipasti in pizzeria solo insieme alle pizze", () => {
+    const fries = { ...table.items[1]!, name: "Patatine", categoryId: "cat-antipasti" };
+    const sides = { categoryIds: ["cat-antipasti"], withCategoryIds: ["cat-pizze"] };
+    const pizzeria = { ...ctx, showPrices: false, categoryIds: ["cat-pizze"], sides };
+    // Pizza and antipasti: both at the pizzeria.
+    const withPizza = renderText(orderTicket({ ...table, items: [table.items[0]!, fries] }, pizzeria)!, opts);
+    expect(withPizza).toContain("M a r g h e r i t a");
+    expect(withPizza).toContain("P a t a t i n e");
+    // Antipasti and drinks only: nothing for the pizzeria.
+    expect(orderTicket({ ...table, items: [fries, table.items[1]!] }, pizzeria)).toBeNull();
   });
 
   describe("sezioni (antipasti, pizze, bibite) su un solo biglietto", () => {

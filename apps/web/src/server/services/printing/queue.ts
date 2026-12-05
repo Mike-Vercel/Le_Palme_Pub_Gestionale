@@ -1,4 +1,5 @@
 import "server-only";
+import type { TicketItem } from "@lepalme/printing";
 import type { FulfillmentType } from "@lepalme/types";
 import { db, type Prisma } from "../../db";
 import { logger } from "../../logger";
@@ -59,6 +60,9 @@ async function orderShape(tx: Tx, orderId: string): Promise<OrderShape | null> {
 
 type PrinterRouting = {
   categoryIds: string[];
+  /** Printed here only together with a dish of `sideWithCategoryIds` (antipasti with pizzas). */
+  sideCategoryIds: string[];
+  sideWithCategoryIds: string[];
   fulfillmentTypes: FulfillmentType[];
 };
 
@@ -67,17 +71,27 @@ const routingSelect = {
   agentId: true,
   copies: true,
   categoryIds: true,
+  sideCategoryIds: true,
+  sideWithCategoryIds: true,
   fulfillmentTypes: true,
 } satisfies Prisma.PrinterSelect;
 
-/** The printer makes something of this order (category and order type filters). */
+/**
+ * The printer makes something of this order (category and order type filters). Its side categories
+ * count only together with the dishes they go with: antipasti and drinks alone never reach the
+ * pizzeria.
+ */
 export function takesOrder(
   printer: PrinterRouting,
   order: Pick<OrderShape, "fulfillmentType" | "categoryIds">,
 ) {
   if (printer.fulfillmentTypes.length > 0 && !printer.fulfillmentTypes.includes(order.fulfillmentType))
     return false;
-  return printer.categoryIds.length === 0 || printer.categoryIds.some((c) => order.categoryIds.has(c));
+  if (printer.categoryIds.length === 0 || printer.categoryIds.some((c) => order.categoryIds.has(c))) return true;
+  return (
+    printer.sideWithCategoryIds.some((c) => order.categoryIds.has(c)) &&
+    printer.sideCategoryIds.some((c) => order.categoryIds.has(c))
+  );
 }
 
 /**
@@ -179,13 +193,67 @@ export async function queueTabMoved(tx: Tx, tabId: string, from: string): Promis
 }
 
 /**
+ * Lines taken off a comanda: each station that already printed it gets a "TOLTO" ticket with the
+ * lines it makes. A ticket not printed yet needs nothing: it prints the comanda as it is now.
+ * `present`: the comanda's sections before the change (antipasti count at the pizzeria only when it
+ * had pizzas, as on its comanda). `onlyWithoutCancellations`: the whole comanda is being cancelled,
+ * the stations that print "ORDINE ANNULLATO" get that instead.
+ */
+export async function queueItemsRemoved(
+  tx: Tx,
+  orderId: string,
+  removed: TicketItem[],
+  present: Set<string>,
+  opts: { onlyWithoutCancellations?: boolean } = {},
+): Promise<string[]> {
+  if (removed.length === 0) return [];
+  const printed = await tx.printJob.findMany({
+    where: {
+      orderId,
+      kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] },
+      status: { in: ["PRINTED", "PRINTING"] },
+      printer: {
+        isEnabled: true,
+        agentId: { not: null },
+        ...(opts.onlyWithoutCancellations ? { printCancellations: false } : {}),
+      },
+    },
+    distinct: ["printerId"],
+    select: { printer: { select: routingSelect } },
+  });
+  const tickets = printed.flatMap(({ printer: p }) => {
+    const sides = p.sideWithCategoryIds.some((c) => present.has(c)) ? p.sideCategoryIds : [];
+    const mine =
+      p.categoryIds.length === 0
+        ? removed
+        : removed.filter(
+            (i) => i.categoryId !== null && (p.categoryIds.includes(i.categoryId) || sides.includes(i.categoryId)),
+          );
+    return mine.length ? [{ printer: p, lines: mine }] : [];
+  });
+  if (tickets.length === 0) return [];
+  await tx.printJob.createMany({
+    data: tickets.map(({ printer, lines }) => ({
+      printerId: printer.id,
+      orderId,
+      kind: "ITEMS_REMOVED" as const,
+      dedupeKey: `removed:${orderId}:${printer.id}:${crypto.randomUUID()}`,
+      detail: JSON.stringify(lines),
+    })),
+  });
+  return [...new Set(tickets.map(({ printer }) => printer.agentId!))];
+}
+
+/**
  * Prints an order again: on one printer, or on the printers that printed it (or would have),
- * falling back to every active printer when none did.
+ * falling back to every active printer when none did. `onlyItsPart`: the one printer chosen prints
+ * only if it makes something of the order (no empty pizzeria ticket for a round of beers).
  */
 export async function queueReprint(
   orderId: string,
   printerId: string | null,
   requestedById: string | null,
+  opts: { onlyItsPart?: boolean } = {},
 ): Promise<{ printers: number; agentIds: string[] }> {
   return db.$transaction(async (tx) => {
     const active = { isEnabled: true, agentId: { not: null } } satisfies Prisma.PrinterWhereInput;
@@ -195,6 +263,10 @@ export async function queueReprint(
         : { ...active, jobs: { some: { orderId, kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] } } } },
       select: routingSelect,
     });
+    if (printerId && opts.onlyItsPart && printers.length) {
+      const order = await orderShape(tx, orderId);
+      if (!order || !takesOrder(printers[0]!, order)) return { printers: 0, agentIds: [] };
+    }
     if (!printerId && printers.length === 0) {
       const order = await orderShape(tx, orderId);
       const all = await tx.printer.findMany({ where: active, select: routingSelect });

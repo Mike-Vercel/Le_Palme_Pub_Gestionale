@@ -279,6 +279,8 @@ enum PrintJobKind {
   /// The customers moved (takeaway → table, table → table, table → takeaway): the stations that
   /// already printed their comande learn where the dishes go now.
   TAB_MOVED
+  /// Lines taken off a comanda the station had already printed ("TOLTO"): not to be prepared.
+  ITEMS_REMOVED
   /// End-of-day report ("chiusura"), printed at the till.
   DAY_CLOSE
   TEST
@@ -843,6 +845,9 @@ model OrderItem {
   notes                 String?
   allergens             Allergen[]
   position              Int                 @default(0)
+  /// Open tables: how many of these the customers already paid before closing the bill
+  /// ("le birre le pago io"). Paid ones stay on the bill, marked, and cannot be taken off.
+  paidQuantity          Int                 @default(0)
   modifiers             OrderItemModifier[]
 
   @@index([orderId])
@@ -1438,16 +1443,37 @@ model Tab {
   closedAt      DateTime?
   closedById    String?      @db.Uuid
   closedByName  String?
-  /// How the bill was paid when the tab was closed (cash, card or both).
+  /// How the rest of the bill was paid when the tab was closed (cash, card or both). What was paid
+  /// before closing is in `payments`.
   paidCashCents Int?
   paidCardCents Int?
   orders        Order[]
+  payments      TabPayment[]
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
   @@index([closedAt, openedAt])
   @@index([tableId, closedAt])
   @@map("tabs")
+}
+
+/// Part of an open bill paid before closing (someone pays their own drinks): the lines paid and how.
+/// The day close counts it when it was paid.
+model TabPayment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tabId         String   @db.Uuid
+  tab           Tab      @relation(fields: [tabId], references: [id], onDelete: Cascade)
+  cashCents     Int      @default(0)
+  cardCents     Int      @default(0)
+  /// The lines paid: [{ itemId, quantity, name, cents }].
+  lines         Json
+  createdById   String?  @db.Uuid
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@index([tabId])
+  @@index([createdAt])
+  @@map("tab_payments")
 }
 
 /// "Chiusura di giornata": the end-of-service report, from the previous closure to this one
@@ -1613,6 +1639,10 @@ model Printer {
   printCancellations Boolean           @default(true)
   /// Only these menu categories (empty = whole order).
   categoryIds        String[]          @db.Uuid
+  /// Also these, but only when the comanda has a dish of `sideWithCategoryIds`: the antipasti reach
+  /// the pizzeria only together with pizzas (antipasti and drinks alone stay at the bancone).
+  sideCategoryIds     String[]          @default([]) @db.Uuid
+  sideWithCategoryIds String[]          @default([]) @db.Uuid
   /// Only these order types (empty = all).
   fulfillmentTypes   FulfillmentType[]
   /// Ask the printer for paper/cover state (ESC/POS printers that support it).
@@ -1656,6 +1686,7 @@ model PrintJob {
   warning       String?
   requestedById String?        @db.Uuid
   /// TAB_MOVED: where the customers were before the move ("ASPORTO · Rossi").
+  /// ITEMS_REMOVED: the lines taken off, as JSON ([{ quantity, name, variant, categoryId, … }]).
   detail        String?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt

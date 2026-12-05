@@ -610,6 +610,9 @@ export interface PrinterDTO {
   autoPrint: boolean;
   printCancellations: boolean;
   categoryIds: string[];
+  /** Printed only together with a dish of `sideWithCategoryIds` (antipasti with pizzas). */
+  sideCategoryIds: string[];
+  sideWithCategoryIds: string[];
   fulfillmentTypes: FulfillmentType[];
   statusCheck: boolean;
   isEnabled: boolean;
@@ -777,6 +780,8 @@ export interface OpenTabDTO {
   comande: number;
   /** What the customers spend so far: dishes and coperto. */
   totalCents: Cents;
+  /** Paid already, before closing (someone paid their own drinks). Still to collect: total − paid. */
+  paidCents: Cents;
   lastOrderAt: ISODateString | null;
 }
 
@@ -801,7 +806,19 @@ export interface TabOrderDTO {
     modifiers: { name: string; quantity: number; removed: boolean }[];
     notes: string | null;
     lineTotalCents: Cents;
+    /** How many of them were paid before closing. */
+    paidQuantity: number;
   }[];
+}
+
+/** Part of the bill paid before closing. */
+export interface TabPaymentDTO {
+  id: string;
+  createdAt: ISODateString;
+  byName: string | null;
+  cashCents: Cents;
+  cardCents: Cents;
+  lines: { name: string; quantity: number }[];
 }
 
 export interface TabDetailDTO extends OpenTabDTO {
@@ -812,6 +829,23 @@ export interface TabDetailDTO extends OpenTabDTO {
   paidCardCents: Cents | null;
   coverChargeCents: Cents;
   orders: TabOrderDTO[];
+  /** Paid before closing, oldest first. */
+  payments: TabPaymentDTO[];
+}
+
+/** "Ristampa" in Conti aperti: how each comanda printed, and the printers to choose from. */
+export interface TabPrintsDTO {
+  /** Printers that can print now (on, with a print computer), in their order. */
+  printers: { id: string; name: string }[];
+  /** Per comanda: printed, still printing, failed, or never sent to a printer. */
+  orders: { orderId: string; status: "PRINTED" | "PENDING" | "FAILED" | "NONE" }[];
+}
+
+export interface TabReprintResultDTO {
+  /** Comande sent to print again. */
+  comande: number;
+  /** Tickets queued (one per comanda and printer). */
+  printers: number;
 }
 
 export interface StaffOrderResultDTO {
