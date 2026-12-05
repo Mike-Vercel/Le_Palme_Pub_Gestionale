@@ -94,12 +94,8 @@ export function takesOrder(
   );
 }
 
-/**
- * Tickets for an order just accepted: one per printer that prints automatically and prepares
- * something of it. The unique key "order:<order>:<printer>" makes a second automatic ticket for the
- * same order and printer impossible. Returns the print computers to wake.
- */
-export async function queueAcceptedOrder(tx: Tx, orderId: string): Promise<string[]> {
+/** The printers that print this order by themselves once it is accepted. */
+async function autoPrinters(tx: Tx, orderId: string) {
   const printers = await tx.printer.findMany({
     where: { isEnabled: true, autoPrint: true, agentId: { not: null } },
     select: routingSelect,
@@ -109,7 +105,16 @@ export async function queueAcceptedOrder(tx: Tx, orderId: string): Promise<strin
   // At a table every comanda prints; of a takeaway the additions only when there is something to
   // prepare (a pizza more, not a drink).
   if (!order || order.nothingToPrepare) return [];
-  const targets = printers.filter((p) => takesOrder(p, order));
+  return printers.filter((p) => takesOrder(p, order));
+}
+
+/**
+ * Tickets for an order just accepted: one per printer that prints automatically and prepares
+ * something of it. The unique key "order:<order>:<printer>" makes a second automatic ticket for the
+ * same order and printer impossible. Returns the print computers to wake.
+ */
+export async function queueAcceptedOrder(tx: Tx, orderId: string): Promise<string[]> {
+  const targets = await autoPrinters(tx, orderId);
   if (targets.length === 0) return [];
   await tx.printJob.createMany({
     data: targets.map((p) => ({
@@ -128,11 +133,17 @@ export async function queueAcceptedOrder(tx: Tx, orderId: string): Promise<strin
  * The order was cancelled: tickets not printed yet are dropped; the stations that already printed
  * it get an "ORDINE ANNULLATO" ticket (once per printer).
  */
-export async function queueCancelledOrder(tx: Tx, orderId: string): Promise<string[]> {
+export async function queueCancelledOrder(
+  tx: Tx,
+  orderId: string,
+  opts: { tickets?: boolean } = {},
+): Promise<string[]> {
   await tx.printJob.updateMany({
     where: { orderId, status: "PENDING", kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] } },
     data: { status: "CANCELLED", lastError: "Ordine annullato prima della stampa." },
   });
+  // Replaced by a "Cambia": the new comanda (or a "TOLTO") already told the stations.
+  if (opts.tickets === false) return [];
   const printed = await tx.printJob.findMany({
     where: {
       orderId,
@@ -193,35 +204,29 @@ export async function queueTabMoved(tx: Tx, tabId: string, from: string): Promis
 }
 
 /**
- * Lines taken off a comanda: each station that already printed it gets a "TOLTO" ticket with the
- * lines it makes. A ticket not printed yet needs nothing: it prints the comanda as it is now.
+ * The stations that already printed a comanda, each with the lines of `removed` it makes.
  * `present`: the comanda's sections before the change (antipasti count at the pizzeria only when it
- * had pizzas, as on its comanda). `onlyWithoutCancellations`: the whole comanda is being cancelled,
- * the stations that print "ORDINE ANNULLATO" get that instead.
+ * had pizzas, as on its comanda).
  */
-export async function queueItemsRemoved(
+async function printedLines(
   tx: Tx,
   orderId: string,
   removed: TicketItem[],
   present: Set<string>,
-  opts: { onlyWithoutCancellations?: boolean } = {},
-): Promise<string[]> {
+  printer: Prisma.PrinterWhereInput = {},
+) {
   if (removed.length === 0) return [];
   const printed = await tx.printJob.findMany({
     where: {
       orderId,
       kind: { in: ["ORDER_AUTO", "ORDER_REPRINT"] },
       status: { in: ["PRINTED", "PRINTING"] },
-      printer: {
-        isEnabled: true,
-        agentId: { not: null },
-        ...(opts.onlyWithoutCancellations ? { printCancellations: false } : {}),
-      },
+      printer: { isEnabled: true, agentId: { not: null }, ...printer },
     },
     distinct: ["printerId"],
     select: { printer: { select: routingSelect } },
   });
-  const tickets = printed.flatMap(({ printer: p }) => {
+  return printed.flatMap(({ printer: p }) => {
     const sides = p.sideWithCategoryIds.some((c) => present.has(c)) ? p.sideCategoryIds : [];
     const mine =
       p.categoryIds.length === 0
@@ -231,6 +236,14 @@ export async function queueItemsRemoved(
           );
     return mine.length ? [{ printer: p, lines: mine }] : [];
   });
+}
+
+/** "TOLTO" tickets: each station with the lines it must not make. */
+async function queueRemovedTickets(
+  tx: Tx,
+  orderId: string,
+  tickets: { printer: { id: string; agentId: string | null }; lines: TicketItem[] }[],
+): Promise<string[]> {
   if (tickets.length === 0) return [];
   await tx.printJob.createMany({
     data: tickets.map(({ printer, lines }) => ({
@@ -242,6 +255,82 @@ export async function queueItemsRemoved(
     })),
   });
   return [...new Set(tickets.map(({ printer }) => printer.agentId!))];
+}
+
+/**
+ * Lines taken off a comanda: each station that already printed it gets a "TOLTO" ticket with the
+ * lines it makes. A ticket not printed yet needs nothing: it prints the comanda as it is now.
+ * `onlyWithoutCancellations`: the whole comanda is being cancelled, the stations that print
+ * "ORDINE ANNULLATO" get that instead.
+ */
+export async function queueItemsRemoved(
+  tx: Tx,
+  orderId: string,
+  removed: TicketItem[],
+  present: Set<string>,
+  opts: { onlyWithoutCancellations?: boolean } = {},
+): Promise<string[]> {
+  const tickets = await printedLines(
+    tx,
+    orderId,
+    removed,
+    present,
+    opts.onlyWithoutCancellations ? { printCancellations: false } : {},
+  );
+  return queueRemovedTickets(tx, orderId, tickets);
+}
+
+/**
+ * What a comanda that replaces lines of the bill ("Cambia") carries: the lines it takes the place
+ * of, and for each station that had printed them, the ones it makes ("NON FARE PIÙ" on top of the
+ * new comanda).
+ */
+export interface ReplacedNote {
+  /** The comande the lines were on. */
+  from: string[];
+  items: TicketItem[];
+  stations: { printerId: string; items: TicketItem[] }[];
+}
+
+export function readReplaced(value: unknown): ReplacedNote | null {
+  const note = value as ReplacedNote | null;
+  return note && Array.isArray(note.items) && Array.isArray(note.stations) && Array.isArray(note.from)
+    ? note
+    : null;
+}
+
+/**
+ * "Cambia" (a Margherita that becomes a Diavola): the new comanda `orderId` takes the place of lines
+ * of earlier comande. Each station that had printed them and prints the new comanda reads there what
+ * not to make any more; a station that printed them but gets nothing of the new comanda (the
+ * pizzeria, when a pizza becomes a salad) gets a "TOLTO" ticket. Call it after the new comanda's
+ * lines are written. Returns the print computers to wake for the "TOLTO" tickets.
+ */
+export async function queueReplacedLines(
+  tx: Tx,
+  orderId: string,
+  sources: { orderId: string; number: string; removed: TicketItem[]; present: Set<string> }[],
+): Promise<string[]> {
+  const takers = new Set((await autoPrinters(tx, orderId)).map((p) => p.id));
+  const stations = new Map<string, TicketItem[]>();
+  const agents = new Set<string>();
+  for (const source of sources) {
+    const printed = await printedLines(tx, source.orderId, source.removed, source.present);
+    for (const { printer, lines } of printed)
+      if (takers.has(printer.id)) stations.set(printer.id, [...(stations.get(printer.id) ?? []), ...lines]);
+    const removed = printed.filter(({ printer }) => !takers.has(printer.id));
+    for (const a of await queueRemovedTickets(tx, source.orderId, removed)) agents.add(a);
+  }
+  const note: ReplacedNote = {
+    from: [...new Set(sources.map((s) => s.number))],
+    items: sources.flatMap((s) => s.removed),
+    stations: [...stations].map(([printerId, items]) => ({ printerId, items })),
+  };
+  await tx.order.update({
+    where: { id: orderId },
+    data: { replaced: note as unknown as Prisma.InputJsonValue },
+  });
+  return [...agents];
 }
 
 /**

@@ -809,6 +809,8 @@ export interface TabOrderDTO {
   status: OrderStatus;
   cancelled: boolean;
   notes: string | null;
+  /** "Cambia": what this comanda took the place of ("1× Margherita"). */
+  replaced: string | null;
   subtotalCents: Cents;
   serviceFeeCents: Cents;
   totalCents: Cents;

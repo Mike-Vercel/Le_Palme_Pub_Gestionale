@@ -399,6 +399,27 @@ describe("comanda del pub (tavolo e asporto)", () => {
     expect(removedTicket(table, removed, { ...ctx, categoryIds: ["cat-dolci"] })).toBeNull();
   });
 
+  it("cambio: NON FARE PIÙ la vecchia, FAI INVECE la nuova", () => {
+    const diavola = { ...table.items[0]!, quantity: 1, name: "Diavola", modifiers: [], notes: null };
+    const margherita = { ...table.items[0]!, quantity: 1, modifiers: [], notes: null };
+    const change = { ...table, number: "LP-0013", sequence: 2, items: [diavola] };
+    const text = renderText(
+      orderTicket(change, { ...ctx, showPrices: false, replaced: { from: ["LP-0012"], items: [margherita] } })!,
+      opts,
+    );
+    for (const part of ["C A M B I O", "N O N   F A R E   P I Ù", "(comanda #LP-0012)", "F A I   I N V E C E"])
+      expect(text).toContain(part);
+    expect(text).not.toContain("AGGIUNTA");
+    // What not to make comes first, then the new dish.
+    expect(text.indexOf("M a r g h e r i t a")).toBeGreaterThan(text.indexOf("N O N   F A R E"));
+    expect(text.indexOf("M a r g h e r i t a")).toBeLessThan(text.indexOf("F A I   I N V E C E"));
+    expect(text.indexOf("D i a v o l a")).toBeGreaterThan(text.indexOf("F A I   I N V E C E"));
+    // Without lines of its own replaced, the station gets a plain addition.
+    const plain = renderText(orderTicket(change, { ...ctx, showPrices: false, replaced: null })!, opts);
+    expect(plain).not.toContain("N O N   F A R E");
+    expect(plain).toContain("AGGIUNTA");
+  });
+
   it("antipasti in pizzeria solo insieme alle pizze", () => {
     const fries = { ...table.items[1]!, name: "Patatine", categoryId: "cat-antipasti" };
     const sides = { categoryIds: ["cat-antipasti"], withCategoryIds: ["cat-pizze"] };

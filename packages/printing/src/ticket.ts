@@ -92,6 +92,11 @@ export interface TicketContext {
   printedAt: Date;
   /** Printed again on request. */
   reprint?: boolean;
+  /**
+   * "Cambia": the comanda takes the place of these lines of earlier comande (`from`), the ones this
+   * station makes. Printed first, as "NON FARE PIÙ".
+   */
+  replaced?: { from: string[]; items: TicketItem[] } | null;
 }
 
 export function euro(cents: number): string {
@@ -179,7 +184,9 @@ function header(order: TicketOrder, ctx: TicketContext, title: string): Block[] 
     order.takenBy ? `Cameriere: ${order.takenBy}` : null,
   ].filter(Boolean);
   if (people.length) blocks.push({ kind: "text", text: people.join(" · "), align: "center", bold: true });
-  if (order.sequence && order.sequence > 1)
+  if (ctx.replaced?.items.length)
+    blocks.push({ kind: "text", text: "CAMBIO", align: "center", bold: true, size: "big", invert: true });
+  else if (order.sequence && order.sequence > 1)
     blocks.push({
       kind: "text",
       text: `AGGIUNTA · ${order.sequence}ª comanda`,
@@ -424,6 +431,23 @@ function totals(order: TicketOrder): Block[] {
   return blocks;
 }
 
+/** "Cambia": what the station must not make any more, above what it makes instead. */
+function changeBlocks(change: TicketContext["replaced"]): Block[] {
+  if (!change?.items.length) return [];
+  return [
+    { kind: "feed", lines: 1 },
+    { kind: "text", text: "NON FARE PIÙ", align: "center", bold: true, size: "big", invert: true },
+    {
+      kind: "text",
+      text: `(${change.from.length > 1 ? "comande" : "comanda"} #${change.from.join(", #")})`,
+      align: "center",
+    },
+    ...itemBlocks(change.items, false),
+    { kind: "feed", lines: 1 },
+    { kind: "text", text: "FAI INVECE", align: "center", bold: true, size: "big", invert: true },
+  ];
+}
+
 /** The order ticket ("comanda") for one station; null when nothing of the order is made there. */
 export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocument | null {
   const items = itemsFor(order, ctx.categoryIds, ctx.sides);
@@ -435,6 +459,7 @@ export function orderTicket(order: TicketOrder, ctx: TicketContext): TicketDocum
     ...header(order, ctx, ctx.station.toUpperCase()),
     ...timing(order, ctx),
     ...customer(order),
+    ...changeBlocks(ctx.replaced),
     ...itemBlocks(items, ctx.showPrices),
   ];
   if (order.kitchenNotes) {

@@ -14,12 +14,14 @@ import {
   Plus,
   Printer,
   Receipt,
+  RefreshCw,
   ShoppingBag,
   Split,
   Undo2,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { Badge, Chip } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +36,7 @@ import { cn } from "@/lib/cn";
 import { haptics } from "@/lib/haptics";
 import { useRealtime } from "@/lib/realtime";
 import { AdminPage } from "../ui";
-import { euroInput, parseEuro } from "../comanda/draft";
+import { CHANGE_HANDOFF_KEY, euroInput, parseEuro, type DraftChange } from "../comanda/draft";
 
 const TABS_KEY = ["admin", "tabs"] as const;
 const clock = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -202,7 +204,9 @@ function TabSheet({
     queryKey: [...TABS_KEY, id],
     queryFn: ({ signal }) => api.admin.tabs.get(id, signal),
   });
-  const [panel, setPanel] = useState<"move" | "pay" | "rename" | "print" | "part" | "remove" | null>(null);
+  const [panel, setPanel] = useState<
+    "move" | "pay" | "rename" | "print" | "part" | "remove" | "change" | null
+  >(null);
   const done = (next: TabDetailDTO) => {
     qc.setQueryData([...TABS_KEY, id], next);
     void qc.invalidateQueries({ queryKey: TABS_KEY, exact: true });
@@ -281,7 +285,7 @@ function TabSheet({
           <RenamePanel tab={tab} onBack={() => setPanel(null)} onDone={done} />
         ) : panel === "print" ? (
           <PrintPanel tab={tab} onBack={() => setPanel(null)} />
-        ) : panel === "part" || panel === "remove" ? (
+        ) : panel === "part" || panel === "remove" || panel === "change" ? (
           <LinesPanel tab={tab} mode={panel} onBack={() => setPanel(null)} onDone={done} />
         ) : (
           <>
@@ -335,8 +339,11 @@ function TabSheet({
 
             {!closed ? (
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="secondary" size="sm" onClick={() => setPanel("part")}>
+                <Button variant="secondary" size="sm" className="col-span-2" onClick={() => setPanel("part")}>
                   <Wallet className="size-4" /> Paga una parte
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => setPanel("change")}>
+                  <RefreshCw className="size-4" /> Cambia
                 </Button>
                 <Button variant="secondary" size="sm" onClick={() => setPanel("remove")}>
                   <Minus className="size-4" /> Togli
@@ -412,6 +419,9 @@ function TabSheet({
                       </li>
                     ) : null}
                   </ul>
+                  {o.replaced ? (
+                    <p className="mt-2 text-caption text-fg-muted">Cambio: al posto di {o.replaced}</p>
+                  ) : null}
                   {o.notes ? <p className="mt-2 text-caption text-fg-muted">Nota: {o.notes}</p> : null}
                 </li>
               ))}
@@ -629,8 +639,9 @@ function PaymentRow({
 const shareOf = (total: number, quantity: number, n: number) => Math.round((total * n) / quantity);
 
 /**
- * "Paga una parte" (someone pays their drinks now) and "Togli" (a mistake, a change of mind): pick
- * how many of each line. Paid lines cannot be taken off.
+ * "Paga una parte" (someone pays their drinks now), "Togli" (a mistake) and "Cambia" (a change of
+ * mind: a Margherita that becomes a Diavola): pick how many of each line. Paid lines cannot be taken
+ * off or changed.
  */
 function LinesPanel({
   tab,
@@ -639,11 +650,12 @@ function LinesPanel({
   onDone,
 }: {
   tab: TabDetailDTO;
-  mode: "part" | "remove";
+  mode: "part" | "remove" | "change";
   onBack: () => void;
   onDone: (next: TabDetailDTO) => void;
 }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const [picked, setPicked] = useState<Record<string, number>>({});
   const orders = tab.orders.filter((o) => !o.cancelled && o.items.length > 0);
   const items = orders.flatMap((o) => o.items);
@@ -665,6 +677,26 @@ function LinesPanel({
     .filter((i) => picked[i.id])
     .map((i) => `${picked[i.id]}× ${i.name}`)
     .join(", ");
+  /** "Cambia": on to Nuova comanda for what they want instead; sent, it replaces these lines. */
+  const change = () => {
+    const handoff: DraftChange = {
+      tabId: tab.id,
+      tableId: tab.kind === "TABLE" ? tab.tableId : null,
+      label: tab.label,
+      lines: items
+        .filter((i) => picked[i.id])
+        .map((i) => ({
+          itemId: i.id,
+          quantity: picked[i.id]!,
+          name: i.variant ? `${i.name} (${i.variant})` : i.name,
+          cents:
+            shareOf(i.lineTotalCents, i.quantity, i.paidQuantity + picked[i.id]!) -
+            shareOf(i.lineTotalCents, i.quantity, i.paidQuantity),
+        })),
+    };
+    window.sessionStorage.setItem(CHANGE_HANDOFF_KEY, JSON.stringify(handoff));
+    router.push(`/admin/comanda?conto=${tab.id}&cambia=1`);
+  };
 
   const pay = useMutation({
     mutationFn: (method: "CASH" | "CARD") => api.admin.tabs.pay(tab.id, { lines, method }),
@@ -718,7 +750,9 @@ function LinesPanel({
       <p className="text-body-sm text-fg-muted">
         {mode === "part"
           ? "Scegli cosa pagano adesso: il resto rimane sul conto."
-          : "Scegli cosa togliere dal conto."}
+          : mode === "change"
+            ? "Scegli cosa cambiare. Poi scegli cosa vogliono invece: le postazioni ricevono «NON FARE PIÙ» e la nuova comanda."
+            : "Scegli cosa togliere dal conto."}
       </p>
       <div className="space-y-4">
         {orders.map((o) => (
@@ -802,6 +836,16 @@ function LinesPanel({
           </div>
           <Button variant="ghost" block onClick={onBack}>
             Indietro
+          </Button>
+        </div>
+      ) : mode === "change" ? (
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={onBack}>
+            Indietro
+          </Button>
+          <Button block size="lg" variant="dark" disabled={count === 0} onClick={change}>
+            <RefreshCw className="size-4" />
+            {count === 0 ? "Scegli cosa cambiare" : `Cambia ${count} ${count === 1 ? "cosa" : "cose"}`}
           </Button>
         </div>
       ) : (

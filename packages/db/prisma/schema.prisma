@@ -770,6 +770,9 @@ model Order {
   tabId       String?      @db.Uuid
   tab         Tab?         @relation(fields: [tabId], references: [id], onDelete: SetNull)
   tabSequence Int?
+  /// "Cambia": the lines of the bill this comanda takes the place of, and what each station that
+  /// made them reads on it ("NON FARE PIÙ"). See ReplacedNote in the print queue.
+  replaced    Json?
 
   subtotalCents    Int
   discountCents    Int     @default(0)

@@ -388,8 +388,20 @@ export const staffOrderInput = z
     pickupAt: isoDateTime.nullable().default(null),
     notes: optionalText(500),
     lines: z.array(staffOrderLine).min(1, { error: "La comanda è vuota." }).max(100),
+    /**
+     * "Cambia" from Conti aperti: this comanda takes the place of these lines of the bill
+     * (Margherita → Diavola). The stations that made them are told not to.
+     */
+    replaces: z
+      .array(z.object({ itemId: uuid, quantity: z.number().int().min(1).max(999) }))
+      .max(200)
+      .default([]),
   })
   .superRefine((v, ctx) => {
+    if (v.replaces.length && !v.tabId)
+      ctx.addIssue({ code: "custom", path: ["tabId"], message: "Cambio senza conto: riaprilo da Conti aperti." });
+    if (new Set(v.replaces.map((r) => r.itemId)).size !== v.replaces.length)
+      ctx.addIssue({ code: "custom", path: ["replaces"], message: "Ogni riga una volta sola." });
     // Takeaway: the name is optional (we choose whether to ask it).
     if (v.mode === "TABLE" && !v.tableId && !v.tabId)
       ctx.addIssue({ code: "custom", path: ["tableId"], message: "Scegli il tavolo." });

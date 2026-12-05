@@ -20,6 +20,7 @@ import { newPublicId } from "../../ids";
 import { logger } from "../../logger";
 import { catalogChanged, uniqueSlug } from "../admin/catalog";
 import { listRooms } from "../admin/tables";
+import { nudgeAgents, queueReplacedLines } from "../printing/queue";
 import { loadRestaurantConfig } from "../restaurant";
 import { runOrderCommand } from "./commands";
 import { ADDED_GROUP, REMOVED_GROUP } from "./staff-extras";
@@ -31,6 +32,7 @@ import {
   repriceTab,
   tabLabel,
   tabUpdated,
+  takeTabLines,
   UNNAMED_TAKEAWAY,
 } from "./tabs";
 
@@ -403,6 +405,8 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
   const tableName = table ? tableDisplayName(table.room.name, table.label) : null;
 
   const lines = await priceLines(input, now, atTable);
+  /** "Cambia": the print computers to wake for "TOLTO" tickets, the comande left empty. */
+  const change = { agents: [] as string[], cancel: [] as string[] };
 
   const order = await db
     .$transaction(async (tx) => {
@@ -537,6 +541,29 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
           },
         },
       });
+      // "Cambia" (a Margherita that becomes a Diavola): the old lines leave the bill; the stations
+      // that made them read "NON FARE PIÙ" on this comanda, or get a "TOLTO" if it is not theirs.
+      if (input.replaces.length) {
+        const { sources, log } = await takeTabLines(
+          tx,
+          tab.id,
+          input.replaces,
+          config.deliveryFeeVatRateBps,
+          "cambiare",
+        );
+        change.agents = await queueReplacedLines(tx, created.id, sources);
+        change.cancel = sources.filter((s) => s.emptied).map((s) => s.orderId);
+        await audit(
+          {
+            actor: viewer,
+            action: "tab.lines_changed",
+            entityType: "Tab",
+            entityId: tab.id,
+            after: { lines: log, into: created.displayNumber },
+          },
+          tx,
+        );
+      }
       // Drinks are "servito" only at a table with a pizza or a panino: the first one makes the drinks
       // already on the bill (and in this comanda) cost so; without, they keep the lower price.
       await repriceTab(tx, tab.id);
@@ -578,6 +605,14 @@ export async function placeStaffOrder(input: StaffOrderInput, viewer: Viewer): P
     { type: "CONFIRM", prepMinutes: config.defaultPrepMinutes },
     { ...ctx, quiet: true, note: "Comanda presa dal personale" },
   );
+  // A comanda the change left with nothing goes, without "ORDINE ANNULLATO": the new one says it.
+  for (const id of change.cancel)
+    await runOrderCommand(
+      id,
+      { type: "CANCEL", reason: `Cambiato con la comanda ${order.displayNumber}` },
+      { ...ctx, quiet: true, replaced: true, note: `Cambiato con la comanda ${order.displayNumber}` },
+    );
+  if (change.agents.length) await nudgeAgents(change.agents, order.id);
   if (order.tabId) await tabUpdated(order.tabId);
   return resultFor(order.id);
 }

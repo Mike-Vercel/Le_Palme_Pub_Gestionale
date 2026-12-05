@@ -10,6 +10,7 @@ import {
   indexProducts,
   lineName,
   menuFor,
+  parseChange,
   parseEuro,
   pickupIso,
   totals,
@@ -133,6 +134,29 @@ describe("comanda dal telefono", () => {
       [null, "c1"],
       [null, null],
     ]);
+  });
+
+  it("cambio: vale finché la comanda va a quel conto", () => {
+    const change = {
+      tabId: "tab-1",
+      tableId: "t5",
+      label: "Sala 1 · Tavolo 5",
+      lines: [{ itemId: "i1", quantity: 1, name: "Margherita", cents: 500 }],
+    };
+    const atTable = { ...emptyDraft(menu), mode: "TABLE" as const, tableId: "t5", idempotencyKey: "k1", change };
+    expect(draftFrom(JSON.stringify(atTable), menu).change).toEqual(change);
+    // Another table (or takeaway) chosen: a comanda of its own, no longer a change.
+    expect(draftFrom(JSON.stringify({ ...atTable, tableId: null }), menu).change).toBeNull();
+    expect(draftFrom(JSON.stringify({ ...atTable, mode: "TAKEAWAY" }), menu).change).toBeNull();
+    // A takeaway change goes with its own tab.
+    const takeaway = { ...change, tabId: "tab-2", tableId: null };
+    const away = { ...emptyDraft(menu), mode: "TAKEAWAY" as const, tabId: "tab-2", idempotencyKey: "k2", change: takeaway };
+    expect(draftFrom(JSON.stringify(away), menu).change).toEqual(takeaway);
+    expect(draftFrom(JSON.stringify({ ...away, tabId: null }), menu).change).toBeNull();
+    // What Conti aperti hands over: broken or empty, nothing.
+    expect(parseChange(JSON.stringify(change))).toEqual(change);
+    expect(parseChange("{")).toBeNull();
+    expect(parseChange(JSON.stringify({ ...change, lines: [] }))).toBeNull();
   });
 
   it("dà una chiave alla comanda una volta sola", () => {

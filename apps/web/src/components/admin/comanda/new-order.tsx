@@ -11,6 +11,7 @@ import {
   Plus,
   PlusCircle,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Search,
   Send,
@@ -41,6 +42,7 @@ import { haptics } from "@/lib/haptics";
 import { useRealtime } from "@/lib/realtime";
 import { AdminPage } from "../ui";
 import {
+  CHANGE_HANDOFF_KEY,
   DEFAULT_EXTRA_CENTS,
   MAX_QUANTITY,
   addFreeLine,
@@ -57,6 +59,7 @@ import {
   lineName,
   menuCents,
   menuFor,
+  parseChange,
   parseEuro,
   pickupIso,
   productOf,
@@ -68,6 +71,7 @@ import {
   withKey,
   writeDraft,
   type Draft,
+  type DraftChange,
   type DraftLine,
   type ProductIndex,
   type DraftExtra,
@@ -133,22 +137,28 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   /** Just added: "Ci sono aggiunte?" */
   const [asking, setAsking] = useState<{ key: string; name: string } | null>(null);
 
-  // "Aggiungi" from Conti aperti: /admin/comanda?conto=<id> opens the comanda on that tab.
+  // "Aggiungi" from Conti aperti: /admin/comanda?conto=<id> opens the comanda on that tab;
+  // "Cambia" (&cambia=1) also carries the lines this comanda takes the place of.
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("conto");
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("conto");
     if (!id) return;
     window.history.replaceState(null, "", window.location.pathname);
+    const handoff = params.get("cambia") ? parseChange(window.sessionStorage.getItem(CHANGE_HANDOFF_KEY)) : null;
+    window.sessionStorage.removeItem(CHANGE_HANDOFF_KEY);
     const tab = initial.openTabs.find((t) => t.id === id);
     if (!tab) return;
     const d = draftFrom(readDraftRaw(), base);
+    const change = handoff?.tabId === tab.id ? handoff : d.change;
     const room = base.rooms.find((r) => r.tables.some((t) => t.id === tab.tableId));
     writeDraft(
       withKey(
         tab.kind === "TABLE"
-          ? { ...d, mode: "TABLE", roomId: room?.id ?? d.roomId, tableId: tab.tableId, coversTouched: false }
-          : { ...d, mode: "TAKEAWAY", tabId: tab.id },
+          ? { ...d, mode: "TABLE", roomId: room?.id ?? d.roomId, tableId: tab.tableId, coversTouched: false, change }
+          : { ...d, mode: "TAKEAWAY", tabId: tab.id, change },
       ),
     );
+    if (handoff) window.scrollTo({ top: 0 });
     // Only on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -193,7 +203,9 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
         idempotencyKey: draft.idempotencyKey,
         mode: draft.mode,
         tableId: draft.mode === "TABLE" ? draft.tableId : null,
-        tabId: draft.mode === "TAKEAWAY" ? draft.tabId : null,
+        // A change goes to the bill it came from, in place of its lines.
+        tabId: draft.change ? draft.change.tabId : draft.mode === "TAKEAWAY" ? draft.tabId : null,
+        replaces: draft.change?.lines.map(({ itemId, quantity }) => ({ itemId, quantity })) ?? [],
         covers: draft.mode === "TABLE" && draft.coversTouched ? draft.covers : null,
         customerName: named && draft.customerName.trim() ? draft.customerName.trim() : null,
         customerPhone: newTakeaway && draft.customerPhone.trim() ? draft.customerPhone : null,
@@ -217,9 +229,16 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     },
     onSuccess: (result) => {
       haptics.success();
+      const sent = draftFrom(readDraftRaw(), base);
       const addition = result.sequence > 1;
       const printers = result.printers === 1 ? "1 stampante" : `${result.printers} stampanti`;
-      if (result.printers > 0)
+      if (sent.change)
+        toast.success(`Cambio inviato · #${result.number}`, {
+          description: `${result.label} · al posto di ${changeNames(sent.change)}${
+            result.printers > 0 ? ` · ${printers}` : ""
+          }`,
+        });
+      else if (result.printers > 0)
         toast.success(
           addition ? `Aggiunta inviata · #${result.number}` : `Comanda #${result.number} inviata`,
           {
@@ -236,7 +255,6 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           duration: 10_000,
         });
       setReviewOpen(false);
-      const sent = draftFrom(readDraftRaw(), base);
       writeDraft(emptyDraft(menu, { mode: sent.mode, roomId: sent.roomId }));
       void qc.invalidateQueries({ queryKey: ["admin", "tabs"] });
     },
@@ -351,7 +369,13 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     });
   };
   const addingLine = draft.lines.find((l) => l.key === adding) ?? null;
-  const title = destination ? (openTab ? `Aggiunta · ${destination}` : destination) : "Comanda";
+  const title = destination
+    ? draft.change
+      ? `Cambio · ${destination}`
+      : openTab
+        ? `Aggiunta · ${destination}`
+        : destination
+    : "Comanda";
 
   const panel = (
     <ComandaPanel
@@ -374,6 +398,9 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     <AdminPage title="Nuova comanda" className="pb-36 lg:pb-16" headerClassName="sr-only lg:not-sr-only">
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start lg:gap-8">
         <div className="space-y-6">
+          {draft.change ? (
+            <ChangeNote change={draft.change} onCancel={() => setDraft((d) => ({ ...d, change: null }))} />
+          ) : null}
           <DestinationPicker
             menu={menu}
             openTabs={openTabs}
@@ -407,7 +434,13 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
             <span className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-1.5 text-caption font-bold tabular-nums">
               {sum.count}
             </span>
-            {sum.count ? (openTab ? "Rivedi l'aggiunta" : "Rivedi e invia") : "Comanda vuota"}
+            {sum.count
+              ? draft.change
+                ? "Rivedi il cambio"
+                : openTab
+                  ? "Rivedi l'aggiunta"
+                  : "Rivedi e invia"
+              : "Comanda vuota"}
           </span>
           <span className="tabular-nums">{formatEuro(sum.totalCents)}</span>
         </Button>
@@ -730,6 +763,34 @@ function DestinationPicker({
   );
 }
 
+const changeNames = (change: DraftChange) => change.lines.map((l) => `${l.quantity}× ${l.name}`).join(", ");
+
+/**
+ * "Cambia" from Conti aperti: what this comanda takes the place of. On the page, with the way out;
+ * in the comanda (whose title says it already), the lines only.
+ */
+function ChangeNote({ change, onCancel }: { change: DraftChange; onCancel?: () => void }) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl bg-warning-soft px-4 py-3 text-body-sm">
+      <RefreshCw className="mt-0.5 size-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-1">
+        {onCancel ? <p className="font-bold">Cambio · {change.label}</p> : null}
+        <p className={cn(!onCancel && "font-semibold")}>Al posto di: {changeNames(change)}</p>
+        {onCancel ? (
+          <>
+            <p className="text-fg-muted">
+              Scegli cosa vogliono invece e invia: chi l&apos;aveva già stampato legge «NON FARE PIÙ».
+            </p>
+            <Button size="sm" variant="secondary" className="mt-2" onClick={onCancel}>
+              Annulla cambio
+            </Button>
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 /** What the table still has to pay: some may have paid their part already. */
 const leftToPay = (tab: OpenTabDTO) => Math.max(0, tab.totalCents - tab.paidCents);
 
@@ -1031,6 +1092,8 @@ function ComandaPanel({
 }) {
   const sum = totals(draft, products, coverChargeCents, chargedCovers);
   const coverDelta = draft.covers - chargedCovers;
+  /** What the lines being changed cost: they leave the bill. */
+  const replacedCents = draft.change?.lines.reduce((s, l) => s + l.cents, 0) ?? 0;
   const setQuantity = (key: string, quantity: number) =>
     setDraft((d) => ({
       ...d,
@@ -1048,6 +1111,7 @@ function ComandaPanel({
           {sum.count} {sum.count === 1 ? "articolo" : "articoli"}
         </span>
       </div>
+      {draft.change ? <ChangeNote change={draft.change} /> : null}
 
       {draft.lines.length === 0 ? (
         <p className="ring-dashed rounded-xl bg-canvas px-4 py-8 text-center text-body-sm text-fg-muted ring-1 ring-line">
@@ -1180,7 +1244,14 @@ function ComandaPanel({
           <span>{openTab ? "Questa aggiunta" : "Totale"}</span>
           <span className="tabular-nums">{formatEuro(sum.totalCents)}</span>
         </div>
-        {openTab ? (
+        {openTab && draft.change ? (
+          <div className="flex justify-between text-fg-muted">
+            <span>Conto dopo il cambio</span>
+            <span className="font-semibold text-fg tabular-nums">
+              {formatEuro(Math.max(0, openTab.totalCents - replacedCents + sum.totalCents))}
+            </span>
+          </div>
+        ) : openTab ? (
           <div className="flex justify-between text-fg-muted">
             <span>Conto dopo l&apos;invio ({openTab.comande + 1} comande)</span>
             <span className="font-semibold text-fg tabular-nums">
@@ -1198,7 +1269,7 @@ function ComandaPanel({
         loading={sending}
         disabled={draft.lines.length === 0}
       >
-        <Send className="size-5" /> {openTab ? "Invia aggiunta" : "Invia comanda"}
+        <Send className="size-5" /> {draft.change ? "Invia il cambio" : openTab ? "Invia aggiunta" : "Invia comanda"}
       </Button>
       {draft.lines.length ? (
         <button

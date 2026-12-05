@@ -8,13 +8,14 @@ import {
   tableDisplayName,
 } from "@lepalme/domain";
 import type { OpenTabDTO, OrderStatus, TabDetailDTO } from "@lepalme/types";
+import type { TicketItem } from "@lepalme/printing";
 import type { TabCloseInput, TabPayInput, TabRemoveInput } from "@lepalme/validation";
 import type { Viewer } from "../../auth/session";
 import { audit } from "../../audit";
 import { db, type Prisma } from "../../db";
 import { AppError } from "../../errors";
 import { publish } from "../../realtime/bus";
-import { nudgeAgents, queueItemsRemoved, queueTabMoved } from "../printing/queue";
+import { nudgeAgents, queueItemsRemoved, queueTabMoved, readReplaced } from "../printing/queue";
 import { ticketItemInclude, toTicketItem } from "../printing/render";
 import { loadRestaurantConfig } from "../restaurant";
 import { runOrderCommand } from "./commands";
@@ -140,6 +141,7 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
             status: true,
             cancelledAt: true,
             kitchenNotes: true,
+            replaced: true,
             subtotalCents: true,
             serviceFeeCents: true,
             totalCents: true,
@@ -188,6 +190,10 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
       status: orderStatus(o),
       cancelled: !!o.cancelledAt,
       notes: o.kitchenNotes,
+      replaced:
+        readReplaced(o.replaced)
+          ?.items.map((i) => `${i.quantity}× ${lineName({ name: i.name, variantName: i.variant })}`)
+          .join(", ") ?? null,
       subtotalCents: o.subtotalCents,
       serviceFeeCents: o.serviceFeeCents,
       totalCents: o.totalCents,
@@ -592,82 +598,27 @@ export async function removeTabLines(tabId: string, input: TabRemoveInput, actor
   const config = await loadRestaurantConfig();
   const { agentIds, cancel } = await db.$transaction(async (tx) => {
     await lockOpenTab(tx, tabId);
-    const items = await tx.orderItem.findMany({
-      where: { id: { in: input.lines.map((l) => l.itemId) }, order: { tabId, cancelledAt: null } },
-      include: ticketItemInclude,
-    });
-    if (items.length !== input.lines.length)
-      throw new AppError("CONFLICT", "Il conto è cambiato nel frattempo: ricarica la pagina.");
-    const take = new Map(input.lines.map((l) => [l.itemId, l.quantity]));
-    for (const item of items) {
-      const n = take.get(item.id)!;
-      const free = item.quantity - item.paidQuantity;
-      if (n > free)
-        throw new AppError(
-          "CONFLICT",
-          free === 0
-            ? `${item.name}: è già pagato, non si può togliere.`
-            : `${item.name}: ${item.paidQuantity} già ${item.paidQuantity === 1 ? "pagato" : "pagati"}, puoi toglierne al massimo ${free}.`,
-        );
-    }
-    const orderIds = [...new Set(items.map((i) => i.orderId))];
-    const orders = await tx.order.findMany({
-      where: { id: { in: orderIds } },
-      select: {
-        id: true,
-        displayNumber: true,
-        deliveredAt: true,
-        serviceFeeCents: true,
-        items: { select: { id: true, quantity: true, product: { select: { categoryId: true } }, categoryId: true } },
-      },
-    });
+    const { sources, log } = await takeTabLines(tx, tabId, input.lines, config.deliveryFeeVatRateBps, "togliere");
     const agents = new Set<string>();
-    const cancel: string[] = [];
-    const removedLog: { order: string; name: string; quantity: number }[] = [];
-    for (const order of orders) {
-      const mine = items.filter((i) => i.orderId === order.id);
-      for (const i of mine) removedLog.push({ order: order.displayNumber, name: lineName(i), quantity: take.get(i.id)! });
-      const present = new Set(order.items.flatMap((i) => [i.product?.categoryId ?? i.categoryId ?? ""]));
-      // Everything of this comanda goes: it is cancelled as a whole (after this transaction). Its
-      // stations get "ORDINE ANNULLATO"; those set not to print cancellations get "TOLTO" anyway.
-      const emptied = order.items.every((i) => (take.get(i.id) ?? 0) === i.quantity);
-      if (emptied && !order.deliveredAt) {
-        cancel.push(order.id);
-        const queued = await queueItemsRemoved(
-          tx,
-          order.id,
-          mine.map((i) => toTicketItem(i, take.get(i.id)!)),
-          present,
-          { onlyWithoutCancellations: true },
-        );
-        for (const a of queued) agents.add(a);
-        continue;
-      }
-      for (const i of mine) {
-        const left = i.quantity - take.get(i.id)!;
-        if (left === 0) await tx.orderItem.delete({ where: { id: i.id } });
-        else
-          await tx.orderItem.update({
-            where: { id: i.id },
-            data: { quantity: left, lineTotalCents: i.unitPriceCents * left },
-          });
-      }
-      await retotalOrder(tx, order.id, order.serviceFeeCents, config.deliveryFeeVatRateBps);
+    for (const s of sources) {
+      // A comanda left with nothing is cancelled as a whole (after this transaction): its stations
+      // get "ORDINE ANNULLATO"; those set not to print cancellations get "TOLTO" anyway.
       const queued = await queueItemsRemoved(
         tx,
-        order.id,
-        mine.map((i) => toTicketItem(i, take.get(i.id)!)),
-        present,
+        s.orderId,
+        s.removed,
+        s.present,
+        s.emptied ? { onlyWithoutCancellations: true } : {},
       );
       for (const a of queued) agents.add(a);
     }
     // The last pizza taken off: the drinks are no longer "servito".
     await repriceTab(tx, tabId);
     await audit(
-      { actor, action: "tab.lines_removed", entityType: "Tab", entityId: tabId, after: { lines: removedLog } },
+      { actor, action: "tab.lines_removed", entityType: "Tab", entityId: tabId, after: { lines: log } },
       tx,
     );
-    return { agentIds: [...agents], cancel };
+    return { agentIds: [...agents], cancel: sources.filter((s) => s.emptied).map((s) => s.orderId) };
   });
   for (const orderId of cancel)
     await runOrderCommand(
@@ -678,6 +629,89 @@ export async function removeTabLines(tabId: string, input: TabRemoveInput, actor
   await nudgeAgents(agentIds);
   await announce(tabId);
   return getTab(tabId);
+}
+
+/** A comanda some lines were taken off, and what went (as its stations printed it). */
+export interface TakenLines {
+  orderId: string;
+  number: string;
+  removed: TicketItem[];
+  /** Its sections before the change (antipasti at the pizzeria only with pizzas). */
+  present: Set<string>;
+  /** Nothing left of it and not handed over yet: the caller cancels it as a whole. */
+  emptied: boolean;
+}
+
+/**
+ * Takes lines off an open bill ("Togli", or the old dish of a "Cambia"): how many of each, never
+ * more than is unpaid. The comande keep the rest and are totalled again; a comanda left with
+ * nothing keeps its lines, to be cancelled whole. Call it with the tab locked.
+ */
+export async function takeTabLines(
+  tx: Tx,
+  tabId: string,
+  lines: { itemId: string; quantity: number }[],
+  deliveryVatRateBps: number,
+  verb: "togliere" | "cambiare",
+): Promise<{ sources: TakenLines[]; log: { order: string; name: string; quantity: number }[] }> {
+  const items = await tx.orderItem.findMany({
+    where: { id: { in: lines.map((l) => l.itemId) }, order: { tabId, cancelledAt: null } },
+    include: ticketItemInclude,
+  });
+  if (items.length !== lines.length)
+    throw new AppError("CONFLICT", "Il conto è cambiato nel frattempo: ricarica la pagina.");
+  const take = new Map(lines.map((l) => [l.itemId, l.quantity]));
+  const most = verb === "togliere" ? "toglierne" : "cambiarne";
+  for (const item of items) {
+    const n = take.get(item.id)!;
+    const free = item.quantity - item.paidQuantity;
+    if (n > free)
+      throw new AppError(
+        "CONFLICT",
+        free === 0
+          ? `${item.name}: è già pagato, non si può ${verb}.`
+          : item.paidQuantity === 0
+            ? `${item.name}: sul conto ${item.quantity === 1 ? "ce n'è 1" : `ce ne sono ${item.quantity}`}.`
+            : `${item.name}: ${item.paidQuantity} già ${item.paidQuantity === 1 ? "pagato" : "pagati"}, puoi ${most} al massimo ${free}.`,
+      );
+  }
+  const orders = await tx.order.findMany({
+    where: { id: { in: [...new Set(items.map((i) => i.orderId))] } },
+    orderBy: { tabSequence: "asc" },
+    select: {
+      id: true,
+      displayNumber: true,
+      deliveredAt: true,
+      serviceFeeCents: true,
+      items: { select: { id: true, quantity: true, product: { select: { categoryId: true } }, categoryId: true } },
+    },
+  });
+  const sources: TakenLines[] = [];
+  const log: { order: string; name: string; quantity: number }[] = [];
+  for (const order of orders) {
+    const mine = items.filter((i) => i.orderId === order.id);
+    for (const i of mine) log.push({ order: order.displayNumber, name: lineName(i), quantity: take.get(i.id)! });
+    const emptied = !order.deliveredAt && order.items.every((i) => (take.get(i.id) ?? 0) === i.quantity);
+    sources.push({
+      orderId: order.id,
+      number: order.displayNumber,
+      removed: mine.map((i) => toTicketItem(i, take.get(i.id)!)),
+      present: new Set(order.items.flatMap((i) => [i.product?.categoryId ?? i.categoryId ?? ""])),
+      emptied,
+    });
+    if (emptied) continue;
+    for (const i of mine) {
+      const left = i.quantity - take.get(i.id)!;
+      if (left === 0) await tx.orderItem.delete({ where: { id: i.id } });
+      else
+        await tx.orderItem.update({
+          where: { id: i.id },
+          data: { quantity: left, lineTotalCents: i.unitPriceCents * left },
+        });
+    }
+    await retotalOrder(tx, order.id, order.serviceFeeCents, deliveryVatRateBps);
+  }
+  return { sources, log };
 }
 
 /**

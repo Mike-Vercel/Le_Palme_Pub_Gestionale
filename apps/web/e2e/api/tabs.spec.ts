@@ -64,6 +64,7 @@ interface Tab {
     number: string;
     sequence: number;
     cancelled: boolean;
+    replaced?: string | null;
     serviceFeeCents: number;
     totalCents: number;
     items: { id: string; name: string; quantity: number; paidQuantity: number; lineTotalCents: number }[];
@@ -446,6 +447,83 @@ test.describe("Conti aperti e chiusura di giornata", () => {
         data: { method: "CASH" },
         headers: json,
       }),
+    );
+
+    // ---- Table 6, "Cambia": a margherita that becomes a napoli, then a napoli that becomes bruschette.
+    const six = await send({
+      mode: "TABLE",
+      tableId: table("6").id,
+      lines: [
+        { productId: margherita.id, quantity: 1 },
+        { productId: coca.id, quantity: 1 },
+      ],
+    });
+    await expect.poll(atPizzeria, { timeout: 20_000 }).toContain(`#${six.number}`);
+    await expect.poll(atBar, { timeout: 20_000 }).toContain(`#${six.number}`);
+    const t6 = () => waiter.get(`/api/v1/admin/tabs/${six.tabId}`).then((r) => ok<Tab>(r));
+    const item = (t: Tab, number: string, name: string) =>
+      t.orders!.find((o) => o.number === number)!.items.find((i) => i.name === name)!;
+    const margheritaLine = item(await t6(), six.number, "Margherita").id;
+    const toNapoli = await send({
+      mode: "TABLE",
+      tabId: six.tabId,
+      lines: [{ productId: napoli.id, quantity: 1 }],
+      replaces: [{ itemId: margheritaLine, quantity: 1 }],
+    });
+    // Both stations made the margherita and make the napoli: one comanda says what not to make.
+    for (const at of [atPizzeria, atBar]) {
+      await expect.poll(at, { timeout: 20_000 }).toContain(`#${toNapoli.number}`);
+      const ticket = at().slice(at().lastIndexOf(`#${toNapoli.number}`));
+      for (const part of ["CAMBIO", "NON FARE", "Margherita", "FAI INVECE", "Napoli", `#${six.number}`])
+        expect(ticket).toContain(part);
+      expect(ticket.indexOf("Margherita")).toBeLessThan(ticket.indexOf("FAI INVECE"));
+      expect(ticket.indexOf("Napoli")).toBeGreaterThan(ticket.indexOf("FAI INVECE"));
+    }
+    let bill6 = await t6();
+    expect(bill6.comande).toBe(2);
+    expect(bill6.orders!.find((o) => o.number === six.number)!.items.map((i) => i.name)).toEqual(["Coca Cola"]);
+    expect(bill6.orders!.find((o) => o.number === toNapoli.number)).toMatchObject({ replaced: "1× Margherita" });
+    // A pizza still on the bill: the coca stays "servito".
+    expect(item(bill6, six.number, "Coca Cola").lineTotalCents).toBe(coca.priceCents);
+    // A changed line cannot be changed again: it is gone.
+    const gone = await waiter.post("/api/v1/admin/orders", {
+      data: {
+        idempotencyKey: `cmd_${crypto.randomUUID()}`,
+        mode: "TABLE",
+        tabId: six.tabId,
+        lines: [{ productId: napoli.id, quantity: 1 }],
+        replaces: [{ itemId: margheritaLine, quantity: 1 }],
+      },
+      headers: json,
+    });
+    expect(gone.status()).toBe(409);
+
+    // The napoli becomes bruschette: the pizzeria gets nothing of the new comanda (antipasti go
+    // there only with pizzas), so it gets "TOLTO"; the bancone reads it on the new comanda. The
+    // napoli's comanda is left empty: cancelled, without "ORDINE ANNULLATO".
+    const removedAtPizzeria = atPizzeria().split("TOLTO").length;
+    const toStarters = await send({
+      mode: "TABLE",
+      tabId: six.tabId,
+      lines: [{ productId: bruschette.id, quantity: 1 }],
+      replaces: [{ itemId: item(bill6, toNapoli.number, "Napoli").id, quantity: 1 }],
+    });
+    await expect.poll(() => atPizzeria().split("TOLTO").length, { timeout: 20_000 }).toBe(removedAtPizzeria + 1);
+    const pizzeriaTolto = atPizzeria().slice(atPizzeria().lastIndexOf("TOLTO"));
+    expect(pizzeriaTolto).toContain(`#${toNapoli.number}`);
+    expect(pizzeriaTolto).toContain("Napoli");
+    expect(atPizzeria()).not.toContain(`#${toStarters.number}`);
+    await expect.poll(atBar, { timeout: 20_000 }).toContain(`#${toStarters.number}`);
+    const barChange = atBar().slice(atBar().lastIndexOf(`#${toStarters.number}`));
+    for (const part of ["NON FARE", "Napoli", "FAI INVECE", "Bruschette Classiche"]) expect(barChange).toContain(part);
+    bill6 = await t6();
+    expect(bill6.orders!.find((o) => o.number === toNapoli.number)!.cancelled).toBe(true);
+    expect(bill6.comande).toBe(2);
+    expect(atBar()).not.toContain("ORDINE ANNULLATO");
+    // No pizza left: the coca costs "non servito" again.
+    expect(item(bill6, six.number, "Coca Cola").lineTotalCents).toBe(coca.takeawayPriceCents ?? coca.priceCents);
+    await ok(
+      await waiter.post(`/api/v1/admin/tabs/${six.tabId}/close`, { data: { method: "CASH" }, headers: json }),
     );
 
     // ---- One more guest at table 8; then the bills are paid.

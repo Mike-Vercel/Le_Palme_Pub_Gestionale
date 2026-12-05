@@ -59,10 +59,63 @@ export interface Draft {
   notes: string;
   lines: DraftLine[];
   /**
+   * "Cambia" from Conti aperti: this comanda takes the place of these lines of the bill (Margherita
+   * → Diavola). Kept only while the comanda goes to that bill.
+   */
+  change: DraftChange | null;
+  /**
    * One per comanda, given at the first change: sending it twice (double tap, retry after a lost
    * answer) creates one order.
    */
   idempotencyKey: string;
+}
+
+export interface DraftChange {
+  tabId: string;
+  /** The table of the bill (null: a takeaway). */
+  tableId: string | null;
+  /** Where it is, for the banner ("Sala 1 · Tavolo 4"). */
+  label: string;
+  /** `cents`: what they cost on the bill (they leave it when the change is sent). */
+  lines: { itemId: string; quantity: number; name: string; cents: number }[];
+}
+
+/** Handed from Conti aperti to Nuova comanda when "Cambia" opens it. */
+export const CHANGE_HANDOFF_KEY = "lepalme:cambia";
+
+/** The change still applies: the comanda goes to the bill it was asked from. */
+export function changeApplies(draft: Pick<Draft, "mode" | "tableId" | "tabId">, change: DraftChange): boolean {
+  return change.tableId
+    ? draft.mode === "TABLE" && draft.tableId === change.tableId
+    : draft.mode === "TAKEAWAY" && draft.tabId === change.tabId;
+}
+
+function readChange(value: unknown): DraftChange | null {
+  const c = value as DraftChange | null;
+  if (!c || typeof c !== "object" || typeof c.tabId !== "string" || !Array.isArray(c.lines)) return null;
+  const lines = c.lines
+    .filter(
+      (l) =>
+        l &&
+        typeof l.itemId === "string" &&
+        typeof l.name === "string" &&
+        Number.isInteger(l.quantity) &&
+        l.quantity > 0,
+    )
+    .map((l) => ({ ...l, cents: Number.isInteger(l.cents) ? l.cents : 0 }));
+  return lines.length
+    ? { tabId: c.tabId, tableId: typeof c.tableId === "string" ? c.tableId : null, label: String(c.label ?? ""), lines }
+    : null;
+}
+
+/** "Cambia" in progress, as Conti aperti hands it over (null when there is none or it is broken). */
+export function parseChange(raw: string | null): DraftChange | null {
+  if (!raw) return null;
+  try {
+    return readChange(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 /** Price of an added ingredient until the waiter changes it. */
@@ -87,6 +140,7 @@ export function emptyDraft(menu: StaffMenuDTO, keep?: Pick<Draft, "mode" | "room
     pickupTime: "",
     notes: "",
     lines: [],
+    change: null,
     idempotencyKey: "",
   };
 }
@@ -398,11 +452,15 @@ function parseDraft(raw: string | null, menu: StaffMenuDTO): Draft | null {
     const products = indexProducts(menu);
     const categories = new Set(menu.categories.map((c) => c.id));
     const tables = new Set(menu.rooms.flatMap((r) => r.tables.map((t) => t.id)));
+    const tableId = saved.tableId && tables.has(saved.tableId) ? saved.tableId : null;
+    const change = readChange(saved.change);
     return {
       ...emptyDraft(menu),
       ...saved,
       roomId: menu.rooms.some((r) => r.id === saved.roomId) ? saved.roomId : (menu.rooms[0]?.id ?? null),
-      tableId: saved.tableId && tables.has(saved.tableId) ? saved.tableId : null,
+      tableId,
+      // Another table or takeaway chosen in the meantime: no longer a change, a comanda of its own.
+      change: change && changeApplies({ mode: saved.mode, tableId, tabId: saved.tabId ?? null }, change) ? change : null,
       // Dishes removed from the menu in the meantime are dropped; lines written by hand stay (a
       // section gone from the menu leaves them to the till).
       lines: saved.lines.flatMap((l): DraftLine[] => {

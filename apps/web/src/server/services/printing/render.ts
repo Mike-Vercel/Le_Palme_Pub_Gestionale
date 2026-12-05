@@ -22,6 +22,7 @@ import type { Printer, PrintJobKind, Prisma } from "@lepalme/db";
 import { db } from "../../db";
 import { REMOVED_GROUP } from "../orders/staff-extras";
 import { getRestaurantConfig } from "../restaurant";
+import { readReplaced } from "./queue";
 
 /** Paper and character settings of a printer (model defaults unless overridden). */
 export function printerProfile(p: Pick<Printer, "model" | "paperWidthMm" | "columns" | "codePage">) {
@@ -235,7 +236,10 @@ export async function ticketFor(
     }
     return removedTicket(ticket, removed, { ...ctx, categoryIds: null });
   }
-  return orderTicket(ticket, ctx);
+  // "Cambia": what this station made of the lines replaced, if it had printed them.
+  const change = readReplaced(order.replaced);
+  const mine = change?.stations.find((s) => s.printerId === printer.id)?.items ?? [];
+  return orderTicket(ticket, { ...ctx, replaced: mine.length ? { from: change!.from, items: mine } : null });
 }
 
 /** Printer bytes (base64) for a job, or null when there is nothing to print on that printer. */
