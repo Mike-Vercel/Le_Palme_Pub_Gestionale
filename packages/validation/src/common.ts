@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Messages nobody wrote by hand come out in Italian too ("Troppo grande…", never "Too big…").
+z.config(z.locales.it());
+
 export const uuid = z.uuid({ error: "Identificativo non valido." });
 
 export const email = z

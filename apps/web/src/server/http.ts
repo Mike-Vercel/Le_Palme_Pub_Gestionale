@@ -31,6 +31,9 @@ export interface RouteOptions {
   maxBodyBytes?: number;
 }
 
+/** A dish or an option group of the menu: as many formats, options and ingredients as it has. */
+export const MENU_BODY_BYTES = 4 * 1024 * 1024;
+
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

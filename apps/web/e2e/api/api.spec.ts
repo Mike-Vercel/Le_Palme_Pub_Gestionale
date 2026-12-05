@@ -209,7 +209,10 @@ test.describe("API v1 (gestionale solo staff)", () => {
       headers,
     });
     expect(res.status(), await res.text()).toBe(201);
-    const added = (await res.json()) as { categoryId: string; product: Menu["categories"][number]["products"][number] };
+    const added = (await res.json()) as {
+      categoryId: string;
+      product: Menu["categories"][number]["products"][number];
+    };
     expect(added.categoryId).toBe(aperitivi.id);
     expect(added.product).toMatchObject({ name, priceCents: 650 });
     // Like the other aperitivi, it takes the bar additions.
@@ -228,6 +231,24 @@ test.describe("API v1 (gestionale solo staff)", () => {
 
     const owner = await playwrightRequest.newContext({ baseURL: ORIGIN, extraHTTPHeaders: deviceHeaders() });
     await signInApi(owner, admin());
+    // As many formats as the bar has (an amaro in 30 brands): no limit.
+    const brands = Array.from({ length: 30 }, (_, i) => ({
+      name: `Amaro ${i + 1}`,
+      priceCents: 300,
+      isDefault: i === 0,
+    }));
+    const saved = await owner.put(`/api/v1/admin/products/${added.product.id}`, {
+      data: { categoryId: aperitivi.id, name, priceCents: 300, variants: brands },
+      headers,
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+    // A message nobody wrote by hand is in Italian all the same.
+    const wrong = await owner.put(`/api/v1/admin/products/${added.product.id}`, {
+      data: { categoryId: aperitivi.id, name, priceCents: -5 },
+      headers,
+    });
+    expect(wrong.status()).toBe(422);
+    expect(JSON.stringify(await wrong.json())).not.toMatch(/Too (big|small)|expected/i);
     expect((await owner.delete(`/api/v1/admin/products/${added.product.id}`, { headers })).ok()).toBeTruthy();
     await owner.dispose();
   });

@@ -279,7 +279,7 @@ function BottomBar({ role, onMore, moreOpen }: { role: Role; onMore: () => void;
   return (
     <nav
       aria-label="Navigazione"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900 pb-safe text-white lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink-900 pb-safe text-white lg:hidden [html[data-keyboard]_&]:hidden"
     >
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length + 1}, minmax(0, 1fr))` }}>
         {items.map(({ href, label, icon: Icon, badge }) => {
@@ -327,8 +327,83 @@ function BottomBar({ role, onMore, moreOpen }: { role: Role; onMore: () => void;
   );
 }
 
+/** Inputs that open no keyboard. */
+const NO_KEYBOARD = new Set([
+  "checkbox",
+  "radio",
+  "button",
+  "submit",
+  "reset",
+  "range",
+  "color",
+  "file",
+  "image",
+]);
+
+const opensKeyboard = (el: EventTarget | null) =>
+  el instanceof HTMLElement &&
+  (el.isContentEditable ||
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement && !NO_KEYBOARD.has(el.type)));
+
+/**
+ * The phone's bottom bar stays at the very bottom. While the keyboard is up it steps aside (as in an
+ * app: `html[data-keyboard]`); once it closes, or the app comes back to the screen, the page is
+ * nudged by one pixel and back, so the browser lays the fixed bars out again (iOS can otherwise
+ * leave them higher up until the next scroll).
+ */
+function useSteadyBottomBar() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (opensKeyboard(document.activeElement)) return;
+        delete root.dataset.keyboard;
+        const x = window.scrollX;
+        const y = window.scrollY;
+        window.scrollTo(x, y > 0 ? y - 1 : y + 1);
+        window.scrollTo(x, y);
+      }, 250);
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      if (!opensKeyboard(e.target)) return;
+      clearTimeout(timer);
+      root.dataset.keyboard = "";
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") settle();
+    };
+    const viewport = window.visualViewport;
+    let height = viewport?.height ?? 0;
+    // The visible part grew back: the keyboard (or the browser's toolbar) went away.
+    const onResize = () => {
+      if (viewport && viewport.height > height + 1) settle();
+      height = viewport?.height ?? 0;
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", settle);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", settle);
+    window.addEventListener("orientationchange", settle);
+    viewport?.addEventListener("resize", onResize);
+    return () => {
+      clearTimeout(timer);
+      delete root.dataset.keyboard;
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", settle);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", settle);
+      window.removeEventListener("orientationchange", settle);
+      viewport?.removeEventListener("resize", onResize);
+    };
+  }, []);
+}
+
 /** Staff area frame: dark sidebar on desktop; on tablets and phones a bottom bar and "Altro". */
 export function AdminShell({ viewer, children }: { viewer: AdminViewer; children: ReactNode }) {
+  useSteadyBottomBar();
   // New-order alerts reach every staff device already allowed to notify (e.g. the owner's phone,
   // allowed earlier as a customer), without asking again.
   useEffect(() => {
@@ -345,7 +420,8 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
     <div
       className={cn(
         // --admin-nav: height of the phone's bottom bar, for what sits above it (the comanda's button).
-        "min-h-dvh bg-canvas [--admin-nav:calc(64px+var(--safe-bottom))] [--admin-top:calc(53px+var(--safe-top))] motion-reduce:transition-none lg:grid lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out lg:[--admin-nav:0px] lg:[--admin-top:0px]",
+        // While typing the bar steps aside: what sat above it goes down to the bottom.
+        "min-h-dvh bg-canvas [--admin-nav:calc(64px+var(--safe-bottom))] [--admin-top:calc(53px+var(--safe-top))] motion-reduce:transition-none lg:grid lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out lg:[--admin-nav:0px] lg:[--admin-top:0px] [html[data-keyboard]_&]:[--admin-nav:0px]",
         rail ? "lg:grid-cols-[72px_minmax(0,1fr)]" : "lg:grid-cols-[256px_minmax(0,1fr)]",
       )}
     >

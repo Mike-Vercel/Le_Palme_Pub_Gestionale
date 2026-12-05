@@ -104,7 +104,11 @@ export const reorderInput = z.object({
 
 export const variantInput = z.object({
   id: uuid.optional(),
-  name: z.string().trim().min(1).max(40),
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: "Scrivi il nome del formato." })
+    .max(60, { error: "Nome del formato: al massimo 60 caratteri." }),
   priceCents: cents,
   isAvailable: z.boolean().default(true),
   isDefault: z.boolean().default(false),
@@ -116,7 +120,8 @@ export const productInput = z.object({
   nameZh: optionalText(60),
   description: optionalText(600),
   descriptionZh: optionalText(300),
-  ingredients: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+  // No limit on how many: the owner adds as many ingredients, formats and options as the menu has.
+  ingredients: z.array(z.string().trim().min(1).max(60)).default([]),
   posCode: optionalText(12),
   priceCents: cents.min(0),
   vatRateBps: z.number().int().min(0).max(2_500).default(1_000),
@@ -129,8 +134,9 @@ export const productInput = z.object({
   mayContainAllergens: z.array(allergen).max(14).default([]),
   allergensDeclared: z.boolean().default(false),
   maxQuantityPerLine: z.number().int().min(1).max(99).default(30),
-  modifierGroupIds: z.array(uuid).max(20).default([]),
-  variants: z.array(variantInput).max(10).default([]),
+  modifierGroupIds: z.array(uuid).default([]),
+  // An amaro or a gin comes in as many brands as the bar has.
+  variants: z.array(variantInput).default([]),
 });
 export type ProductInput = z.infer<typeof productInput>;
 
@@ -157,9 +163,9 @@ export const modifierGroupInput = z
   .object({
     name: z.string().trim().min(2).max(60),
     description: optionalText(200),
-    minSelect: z.number().int().min(0).max(20),
-    maxSelect: z.number().int().min(1).max(20),
-    maxTotalQuantity: z.number().int().min(1).max(50),
+    minSelect: z.number().int().min(0),
+    maxSelect: z.number().int().min(1),
+    maxTotalQuantity: z.number().int().min(1).max(1_000_000),
     isActive: z.boolean().default(true),
     options: z
       .array(
@@ -172,8 +178,7 @@ export const modifierGroupInput = z
           allergens: z.array(allergen).max(14).default([]),
         }),
       )
-      .min(1)
-      .max(40),
+      .min(1, { error: "Aggiungi almeno un'opzione." }),
   })
   .refine((g) => g.minSelect <= g.maxSelect, {
     error: "Il minimo non può superare il massimo.",
