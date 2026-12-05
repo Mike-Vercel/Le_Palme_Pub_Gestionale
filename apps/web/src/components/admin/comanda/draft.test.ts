@@ -13,6 +13,7 @@ import {
   parseChange,
   parseEuro,
   pickupIso,
+  shownLine,
   totals,
   withKey,
   type Draft,
@@ -143,14 +144,26 @@ describe("comanda dal telefono", () => {
       label: "Sala 1 · Tavolo 5",
       lines: [{ itemId: "i1", quantity: 1, name: "Margherita", cents: 500 }],
     };
-    const atTable = { ...emptyDraft(menu), mode: "TABLE" as const, tableId: "t5", idempotencyKey: "k1", change };
+    const atTable = {
+      ...emptyDraft(menu),
+      mode: "TABLE" as const,
+      tableId: "t5",
+      idempotencyKey: "k1",
+      change,
+    };
     expect(draftFrom(JSON.stringify(atTable), menu).change).toEqual(change);
     // Another table (or takeaway) chosen: a comanda of its own, no longer a change.
     expect(draftFrom(JSON.stringify({ ...atTable, tableId: null }), menu).change).toBeNull();
     expect(draftFrom(JSON.stringify({ ...atTable, mode: "TAKEAWAY" }), menu).change).toBeNull();
     // A takeaway change goes with its own tab.
     const takeaway = { ...change, tabId: "tab-2", tableId: null };
-    const away = { ...emptyDraft(menu), mode: "TAKEAWAY" as const, tabId: "tab-2", idempotencyKey: "k2", change: takeaway };
+    const away = {
+      ...emptyDraft(menu),
+      mode: "TAKEAWAY" as const,
+      tabId: "tab-2",
+      idempotencyKey: "k2",
+      change: takeaway,
+    };
     expect(draftFrom(JSON.stringify(away), menu).change).toEqual(takeaway);
     expect(draftFrom(JSON.stringify({ ...away, tabId: null }), menu).change).toBeNull();
     // What Conti aperti hands over: broken or empty, nothing.
@@ -212,6 +225,17 @@ describe("pizze e prezzi d'asporto", () => {
     // A pizza with a half (or familiare) is not merged with the next plain one.
     d = addProduct(d, margherita, null).draft;
     expect(d.lines).toHaveLength(2);
+  });
+
+  it("«Cuddiruni (Rosso o Bianco)» fatto rosso si legge «Cuddiruni rosso», come sulla comanda", () => {
+    const cuddiruni = { ...margherita, id: "p-cuddiruni", name: "Cuddiruni (Rosso o Bianco)" };
+    let d = addProduct(emptyDraft(full), cuddiruni, null).draft;
+    const funghi = { name: "Funghi", priceCents: 100, quantity: 1 };
+    d = {
+      ...d,
+      lines: d.lines.map((l) => ({ ...l, extras: [{ name: "Rosso", priceCents: 0, quantity: 1 }, funghi] })),
+    };
+    expect(shownLine(d.lines[0]!, cuddiruni)).toEqual({ name: "Cuddiruni rosso", extras: [funghi] });
   });
 
   it("da asporto il menu ha i prezzi d'asporto", () => {

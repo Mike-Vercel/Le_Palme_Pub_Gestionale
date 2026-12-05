@@ -240,6 +240,17 @@
     touch-action: pan-x pan-y;
   }
 
+  /*
+   * Staff area: only its own header to clear (none from lg up). With the site's 7.5rem the phone
+   * would keep the field being typed further down, closer to the keyboard.
+   */
+  html:has([data-admin-shell]) {
+    scroll-padding-top: calc(61px + var(--safe-top));
+    @media (width >= 64rem) {
+      scroll-padding-top: 1rem;
+    }
+  }
+
   body {
     min-height: 100dvh;
     background-color: var(--canvas);

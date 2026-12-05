@@ -239,7 +239,15 @@ test.describe("Stampa delle comande", () => {
           customerName: "Giulia Asporto",
           customerPhone: "333 123 4567",
           pickupAt: pickupAt.toISOString(),
-          lines: [{ productId: margherita.id, quantity: 1 }],
+          lines: [
+            { productId: margherita.id, quantity: 1 },
+            // Made rosso: the ticket says "Cuddiruni rosso", not the brackets and "+ Rosso" again.
+            {
+              productId: product(menu, "Cuddiruni (Rosso o Bianco)").id,
+              quantity: 1,
+              extras: [{ name: "Rosso", priceCents: 0 }],
+            },
+          ],
         },
         headers: json,
       }),
@@ -266,6 +274,8 @@ test.describe("Stampa delle comande", () => {
     }).format(pickupAt);
     for (const part of ["ASPORTO", "Giulia Asporto", "Tel. +39 333 123 4567"])
       expect(atPizzeria()).toContain(part);
+    expect(atPizzeria()).toMatch(/1x +Cuddiruni rosso\r?\n/);
+    for (const absent of ["Rosso o Bianco", "+ Rosso"]) expect(atPizzeria()).not.toContain(absent);
     // A pickup after midnight (test run late in the evening) also carries the day: "RITIRO SAB 05/12 ALLE 00:10".
     expect(atPizzeria()).toMatch(new RegExp(`RITIRO (\\S+ \\d\\d/\\d\\d )?ALLE ${time}`));
     // Nothing to drink: the bar prints nothing.
@@ -308,8 +318,19 @@ test.describe("Stampa delle comande", () => {
           tableId: table6.id,
           lines: [
             { productId: null, name: "Pizza al metro", priceCents: 1500, categoryId: pizze.id, quantity: 1 },
-            { productId: null, name: "Amaro della casa", priceCents: 300, categoryId: aperitivi.id, quantity: 2 },
-            { productId: moretti.id, priceCents: 450, quantity: 1, extras: [{ name: "Limone", priceCents: 50 }] },
+            {
+              productId: null,
+              name: "Amaro della casa",
+              priceCents: 300,
+              categoryId: aperitivi.id,
+              quantity: 2,
+            },
+            {
+              productId: moretti.id,
+              priceCents: 450,
+              quantity: 1,
+              extras: [{ name: "Limone", priceCents: 50 }],
+            },
           ],
         },
         headers: json,

@@ -23,3 +23,4 @@ export * from "./tables";
 export * from "./day-close";
 export * from "./pizza";
 export * from "./bills";
+export * from "./choice";

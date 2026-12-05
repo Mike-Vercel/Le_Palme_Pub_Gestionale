@@ -35,15 +35,18 @@ export function Dialog({
         <RadixDialog.Content
           className={cn(
             // Phones: a sheet from the bottom, full width and nearly full height (more room to work,
-            // thumbs near the buttons). From sm up: the centred card.
-            "fixed inset-x-0 bottom-0 z-50 flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-lg outline-none data-[state=open]:animate-sheet-up",
+            // thumbs near the buttons), above the keyboard while one is up (iOS covers the page:
+            // --keyboard-inset, set by the staff area). From sm up: the centred card.
+            "fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-50 flex max-h-[min(94dvh,calc(var(--visible-height,100dvh)-8px))] w-full flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-lg outline-none data-[state=open]:animate-sheet-up",
             "sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[min(88dvh,860px)] sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:data-[state=open]:animate-fade-in",
             width,
             className,
           )}
         >
           <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-fg/15 sm:hidden" />
-          <div className={cn("flex items-start gap-4 px-5 pt-4 pb-2 sm:px-6 sm:pt-6", hideHeader && "sr-only")}>
+          <div
+            className={cn("flex items-start gap-4 px-5 pt-4 pb-2 sm:px-6 sm:pt-6", hideHeader && "sr-only")}
+          >
             <div className="min-w-0 flex-1">
               <RadixDialog.Title className="text-title font-bold">{title}</RadixDialog.Title>
               {description ? (

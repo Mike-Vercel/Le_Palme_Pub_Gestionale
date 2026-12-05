@@ -1,4 +1,4 @@
-import { isMealSection, pizzaName, pizzaPriceCents } from "@lepalme/domain";
+import { isMealSection, pizzaName, pizzaPriceCents, withChoice } from "@lepalme/domain";
 import type { StaffMenuDTO, StaffMenuProductDTO } from "@lepalme/types";
 
 /**
@@ -84,7 +84,10 @@ export interface DraftChange {
 export const CHANGE_HANDOFF_KEY = "lepalme:cambia";
 
 /** The change still applies: the comanda goes to the bill it was asked from. */
-export function changeApplies(draft: Pick<Draft, "mode" | "tableId" | "tabId">, change: DraftChange): boolean {
+export function changeApplies(
+  draft: Pick<Draft, "mode" | "tableId" | "tabId">,
+  change: DraftChange,
+): boolean {
   return change.tableId
     ? draft.mode === "TABLE" && draft.tableId === change.tableId
     : draft.mode === "TAKEAWAY" && draft.tabId === change.tabId;
@@ -104,7 +107,12 @@ function readChange(value: unknown): DraftChange | null {
     )
     .map((l) => ({ ...l, cents: Number.isInteger(l.cents) ? l.cents : 0 }));
   return lines.length
-    ? { tabId: c.tabId, tableId: typeof c.tableId === "string" ? c.tableId : null, label: String(c.label ?? ""), lines }
+    ? {
+        tabId: c.tabId,
+        tableId: typeof c.tableId === "string" ? c.tableId : null,
+        label: String(c.label ?? ""),
+        lines,
+      }
     : null;
 }
 
@@ -235,6 +243,25 @@ export function lineName(
   if (!product) return line.name ?? "";
   const half = line.half ? products?.get(line.half) : undefined;
   return pizzaName(product.name, half?.name ?? null);
+}
+
+/**
+ * The line as the comanda shows it, the way the ticket prints it: the choice in the name
+ * ("Cuddiruni rosso") and the extras still to list after it.
+ */
+export function shownLine(
+  line: DraftLine,
+  product: StaffMenuProductDTO | undefined,
+  products?: ProductIndex,
+): { name: string; extras: DraftExtra[] } {
+  const shown = withChoice(
+    lineName(line, product, products),
+    line.extras.map((e) => ({ ...e, unitPriceCents: e.priceCents })),
+  );
+  return {
+    name: shown.name,
+    extras: shown.modifiers.map(({ name, priceCents, quantity }) => ({ name, priceCents, quantity })),
+  };
 }
 
 /** How it is made, besides its ingredients: "Familiare · metà e metà · come antipasto". */
@@ -460,7 +487,10 @@ function parseDraft(raw: string | null, menu: StaffMenuDTO): Draft | null {
       roomId: menu.rooms.some((r) => r.id === saved.roomId) ? saved.roomId : (menu.rooms[0]?.id ?? null),
       tableId,
       // Another table or takeaway chosen in the meantime: no longer a change, a comanda of its own.
-      change: change && changeApplies({ mode: saved.mode, tableId, tabId: saved.tabId ?? null }, change) ? change : null,
+      change:
+        change && changeApplies({ mode: saved.mode, tableId, tabId: saved.tabId ?? null }, change)
+          ? change
+          : null,
       // Dishes removed from the menu in the meantime are dropped; lines written by hand stay (a
       // section gone from the menu leaves them to the till).
       lines: saved.lines.flatMap((l): DraftLine[] => {

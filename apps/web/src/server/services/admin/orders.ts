@@ -1,5 +1,5 @@
 import "server-only";
-import { REMOVED_GROUP } from "../orders/staff-extras";
+import { shownLine } from "../orders/staff-extras";
 import {
   acceptableFrom,
   availableCommands,
@@ -88,22 +88,21 @@ function productOf(i: AdminOrderRow["items"][number]): KitchenItemDTO["product"]
 }
 
 function itemsOf(o: AdminOrderRow): KitchenItemDTO[] {
-  return o.items.map((i) => ({
-    id: i.id,
-    name: i.name,
-    nameZh: i.nameZh,
-    posCode: i.posCode,
-    variantName: i.variantName,
-    quantity: i.quantity,
-    notes: i.notes,
-    modifiers: i.modifiers.map((m) => ({
-      name: m.name,
-      quantity: m.quantity,
-      removed: m.groupName === REMOVED_GROUP,
-    })),
-    allergens: i.allergens,
-    product: productOf(i),
-  }));
+  return o.items.map((i) => {
+    const shown = shownLine(i.name, i.modifiers);
+    return {
+      id: i.id,
+      name: shown.name,
+      nameZh: i.nameZh,
+      posCode: i.posCode,
+      variantName: i.variantName,
+      quantity: i.quantity,
+      notes: i.notes,
+      modifiers: shown.modifiers.map(({ name, quantity, removed }) => ({ name, quantity, removed })),
+      allergens: i.allergens,
+      product: productOf(i),
+    };
+  });
 }
 
 /** When the food must be ready: acceptance + the chosen prep time, or the scheduled slot before that. */
@@ -336,7 +335,7 @@ export async function getAdminOrder(orderId: string, now = new Date()): Promise<
     routeDurationSeconds: o.routeDurationSeconds,
     lines: o.items.map((i) => ({
       id: i.id,
-      name: i.name,
+      name: shownLine(i.name, i.modifiers).name,
       nameZh: i.nameZh,
       posCode: i.posCode,
       variantName: i.variantName,
@@ -347,12 +346,7 @@ export async function getAdminOrder(orderId: string, now = new Date()): Promise<
       unitPriceCents: i.unitPriceCents,
       lineTotalCents: i.lineTotalCents,
       vatRateBps: i.vatRateBps,
-      modifiers: i.modifiers.map((m) => ({
-        name: m.name,
-        quantity: m.quantity,
-        unitPriceCents: m.unitPriceCents,
-        removed: m.groupName === REMOVED_GROUP,
-      })),
+      modifiers: shownLine(i.name, i.modifiers).modifiers,
     })),
     totals: {
       subtotalCents: o.subtotalCents,

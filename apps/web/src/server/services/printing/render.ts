@@ -20,7 +20,7 @@ import {
 } from "@lepalme/printing";
 import type { Printer, PrintJobKind, Prisma } from "@lepalme/db";
 import { db } from "../../db";
-import { REMOVED_GROUP } from "../orders/staff-extras";
+import { shownLine } from "../orders/staff-extras";
 import { getRestaurantConfig } from "../restaurant";
 import { readReplaced } from "./queue";
 
@@ -64,17 +64,14 @@ type TicketItemRow = Prisma.OrderItemGetPayload<{ include: typeof ticketItemIncl
 /** An order line as the ticket prints it (`quantity`: how many, e.g. only those taken off). */
 export function toTicketItem(i: TicketItemRow, quantity = i.quantity): TicketItem {
   const category = i.product?.category ?? i.category;
+  // "Cuddiruni rosso", not "Cuddiruni (Rosso o Bianco)" with "+ Rosso" under it.
+  const shown = shownLine(i.name, i.modifiers);
   return {
     quantity,
-    name: i.name,
+    name: shown.name,
     code: i.posCode,
     variant: i.variantName,
-    modifiers: i.modifiers.map((m) => ({
-      name: m.name,
-      quantity: m.quantity,
-      unitPriceCents: m.unitPriceCents,
-      removed: m.groupName === REMOVED_GROUP,
-    })),
+    modifiers: shown.modifiers,
     notes: i.notes,
     unitPriceCents: i.unitPriceCents,
     lineTotalCents: i.unitPriceCents * quantity,

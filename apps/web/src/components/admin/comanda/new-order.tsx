@@ -64,6 +64,7 @@ import {
   pickupIso,
   productOf,
   readDraftRaw,
+  shownLine,
   subscribeDraft,
   totals,
   unitCents,
@@ -144,7 +145,9 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     const id = params.get("conto");
     if (!id) return;
     window.history.replaceState(null, "", window.location.pathname);
-    const handoff = params.get("cambia") ? parseChange(window.sessionStorage.getItem(CHANGE_HANDOFF_KEY)) : null;
+    const handoff = params.get("cambia")
+      ? parseChange(window.sessionStorage.getItem(CHANGE_HANDOFF_KEY))
+      : null;
     window.sessionStorage.removeItem(CHANGE_HANDOFF_KEY);
     const tab = initial.openTabs.find((t) => t.id === id);
     if (!tab) return;
@@ -154,7 +157,14 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
     writeDraft(
       withKey(
         tab.kind === "TABLE"
-          ? { ...d, mode: "TABLE", roomId: room?.id ?? d.roomId, tableId: tab.tableId, coversTouched: false, change }
+          ? {
+              ...d,
+              mode: "TABLE",
+              roomId: room?.id ?? d.roomId,
+              tableId: tab.tableId,
+              coversTouched: false,
+              change,
+            }
           : { ...d, mode: "TAKEAWAY", tabId: tab.id, change },
       ),
     );
@@ -421,7 +431,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
       </div>
 
       {/* Phones: the comanda at the thumb, opened to review and send. */}
-      <div className="fixed inset-x-0 bottom-[var(--admin-nav,0px)] z-30 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-md lg:hidden">
+      <div className="fixed inset-x-0 bottom-[var(--admin-nav,0px)] z-30 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-md lg:hidden [html[data-keyboard]_&]:hidden">
         <Button
           size="lg"
           block
@@ -719,43 +729,9 @@ function DestinationPicker({
               </div>
             )
           ) : (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Nome o cognome" optional className="sm:col-span-1">
-                {(field) => (
-                  <Input
-                    {...field}
-                    value={draft.customerName}
-                    onChange={(e) => setDraft((d) => ({ ...d, customerName: e.target.value }))}
-                    placeholder="Es. Rossi"
-                    autoComplete="off"
-                    maxLength={80}
-                  />
-                )}
-              </Field>
-              <Field label="Ritiro alle" hint="Vuoto = appena pronto">
-                {(field) => (
-                  <Input
-                    {...field}
-                    type="time"
-                    value={draft.pickupTime}
-                    onChange={(e) => setDraft((d) => ({ ...d, pickupTime: e.target.value }))}
-                  />
-                )}
-              </Field>
-              <Field label="Telefono" optional>
-                {(field) => (
-                  <Input
-                    {...field}
-                    type="tel"
-                    inputMode="tel"
-                    value={draft.customerPhone}
-                    onChange={(e) => setDraft((d) => ({ ...d, customerPhone: e.target.value }))}
-                    placeholder="333 123 4567"
-                    autoComplete="off"
-                  />
-                )}
-              </Field>
-            </div>
+            <p className="text-body-sm text-fg-muted">
+              Prima metti le pizze: nome, ora del ritiro e telefono li scrivi dopo, prima di inviare.
+            </p>
           )}
         </div>
       )}
@@ -928,8 +904,10 @@ function MenuBrowser({
   );
 
   return (
-    <section className="space-y-3">
-      <div className="flex gap-2">
+    // While typing the menu gives way to the results: the page must not shift to follow what went
+    // away (scroll anchoring), the search stays where it is.
+    <section className="space-y-3 [overflow-anchor:none]">
+      <div data-keyboard-top className="flex scroll-mt-[calc(var(--admin-top,0px)+8px)] gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-4 size-4.5 -translate-y-1/2 text-fg-subtle" />
           <Input
@@ -947,23 +925,26 @@ function MenuBrowser({
       </div>
 
       {q ? (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-          {found.length === 0 ? (
-            <li className="space-y-3 px-4 py-8 text-center text-body-sm text-fg-muted">
-              <p>Nessun prodotto trovato.</p>
-              <div className="flex flex-col items-center gap-2">
-                <Button variant="dark" onClick={() => write(true)}>
-                  <PlusCircle className="size-4.5" /> Aggiungi «{query.trim()}» al menu
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => write(false)}>
-                  <NotebookPen className="size-4" /> Scrivilo solo in questa comanda
-                </Button>
-              </div>
-            </li>
-          ) : (
-            found.map(row)
-          )}
-        </ul>
+        // As tall as the screen: the search can stay at the top, above the keyboard.
+        <div className="min-h-dvh">
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+            {found.length === 0 ? (
+              <li className="space-y-3 px-4 py-8 text-center text-body-sm text-fg-muted">
+                <p>Nessun prodotto trovato.</p>
+                <div className="flex flex-col items-center gap-2">
+                  <Button variant="dark" onClick={() => write(true)}>
+                    <PlusCircle className="size-4.5" /> Aggiungi «{query.trim()}» al menu
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => write(false)}>
+                    <NotebookPen className="size-4" /> Scrivilo solo in questa comanda
+                  </Button>
+                </div>
+              </li>
+            ) : (
+              found.map(row)
+            )}
+          </ul>
+        </div>
       ) : (
         <>
           <nav
@@ -1132,6 +1113,8 @@ function ComandaPanel({
               const kind = lineKind(line);
               const corrected = product && line.priceCents != null && line.priceCents !== listed;
               const category = line.productId ? null : categoryOfLine(categories, line);
+              // "Cuddiruni rosso", as the ticket prints it.
+              const named = shownLine(line, product, products);
               return (
                 <SwipeToEdit
                   key={line.key}
@@ -1145,11 +1128,11 @@ function ComandaPanel({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-body font-bold">
-                        {line.quantity}× {lineName(line, product, products) || "Senza nome"}
-                        {line.extras.length ? (
+                        {line.quantity}× {named.name || "Senza nome"}
+                        {named.extras.length ? (
                           <span className="font-semibold text-jade-600">
                             {" "}
-                            ({line.extras.map((e) => extraLabel(e, product)).join(", ")})
+                            ({named.extras.map((e) => extraLabel(e, product)).join(", ")})
                           </span>
                         ) : null}
                       </span>
@@ -1210,6 +1193,8 @@ function ComandaPanel({
         </>
       )}
 
+      {draft.mode === "TAKEAWAY" && !draft.tabId ? <PickupFields draft={draft} setDraft={setDraft} /> : null}
+
       <Field label="Nota alla comanda" optional>
         {(field) => (
           <Textarea
@@ -1269,7 +1254,8 @@ function ComandaPanel({
         loading={sending}
         disabled={draft.lines.length === 0}
       >
-        <Send className="size-5" /> {draft.change ? "Invia il cambio" : openTab ? "Invia aggiunta" : "Invia comanda"}
+        <Send className="size-5" />{" "}
+        {draft.change ? "Invia il cambio" : openTab ? "Invia aggiunta" : "Invia comanda"}
       </Button>
       {draft.lines.length ? (
         <button
@@ -1287,6 +1273,55 @@ function ComandaPanel({
 }
 
 type MenuCategory = StaffMenuDTO["categories"][number];
+
+/** A new takeaway, once its pizzas are in: who collects it, when, and their number. */
+function PickupFields({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) {
+  return (
+    <section aria-label="Chi ritira" className="space-y-3 rounded-xl bg-canvas p-4 ring-1 ring-line">
+      <h3 className="text-body font-bold">Chi ritira</h3>
+      <Field label="Nome e cognome" optional>
+        {(field) => (
+          <Input
+            {...field}
+            value={draft.customerName}
+            onChange={(e) => setDraft((d) => ({ ...d, customerName: e.target.value }))}
+            placeholder="Es. Mario Rossi"
+            autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="next"
+            maxLength={80}
+          />
+        )}
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Ritiro alle" hint="Vuoto = appena pronto">
+          {(field) => (
+            <Input
+              {...field}
+              type="time"
+              value={draft.pickupTime}
+              onChange={(e) => setDraft((d) => ({ ...d, pickupTime: e.target.value }))}
+            />
+          )}
+        </Field>
+        <Field label="Telefono" optional>
+          {(field) => (
+            <Input
+              {...field}
+              type="tel"
+              inputMode="tel"
+              value={draft.customerPhone}
+              onChange={(e) => setDraft((d) => ({ ...d, customerPhone: e.target.value }))}
+              placeholder="333 123 4567"
+              autoComplete="off"
+              enterKeyHint="done"
+            />
+          )}
+        </Field>
+      </div>
+    </section>
+  );
+}
 
 /** A choice the dish is made with ("Bianco") reads as it is; an addition with a "+". */
 function extraLabel(e: DraftExtra, product: StaffMenuProductDTO | undefined): string {
@@ -1629,7 +1664,7 @@ function LineEditor({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={product ? lineName(line, product, products) : line.name?.trim() || "Scritto a mano"}
+      title={product ? shownLine(line, product, products).name : line.name?.trim() || "Scritto a mano"}
       description={formatEuro(unitCents(line, product, products)) + (line.quantity > 1 ? " l'uno" : "")}
       size="md"
       footer={

@@ -401,9 +401,82 @@ function useSteadyBottomBar() {
   }, []);
 }
 
+/**
+ * What is being typed stays in sight once the keyboard is up (phones and touch screens).
+ * - The field is scrolled into the part of the screen left visible, if the keyboard covers it.
+ * - A field inside `[data-keyboard-top]` (the menu search) takes that block to the top of the
+ *   screen instead, so what it finds shows right below it.
+ * - iOS covers the page with the keyboard instead of shrinking it: `--keyboard-inset` (how much
+ *   it covers) and `--visible-height` keep the sheets above it. Elsewhere the inset stays 0.
+ */
+function useKeyboardInSight() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const viewport = window.visualViewport;
+    const touch = window.matchMedia("(pointer: coarse)");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const measure = () => {
+      if (!viewport || !("keyboard" in root.dataset)) {
+        root.style.removeProperty("--keyboard-inset");
+        root.style.removeProperty("--visible-height");
+        return;
+      }
+      const inset = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+      root.style.setProperty("--keyboard-inset", `${inset}px`);
+      root.style.setProperty("--visible-height", `${Math.round(viewport.height)}px`);
+    };
+    const reveal = () => {
+      const field = document.activeElement;
+      if (!touch.matches || !opensKeyboard(field)) return;
+      const el = field as HTMLElement;
+      const anchor = el.closest<HTMLElement>("[data-keyboard-top]");
+      if (anchor) {
+        // Its own scroll-margin only (the page keeps a scroll-padding for the site's header).
+        const margin = parseFloat(getComputedStyle(anchor).scrollMarginTop) || 0;
+        const top = anchor.getBoundingClientRect().top + window.scrollY - margin;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        return;
+      }
+      const box = el.getBoundingClientRect();
+      const top = (viewport?.offsetTop ?? 0) + (el.closest("[role=dialog]") ? 8 : 64);
+      const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 8;
+      if (box.top < top || box.bottom > bottom) el.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    // Once the keyboard is up (it takes a moment to slide in).
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(reveal, 150);
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      if (!opensKeyboard(e.target)) return;
+      measure();
+      soon();
+    };
+    const onFocusOut = () => setTimeout(measure, 300);
+    const onResize = () => {
+      measure();
+      if (opensKeyboard(document.activeElement)) soon();
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    viewport?.addEventListener("resize", onResize);
+    viewport?.addEventListener("scroll", measure);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      viewport?.removeEventListener("resize", onResize);
+      viewport?.removeEventListener("scroll", measure);
+      root.style.removeProperty("--keyboard-inset");
+      root.style.removeProperty("--visible-height");
+    };
+  }, []);
+}
+
 /** Staff area frame: dark sidebar on desktop; on tablets and phones a bottom bar and "Altro". */
 export function AdminShell({ viewer, children }: { viewer: AdminViewer; children: ReactNode }) {
   useSteadyBottomBar();
+  useKeyboardInSight();
   // New-order alerts reach every staff device already allowed to notify (e.g. the owner's phone,
   // allowed earlier as a customer), without asking again.
   useEffect(() => {
@@ -418,6 +491,7 @@ export function AdminShell({ viewer, children }: { viewer: AdminViewer; children
 
   return (
     <div
+      data-admin-shell
       className={cn(
         // --admin-nav: height of the phone's bottom bar, for what sits above it (the comanda's button).
         // While typing the bar steps aside: what sat above it goes down to the bottom.

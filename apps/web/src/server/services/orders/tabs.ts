@@ -19,7 +19,7 @@ import { nudgeAgents, queueItemsRemoved, queueTabMoved, readReplaced } from "../
 import { ticketItemInclude, toTicketItem } from "../printing/render";
 import { loadRestaurantConfig } from "../restaurant";
 import { runOrderCommand } from "./commands";
-import { REMOVED_GROUP } from "./staff-extras";
+import { shownLine } from "./staff-extras";
 
 /**
  * Open tables and takeaways ("conti"): every comanda of a table, from the first to the last
@@ -157,14 +157,21 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
                 paidQuantity: true,
                 asStarter: true,
                 ...mealSelect,
-                modifiers: { select: { name: true, quantity: true, groupName: true } },
+                modifiers: { select: { name: true, quantity: true, groupName: true, unitPriceCents: true } },
               },
             },
           },
         },
         payments: {
           orderBy: { createdAt: "asc" },
-          select: { id: true, createdAt: true, createdByName: true, cashCents: true, cardCents: true, lines: true },
+          select: {
+            id: true,
+            createdAt: true,
+            createdByName: true,
+            cashCents: true,
+            cardCents: true,
+            lines: true,
+          },
         },
       },
     }),
@@ -197,21 +204,20 @@ export async function getTab(tabId: string): Promise<TabDetailDTO> {
       subtotalCents: o.subtotalCents,
       serviceFeeCents: o.serviceFeeCents,
       totalCents: o.totalCents,
-      items: o.items.map((i) => ({
-        id: i.id,
-        quantity: i.quantity,
-        name: i.name,
-        variant: i.variantName,
-        modifiers: i.modifiers.map((m) => ({
-          name: m.name,
-          quantity: m.quantity,
-          removed: m.groupName === REMOVED_GROUP,
-        })),
-        notes: i.notes,
-        lineTotalCents: i.lineTotalCents,
-        paidQuantity: i.paidQuantity,
-        asStarter: i.asStarter,
-      })),
+      items: o.items.map((i) => {
+        const shown = shownLine(i.name, i.modifiers);
+        return {
+          id: i.id,
+          quantity: i.quantity,
+          name: shown.name,
+          variant: i.variantName,
+          modifiers: shown.modifiers.map(({ name, quantity, removed }) => ({ name, quantity, removed })),
+          notes: i.notes,
+          lineTotalCents: i.lineTotalCents,
+          paidQuantity: i.paidQuantity,
+          asStarter: i.asStarter,
+        };
+      }),
     })),
     payments: tab.payments.map((p) => ({
       id: p.id,
@@ -244,8 +250,14 @@ function shareOf(lineTotalCents: number, quantity: number, n: number): number {
   return Math.round((lineTotalCents * n) / quantity);
 }
 
-function lineName(i: { name: string; variantName: string | null }): string {
-  return i.variantName ? `${i.name} (${i.variantName})` : i.name;
+/** "Cuddiruni rosso (Grande)": the choice in the name (with the modifiers), the format in brackets. */
+function lineName(i: {
+  name: string;
+  variantName: string | null;
+  modifiers?: { name: string; quantity: number; groupName: string; unitPriceCents: number }[];
+}): string {
+  const name = i.modifiers ? shownLine(i.name, i.modifiers).name : i.name;
+  return i.variantName ? `${name} (${i.variantName})` : name;
 }
 
 /** Locks the tab until the transaction ends: additions and moves of one tab never interleave. */
@@ -516,7 +528,15 @@ export async function payTabLines(tabId: string, input: TabPayInput, actor: View
     await lockOpenTab(tx, tabId);
     const items = await tx.orderItem.findMany({
       where: { id: { in: input.lines.map((l) => l.itemId) }, order: { tabId, cancelledAt: null } },
-      select: { id: true, name: true, variantName: true, quantity: true, paidQuantity: true, lineTotalCents: true },
+      select: {
+        id: true,
+        name: true,
+        variantName: true,
+        quantity: true,
+        paidQuantity: true,
+        lineTotalCents: true,
+        modifiers: { select: { name: true, quantity: true, groupName: true, unitPriceCents: true } },
+      },
     });
     if (items.length !== input.lines.length)
       throw new AppError("CONFLICT", "Il conto è cambiato nel frattempo: ricarica la pagina.");
@@ -528,13 +548,16 @@ export async function payTabLines(tabId: string, input: TabPayInput, actor: View
       if (l.quantity > left)
         throw new AppError(
           "CONFLICT",
-          left === 0 ? `${item.name}: già pagato.` : `${item.name}: ne restano da pagare ${left}.`,
+          left === 0 ? `${lineName(item)}: già pagato.` : `${lineName(item)}: ne restano da pagare ${left}.`,
         );
       const cents =
         shareOf(item.lineTotalCents, item.quantity, item.paidQuantity + l.quantity) -
         shareOf(item.lineTotalCents, item.quantity, item.paidQuantity);
       lines.push({ itemId: item.id, quantity: l.quantity, name: lineName(item), cents });
-      await tx.orderItem.update({ where: { id: item.id }, data: { paidQuantity: { increment: l.quantity } } });
+      await tx.orderItem.update({
+        where: { id: item.id },
+        data: { paidQuantity: { increment: l.quantity } },
+      });
     }
     const cents = lines.reduce((s, l) => s + l.cents, 0);
     const payment = await tx.tabPayment.create({
@@ -580,7 +603,12 @@ export async function undoTabPayment(tabId: string, paymentId: string, actor: Vi
         action: "tab.part_payment_undone",
         entityType: "Tab",
         entityId: tabId,
-        before: { paymentId, cashCents: payment.cashCents, cardCents: payment.cardCents, lines: payment.lines },
+        before: {
+          paymentId,
+          cashCents: payment.cashCents,
+          cardCents: payment.cardCents,
+          lines: payment.lines,
+        },
       },
       tx,
     );
@@ -594,11 +622,21 @@ export async function undoTabPayment(tabId: string, paymentId: string, actor: Vi
  * already printed the comanda get a "TOLTO" ticket; a comanda left with nothing is cancelled instead
  * (its stations get "ORDINE ANNULLATO", the coperto moves to the next comanda).
  */
-export async function removeTabLines(tabId: string, input: TabRemoveInput, actor: Viewer): Promise<TabDetailDTO> {
+export async function removeTabLines(
+  tabId: string,
+  input: TabRemoveInput,
+  actor: Viewer,
+): Promise<TabDetailDTO> {
   const config = await loadRestaurantConfig();
   const { agentIds, cancel } = await db.$transaction(async (tx) => {
     await lockOpenTab(tx, tabId);
-    const { sources, log } = await takeTabLines(tx, tabId, input.lines, config.deliveryFeeVatRateBps, "togliere");
+    const { sources, log } = await takeTabLines(
+      tx,
+      tabId,
+      input.lines,
+      config.deliveryFeeVatRateBps,
+      "togliere",
+    );
     const agents = new Set<string>();
     for (const s of sources) {
       // A comanda left with nothing is cancelled as a whole (after this transaction): its stations
@@ -669,10 +707,10 @@ export async function takeTabLines(
       throw new AppError(
         "CONFLICT",
         free === 0
-          ? `${item.name}: è già pagato, non si può ${verb}.`
+          ? `${lineName(item)}: è già pagato, non si può ${verb}.`
           : item.paidQuantity === 0
-            ? `${item.name}: sul conto ${item.quantity === 1 ? "ce n'è 1" : `ce ne sono ${item.quantity}`}.`
-            : `${item.name}: ${item.paidQuantity} già ${item.paidQuantity === 1 ? "pagato" : "pagati"}, puoi ${most} al massimo ${free}.`,
+            ? `${lineName(item)}: sul conto ${item.quantity === 1 ? "ce n'è 1" : `ce ne sono ${item.quantity}`}.`
+            : `${lineName(item)}: ${item.paidQuantity} già ${item.paidQuantity === 1 ? "pagato" : "pagati"}, puoi ${most} al massimo ${free}.`,
       );
   }
   const orders = await tx.order.findMany({
@@ -683,14 +721,17 @@ export async function takeTabLines(
       displayNumber: true,
       deliveredAt: true,
       serviceFeeCents: true,
-      items: { select: { id: true, quantity: true, product: { select: { categoryId: true } }, categoryId: true } },
+      items: {
+        select: { id: true, quantity: true, product: { select: { categoryId: true } }, categoryId: true },
+      },
     },
   });
   const sources: TakenLines[] = [];
   const log: { order: string; name: string; quantity: number }[] = [];
   for (const order of orders) {
     const mine = items.filter((i) => i.orderId === order.id);
-    for (const i of mine) log.push({ order: order.displayNumber, name: lineName(i), quantity: take.get(i.id)! });
+    for (const i of mine)
+      log.push({ order: order.displayNumber, name: lineName(i), quantity: take.get(i.id)! });
     const emptied = !order.deliveredAt && order.items.every((i) => (take.get(i.id) ?? 0) === i.quantity);
     sources.push({
       orderId: order.id,
@@ -725,15 +766,20 @@ export async function repriceTab(tx: Tx, tabId: string): Promise<void> {
   if (!tab) return;
   const served =
     tab.kind === "TABLE" &&
-    (await tx.orderItem.findMany({ where: { order: { tabId, cancelledAt: null } }, select: mealSelect })).some(
-      isMeal,
-    );
+    (
+      await tx.orderItem.findMany({ where: { order: { tabId, cancelledAt: null } }, select: mealSelect })
+    ).some(isMeal);
   await repriceServed(tx, tabId, served);
 }
 
 async function repriceServed(tx: Tx, tabId: string, atTable: boolean) {
   const items = await tx.orderItem.findMany({
-    where: { order: { tabId, cancelledAt: null }, productId: { not: null }, priceOverridden: false, paidQuantity: 0 },
+    where: {
+      order: { tabId, cancelledAt: null },
+      productId: { not: null },
+      priceOverridden: false,
+      paidQuantity: 0,
+    },
     select: {
       id: true,
       orderId: true,
@@ -798,7 +844,11 @@ async function retotalOrder(tx: Tx, orderId: string, serviceFeeCents: number, de
     select: { lineTotalCents: true, vatRateBps: true },
   });
   const totals = computeTotals({
-    lines: items.map((i) => ({ lineTotalCents: i.lineTotalCents, vatRateBps: i.vatRateBps, discountEligible: false })),
+    lines: items.map((i) => ({
+      lineTotalCents: i.lineTotalCents,
+      vatRateBps: i.vatRateBps,
+      discountEligible: false,
+    })),
     itemsDiscountCents: 0,
     deliveryFeeCents: 0,
     deliveryDiscountCents: 0,
