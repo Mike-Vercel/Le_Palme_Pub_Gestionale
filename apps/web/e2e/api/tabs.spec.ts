@@ -591,11 +591,9 @@ test.describe("Conti aperti e chiusura di giornata", () => {
       close: { id: string; number: number; report: { stillOpen: { labels: string[] } } };
       printers: number;
     }>(await request.post("/api/v1/admin/day-close", { data: { force: true }, headers: json }));
-    expect(closed.printers).toBe(1);
+    // Not printed unless asked.
+    expect(closed.printers).toBe(0);
     expect(closed.close.report.stillOpen.labels).toContain("Sala 1 · Tavolo 10");
-    await expect.poll(atBar, { timeout: 20_000 }).toContain("CHIUSURA DI GIORNATA");
-    expect(atBar()).toContain(`Chiusura n. ${closed.close.number}`);
-    expect(atPizzeria()).not.toContain("CHIUSURA DI GIORNATA");
     // Nothing new since: nothing to close.
     expect(
       (await request.post("/api/v1/admin/day-close", { data: { force: true }, headers: json })).status(),
@@ -605,6 +603,13 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     );
     expect(history.history[0]!.id).toBe(closed.close.id);
     expect(history.current.comande).toBe(0);
+    // Printed afterwards from the list: the original at the bancone, then a copy.
+    expect(atBar()).not.toContain("CHIUSURA DI GIORNATA");
+    await ok(await request.post(`/api/v1/admin/day-close/${closed.close.id}/print`, { headers: json }));
+    await expect.poll(atBar, { timeout: 20_000 }).toContain("CHIUSURA DI GIORNATA");
+    expect(atBar()).toContain(`Chiusura n. ${closed.close.number}`);
+    expect(atBar()).not.toContain("* COPIA *");
+    expect(atPizzeria()).not.toContain("CHIUSURA DI GIORNATA");
     await ok(await request.post(`/api/v1/admin/day-close/${closed.close.id}/print`, { headers: json }));
     await expect.poll(atBar, { timeout: 20_000 }).toContain("* COPIA *");
 

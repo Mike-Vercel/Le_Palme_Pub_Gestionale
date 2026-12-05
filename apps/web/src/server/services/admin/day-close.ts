@@ -388,18 +388,20 @@ export async function autoCloseDay(now = new Date()): Promise<{ number: number }
     checkedCutoff = cutoff.getTime();
     return null;
   }
-  const done = await closeDayAt(cutoff, { automatic: true }, { force: true, print: true });
+  // Nobody is at the bancone at 06:00: kept in the list, printed only if someone asks.
+  const done = await closeDayAt(cutoff, { automatic: true }, { force: true, print: false });
   checkedCutoff = cutoff.getTime();
   if (done) logger.info("day closed automatically", { number: done.row.number, to: cutoff.toISOString() });
   return done ? { number: done.row.number } : null;
 }
 
-/** Prints a closure again (marked "COPIA"). */
+/** Prints a closure: marked "COPIA" when it was printed before (closed without printing: the original). */
 export async function printDayClose(id: string, actor: Viewer): Promise<{ printers: number }> {
   const agentIds = await db.$transaction(async (tx) => {
     const row = await tx.dayClose.findUnique({ where: { id }, select: { id: true } });
     if (!row) throw new AppError("NOT_FOUND", "Chiusura non trovata.");
-    return queueDayClose(tx, id, actor.userId, true);
+    const printed = await tx.printJob.count({ where: { kind: "DAY_CLOSE", detail: { startsWith: id } } });
+    return queueDayClose(tx, id, actor.userId, printed > 0);
   });
   await nudgeAgents(agentIds);
   if (agentIds.length === 0) throw new AppError("CONFLICT", "Nessuna stampante attiva: controlla Stampanti.");

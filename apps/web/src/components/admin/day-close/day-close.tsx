@@ -27,8 +27,8 @@ const when = new Intl.DateTimeFormat("it-IT", {
 
 /**
  * "Chiusura di giornata": at the end of the service the report of the day (comande, every product
- * sold by heading, what was sold and collected, cash and card), kept and printed at the bancone.
- * A day nobody closes is closed by the app at 06:00.
+ * sold by heading, what was sold and collected, cash and card), kept here; printed at the bancone
+ * only when asked. A day nobody closes is closed by the app at 06:00, without printing.
  */
 export function DayClose({ initial }: { initial: DayCloseScreenDTO }) {
   const qc = useQueryClient();
@@ -76,7 +76,7 @@ export function DayClose({ initial }: { initial: DayCloseScreenDTO }) {
           <EmptyState
             icon={Receipt}
             title="Ancora nessuna comanda"
-            description="Il resoconto si riempie con le comande di oggi. Se nessuno fa la chiusura, la giornata si chiude da sola alle 6:00."
+            description="Il resoconto si riempie con le comande di oggi. Se nessuno fa la chiusura, la giornata si chiude da sola alle 6:00 (senza stampare)."
           />
         ) : (
           <ReportView report={report} />
@@ -214,7 +214,8 @@ function CloseDialog({
   onClose: () => void;
   onClosed: (id: string) => void;
 }) {
-  const [print, setPrint] = useState(true);
+  // Not printed unless asked: it stays in the list, printable later.
+  const [print, setPrint] = useState(false);
   const [force, setForce] = useState(false);
   const close = useMutation({
     mutationFn: () => api.admin.dayClose.close({ force, print }),
@@ -225,7 +226,7 @@ function CloseDialog({
           ? printers
             ? "Il resoconto esce al bancone."
             : "Nessuna stampante attiva: il resoconto resta qui."
-          : undefined,
+          : "Non stampata: la trovi qui sotto e puoi stamparla quando vuoi.",
       });
       onClosed(done.id);
     },
@@ -301,7 +302,7 @@ function ClosureDialog({
   });
   const reprint = useMutation({
     mutationFn: () => api.admin.dayClose.print(id),
-    onSuccess: () => toast.success("Copia inviata al bancone"),
+    onSuccess: () => toast.success("Resoconto inviato al bancone"),
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Stampa non riuscita."),
   });
   const head = data ?? summary;
@@ -319,7 +320,7 @@ function ClosureDialog({
       footer={
         <div className="flex justify-end">
           <Button variant="secondary" loading={reprint.isPending} onClick={() => reprint.mutate()}>
-            <Printer className="size-4" /> Ristampa
+            <Printer className="size-4" /> Stampa
           </Button>
         </div>
       }

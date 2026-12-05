@@ -486,7 +486,8 @@ export type TabPrintInput = z.infer<typeof tabPrintInput>;
 /** "Chiusura di giornata". `force`: close even with tables still open (they go to the next day). */
 export const dayCloseInput = z.object({
   force: z.boolean().default(false),
-  print: z.boolean().default(true),
+  /** The report at the bancone: only when asked (it can be printed later from the list). */
+  print: z.boolean().default(false),
 });
 export type StaffOrderLineInput = z.input<typeof staffOrderLine>;
 
