@@ -1,6 +1,6 @@
 import "server-only";
 import type { AnalyticsDTO, DashboardDTO } from "@lepalme/types";
-import { isAcceptableNow } from "@lepalme/domain";
+import { countBills, isAcceptableNow } from "@lepalme/domain";
 import { db, Prisma } from "../../db";
 import { computeServiceStatus, loadLiveLoad, loadRestaurantConfig } from "../restaurant";
 import { adminOrderInclude, REAL_ORDER, toAdminListItem } from "./orders";
@@ -8,6 +8,9 @@ import { dayStart, reportRange, type RangeKey } from "./time";
 
 /** Revenue never includes tips: they belong to the riders and are accounted separately. */
 const SOLD: Prisma.OrderWhereInput = { AND: [REAL_ORDER, { status: { notIn: ["CANCELLED", "REFUNDED"] } }] };
+
+/** What tells which bill an order belongs to: a table or a takeaway is one order (countBills). */
+const billSelect = { id: true, tabId: true, status: true, fulfillmentType: true } satisfies Prisma.OrderSelect;
 
 const minutes = (ms: number | null | undefined) =>
   ms === null || ms === undefined ? null : Math.round(ms / 60_000);
@@ -44,17 +47,14 @@ export async function getDashboard(now = new Date()): Promise<DashboardDTO> {
       loadLiveLoad(),
       db.order.aggregate({
         where: { AND: [SOLD, { placedAt: { gte: start, lt: now } }] },
-        _count: { _all: true },
         _sum: { totalCents: true, tipCents: true },
       }),
-      db.order.groupBy({
-        by: ["fulfillmentType", "status"],
+      db.order.findMany({
         where: { AND: [REAL_ORDER, { placedAt: { gte: start, lt: now } }] },
-        _count: { _all: true },
+        select: billSelect,
       }),
       db.order.aggregate({
         where: { AND: [SOLD, { placedAt: { gte: lastWeekStart, lt: lastWeekNow } }] },
-        _count: { _all: true },
         _sum: { totalCents: true, tipCents: true },
       }),
       db.order.groupBy({
@@ -110,7 +110,14 @@ export async function getDashboard(now = new Date()): Promise<DashboardDTO> {
   const count = (statuses: string[]) =>
     byStatus.filter((s) => statuses.includes(s.status)).reduce((n, s) => n + s._count._all, 0);
   const revenue = (today._sum.totalCents ?? 0) - (today._sum.tipCents ?? 0);
-  const orders = today._count._all;
+  const bills = countBills(todayAll);
+  const orders = bills.orders;
+  const lastWeekBills = countBills(
+    await db.order.findMany({
+      where: { AND: [SOLD, { placedAt: { gte: lastWeekStart, lt: lastWeekNow } }] },
+      select: billSelect,
+    }),
+  );
   const ridersBy = (a: string) => riders.find((r) => r.availability === a)?._count._all ?? 0;
 
   return {
@@ -121,24 +128,16 @@ export async function getDashboard(now = new Date()): Promise<DashboardDTO> {
       orders,
       revenueCents: revenue,
       averageTicketCents: orders ? Math.round(revenue / orders) : 0,
-      cancelled: todayAll
-        .filter((g) => g.status === "CANCELLED" || g.status === "REFUNDED")
-        .reduce((n, g) => n + g._count._all, 0),
-      delivery: todayAll
-        .filter(
-          (g) => g.fulfillmentType === "DELIVERY" && g.status !== "CANCELLED" && g.status !== "REFUNDED",
-        )
-        .reduce((n, g) => n + g._count._all, 0),
-      pickup: todayAll
-        .filter((g) => g.fulfillmentType === "PICKUP" && g.status !== "CANCELLED" && g.status !== "REFUNDED")
-        .reduce((n, g) => n + g._count._all, 0),
+      cancelled: bills.cancelled,
+      delivery: bills.delivery,
+      pickup: bills.pickup,
       avgPrepMinutes: minutes(times.avg_prep),
       avgDeliveryMinutes: minutes(times.avg_delivery),
       onTimeRate: times.on_time,
       tipsCents: today._sum.tipCents ?? 0,
     },
     lastWeek: {
-      orders: lastWeek._count._all,
+      orders: lastWeekBills.orders,
       revenueCents: (lastWeek._sum.totalCents ?? 0) - (lastWeek._sum.tipCents ?? 0),
     },
     live: {
@@ -185,19 +184,19 @@ export async function getAnalytics(
     times,
   ] = await Promise.all([
     db.$queryRaw<{ orders: number; revenue: number; discounts: number; tips: number }[]>`
-      SELECT COUNT(*)::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue,
+      SELECT COUNT(DISTINCT COALESCE(o."tabId", o.id))::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue,
              COALESCE(SUM(o."discountCents"), 0)::int AS discounts, COALESCE(SUM(o."tipCents"), 0)::int AS tips
       FROM orders o WHERE ${window} AND ${sold}`,
     db.$queryRaw<{ day: string; orders: number; revenue: number }[]>`
       SELECT to_char(timezone(${tz}, o."placedAt" AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
-             COUNT(*)::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
+             COUNT(DISTINCT COALESCE(o."tabId", o.id))::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
       FROM orders o WHERE ${window} AND ${sold} GROUP BY 1 ORDER BY 1`,
     db.$queryRaw<{ hour: number; orders: number }[]>`
-      SELECT EXTRACT(HOUR FROM timezone(${tz}, o."placedAt" AT TIME ZONE 'UTC'))::int AS hour, COUNT(*)::int AS orders
+      SELECT EXTRACT(HOUR FROM timezone(${tz}, o."placedAt" AT TIME ZONE 'UTC'))::int AS hour, COUNT(DISTINCT COALESCE(o."tabId", o.id))::int AS orders
       FROM orders o WHERE ${window} AND ${sold} GROUP BY 1 ORDER BY 1`,
     db.$queryRaw<{ weekday: number; orders: number; revenue: number }[]>`
       SELECT EXTRACT(ISODOW FROM timezone(${tz}, o."placedAt" AT TIME ZONE 'UTC'))::int AS weekday,
-             COUNT(*)::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
+             COUNT(DISTINCT COALESCE(o."tabId", o.id))::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
       FROM orders o WHERE ${window} AND ${sold} GROUP BY 1 ORDER BY 1`,
     db.$queryRaw<{ product_id: string | null; name: string; quantity: number; revenue: number }[]>`
       SELECT i."productId" AS product_id, MIN(i.name) AS name, SUM(i.quantity)::int AS quantity, SUM(i."lineTotalCents")::int AS revenue
@@ -206,7 +205,7 @@ export async function getAnalytics(
       GROUP BY i."productId", CASE WHEN i."productId" IS NULL THEN i.name END
       ORDER BY quantity DESC, revenue DESC LIMIT 15`,
     db.$queryRaw<{ type: "DELIVERY" | "PICKUP"; orders: number; revenue: number }[]>`
-      SELECT o."fulfillmentType"::text AS type, COUNT(*)::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
+      SELECT o."fulfillmentType"::text AS type, COUNT(DISTINCT COALESCE(o."tabId", o.id))::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
       FROM orders o WHERE ${window} AND ${sold} GROUP BY 1 ORDER BY 2 DESC`,
     db.$queryRaw<{ method: string; orders: number; revenue: number }[]>`
       SELECT CASE WHEN o."paymentMethod" = 'CASH_ON_DELIVERY' THEN 'Contanti'
@@ -214,7 +213,7 @@ export async function getAnalytics(
                   WHEN p.wallet = 'apple_pay' THEN 'Apple Pay'
                   WHEN p.wallet = 'google_pay' THEN 'Google Pay'
                   ELSE 'Carta' END AS method,
-             COUNT(*)::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
+             COUNT(DISTINCT COALESCE(o."tabId", o.id))::int AS orders, COALESCE(SUM(o."totalCents" - o."tipCents"), 0)::int AS revenue
       FROM orders o
       LEFT JOIN LATERAL (SELECT wallet FROM payments WHERE "orderId" = o.id AND status::text IN ('SUCCEEDED', 'PARTIALLY_REFUNDED', 'REFUNDED') ORDER BY "createdAt" DESC LIMIT 1) p ON true
       WHERE ${window} AND ${sold} GROUP BY 1 ORDER BY 2 DESC`,
@@ -225,11 +224,9 @@ export async function getAnalytics(
     db.$queryRaw<{ refunded: number }[]>`
       SELECT COALESCE(SUM(r."amountCents"), 0)::int AS refunded FROM refunds r
       WHERE r."createdAt" >= ${from} AND r."createdAt" < ${to} AND r.status::text = 'SUCCEEDED'`,
-    db.order.count({
-      where: {
-        AND: [REAL_ORDER, { status: { in: ["CANCELLED", "REFUNDED"] } }, { placedAt: { gte: from, lt: to } }],
-      },
-    }),
+    db.order
+      .findMany({ where: { AND: [REAL_ORDER, { placedAt: { gte: from, lt: to } }] }, select: billSelect })
+      .then((rows) => countBills(rows).cancelled),
     db.$queryRaw<{ customers: number; new_customers: number }[]>`
       WITH buyers AS (
         SELECT DISTINCT lower(o."customerEmail") AS email FROM orders o

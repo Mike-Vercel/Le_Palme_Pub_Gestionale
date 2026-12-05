@@ -22,3 +22,4 @@ export * from "./category-hours";
 export * from "./tables";
 export * from "./day-close";
 export * from "./pizza";
+export * from "./bills";
