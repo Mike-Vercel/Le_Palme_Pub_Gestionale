@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { defaultServedCents, pizzaName, pizzaPriceCents, pizzaVariant, servedPriceCents } from "../src/pizza";
+import {
+  defaultServedCents,
+  offHalfName,
+  onHalfName,
+  pizzaName,
+  pizzaPriceCents,
+  pizzaVariant,
+  servedPriceCents,
+} from "../src/pizza";
 
 describe("prezzi servito / asporto", () => {
   it("al tavolo il prezzo servito, da asporto quello d'asporto (vuoto = uguale)", () => {
@@ -43,5 +51,8 @@ describe("pizza mezza e mezza e familiare", () => {
     expect(pizzaName("Margherita", null)).toBe("Margherita");
     expect(pizzaVariant(null, true, true)).toBe("Familiare · metà e metà");
     expect(pizzaVariant(null, false, false)).toBeNull();
+    expect(onHalfName(" Patatine ", "Margherita")).toBe("Patatine · metà Margherita");
+    expect(offHalfName("Patatine · metà Margherita")).toBe("Patatine");
+    expect(offHalfName("Salame piccante")).toBe("Salame piccante");
   });
 });

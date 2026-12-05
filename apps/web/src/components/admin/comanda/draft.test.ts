@@ -1,6 +1,7 @@
 import type { StaffMenuDTO } from "@lepalme/types";
 import { describe, expect, it } from "vitest";
 import {
+  addFamily,
   addFreeLine,
   addProduct,
   draftFrom,
@@ -10,8 +11,10 @@ import {
   hasMeal,
   indexProducts,
   lastLineOf,
+  lineKind,
   lineName,
   menuFor,
+  onHalf,
   parseChange,
   parseEuro,
   pickupIso,
@@ -247,6 +250,31 @@ describe("pizze e prezzi d'asporto", () => {
     // A pizza with a half (or familiare) is not merged with the next plain one.
     d = addProduct(d, margherita, null).draft;
     expect(d.lines).toHaveLength(2);
+  });
+
+  it("«Pizza familiare»: due metà con le loro aggiunte, prezzo delle metà + 2 euro + aggiunte", () => {
+    const products = indexProducts(full);
+    const patatine = { name: onHalf("Patatine", "Margherita"), priceCents: 100, quantity: 1 };
+    expect(patatine.name).toBe("Patatine · metà Margherita");
+    const first = addFamily(emptyDraft(full), {
+      productId: "p-margherita",
+      half: "p-capricciosa",
+      extras: [patatine],
+    });
+    let d = first.draft;
+    const line = d.lines.find((l) => l.key === first.key)!;
+    expect(lineName(line, margherita, products)).toBe("Margherita / Capricciosa");
+    expect(lineKind(line)).toBe("Familiare · metà e metà");
+    expect(totals(d, products, 0).itemsCents).toBe(550 + 700 + 200 + 100);
+    // One pizza only: twice its price + 2 euro. Never merged with the plain one, nor dropped by
+    // the swipe on the Margherita row.
+    d = addFamily(d, { productId: "p-margherita", half: "p-margherita", extras: [] }).draft;
+    expect(d.lines[1]!.half).toBeNull();
+    expect(totals(d, products, 0).itemsCents).toBe(1550 + 550 * 2 + 200);
+    d = addProduct(d, margherita, null).draft;
+    expect(d.lines).toHaveLength(3);
+    expect(lastLineOf(d, "p-margherita")!.family).toBeFalsy();
+    expect(dropOne(dropOne(d, "p-margherita"), "p-margherita").lines).toHaveLength(2);
   });
 
   it("«Cuddiruni (Rosso o Bianco)» fatto rosso si legge «Cuddiruni rosso», come sulla comanda", () => {

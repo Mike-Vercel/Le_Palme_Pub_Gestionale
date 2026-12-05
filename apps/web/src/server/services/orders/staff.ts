@@ -3,6 +3,7 @@ import {
   computeTotals,
   defaultServedCents,
   formatOrderNumber,
+  offHalfName,
   pizzaName,
   pizzaPriceCents,
   pizzaVariant,
@@ -102,6 +103,7 @@ const PIZZA_TOPPINGS = [
   "Rucola",
   "Scaglie di grana",
   "Alici",
+  "Patatine",
   "Speck",
   "Salsiccia",
   "Wurstel",
@@ -128,11 +130,13 @@ async function pizzaExtras(): Promise<StaffMenuDTO["pizzaExtras"]> {
   });
   const seen = new Map<string, { name: string; priceCents: number; count: number }>();
   for (const m of used) {
-    const key = m.name.trim().toLowerCase();
+    // On a familiare "Patatine · metà Margherita" is still "Patatine".
+    const name = offHalfName(m.name);
+    const key = name.toLowerCase();
     const known = seen.get(key);
     // Newest first: the first one seen has the latest name and price.
     if (known) known.count++;
-    else seen.set(key, { name: m.name.trim(), priceCents: m.unitPriceCents, count: 1 });
+    else seen.set(key, { name, priceCents: m.unitPriceCents, count: 1 });
   }
   const learned = [...seen.values()].sort((a, b) => b.count - a.count);
   return [

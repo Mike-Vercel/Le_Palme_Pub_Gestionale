@@ -1,4 +1,4 @@
-import { isMealSection, pizzaName, pizzaPriceCents, withChoice } from "@lepalme/domain";
+import { isMealSection, onHalfName, pizzaName, pizzaPriceCents, withChoice } from "@lepalme/domain";
 import type { StaffMenuDTO, StaffMenuProductDTO } from "@lepalme/types";
 
 /**
@@ -380,6 +380,31 @@ export function addFreeLine(
   return { draft: { ...draft, lines: [...draft.lines, line] }, key: line.key };
 }
 
+/** An addition on one half of a familiare: "Patatine · metà Margherita" (at most 60 characters). */
+export const onHalf = onHalfName;
+
+/**
+ * "Pizza familiare": one pizza, or two halves, with their additions (those of each half already
+ * say which half). Priced as the halves (or the pizza twice) plus the surcharge. Returns the key.
+ */
+export function addFamily(
+  draft: Draft,
+  family: { productId: string; half: string | null; extras: DraftExtra[] },
+): { draft: Draft; key: string } {
+  const line: DraftLine = {
+    key: newKey(),
+    productId: family.productId,
+    variantId: null,
+    quantity: 1,
+    removed: [],
+    extras: family.extras.slice(0, 15),
+    notes: "",
+    half: family.half && family.half !== family.productId ? family.half : null,
+    family: true,
+  };
+  return { draft: { ...draft, lines: [...draft.lines, line] }, key: line.key };
+}
+
 export function duplicateLine(draft: Draft, key: string): Draft {
   const index = draft.lines.findIndex((l) => l.key === key);
   if (index < 0) return draft;
@@ -390,11 +415,14 @@ export function duplicateLine(draft: Draft, key: string): Draft {
 /** The latest line of a dish in the comanda: the one "Modifica" on its menu row opens. */
 export function lastLineOf(draft: Pick<Draft, "lines">, productId: string): DraftLine | null {
   for (let i = draft.lines.length - 1; i >= 0; i--)
-    if (draft.lines[i]!.productId === productId) return draft.lines[i]!;
+    if (draft.lines[i]!.productId === productId && !draft.lines[i]!.family) return draft.lines[i]!;
   return null;
 }
 
-/** "Elimina" on a menu row: one of that dish less, the latest added (its line shrinks or goes). */
+/**
+ * "Elimina" on a menu row: one of that dish less, the latest added (its line shrinks or goes). A
+ * "Pizza familiare" made of that pizza is not it: it has its own row.
+ */
 export function dropOne(draft: Draft, productId: string): Draft {
   const last = lastLineOf(draft, productId);
   if (!last) return draft;

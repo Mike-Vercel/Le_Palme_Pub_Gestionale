@@ -53,6 +53,19 @@ export function pizzaName(mainName: string, halfName: string | null): string {
   return halfName ? `${mainName} / ${halfName}` : mainName;
 }
 
+const HALF_MARK = " · metà ";
+
+/** An addition on one half of a familiare says which half: "Patatine · metà Margherita". */
+export function onHalfName(extra: string, pizza: string): string {
+  return `${extra.trim()}${HALF_MARK}${pizza.trim()}`.slice(0, 60);
+}
+
+/** The addition itself, without its half: "Patatine · metà Margherita" → "Patatine". */
+export function offHalfName(name: string): string {
+  const at = name.indexOf(HALF_MARK);
+  return (at < 0 ? name : name.slice(0, at)).trim();
+}
+
 /** The format line under the name: "Familiare · metà e metà". */
 export function pizzaVariant(variantName: string | null, half: boolean, family: boolean): string | null {
   const parts = [variantName, family ? "Familiare" : null, half ? "metà e metà" : null].filter(Boolean);

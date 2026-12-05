@@ -45,6 +45,7 @@ import {
   CHANGE_HANDOFF_KEY,
   DEFAULT_EXTRA_CENTS,
   MAX_QUANTITY,
+  addFamily,
   addFreeLine,
   addProduct,
   baseCents,
@@ -79,6 +80,7 @@ import {
   type ProductIndex,
   type DraftExtra,
 } from "./draft";
+import { FamilyDialog, FamilyRow } from "./family";
 
 const NOTE_SHORTCUTS = ["Ben cotta", "Poco cotta", "Tagliata", "Senza ghiaccio", "Da portare dopo"];
 
@@ -139,6 +141,8 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   const [adding, setAdding] = useState<string | null>(null);
   /** Just added: "Ci sono aggiunte?" */
   const [asking, setAsking] = useState<{ key: string; name: string } | null>(null);
+  /** "Pizza familiare" open: which pizza (or two halves) and the additions on each. */
+  const [familyOpen, setFamilyOpen] = useState(false);
 
   // "Aggiungi" from Conti aperti: /admin/comanda?conto=<id> opens the comanda on that tab;
   // "Cambia" (&cambia=1) also carries the lines this comanda takes the place of.
@@ -398,6 +402,18 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
       description: `${section} · ${formatEuro(added.product.priceCents)} · già in comanda`,
     });
   };
+  /** "Pizza familiare" chosen: one line, the halves and their additions on it. */
+  const addFamilyLine = (family: Parameters<typeof addFamily>[1] & { name: string }) => {
+    haptics.success();
+    writeDraft(withKey(addFamily(draftFrom(readDraftRaw(), base), family).draft));
+    setFamilyOpen(false);
+    const extras = family.extras.map((e) => e.name).join(", ");
+    toast(`Pizza familiare · ${family.name}`, {
+      id: "added",
+      duration: 2600,
+      description: extras ? `+ ${extras}` : "in comanda",
+    });
+  };
   const addingLine = draft.lines.find((l) => l.key === adding) ?? null;
   const title = destination
     ? draft.change
@@ -454,6 +470,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
               toast(`Tolta 1× ${product.name}`, { id: "added", duration: 2200 });
             }}
             onWrite={(name, categoryId, save) => setWriting({ name, categoryId, save })}
+            onFamily={() => setFamilyOpen(true)}
           />
         </div>
         <aside className="hidden lg:sticky lg:top-6 lg:block">{panel}</aside>
@@ -532,6 +549,15 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           onChange={changeAsked}
           onAdditions={() => additionsForLast(asking.key)}
           onClose={() => setAsking(null)}
+        />
+      ) : null}
+
+      {familyOpen ? (
+        <FamilyDialog
+          categories={menu.categories}
+          toppings={menu.pizzaExtras}
+          onAdd={addFamilyLine}
+          onClose={() => setFamilyOpen(false)}
         />
       ) : null}
 
@@ -829,6 +855,7 @@ function MenuBrowser({
   onEdit,
   onRemove,
   onWrite,
+  onFamily,
 }: {
   menu: StaffMenuDTO;
   draft: Draft;
@@ -841,8 +868,12 @@ function MenuBrowser({
    * comanda, or added to the menu (`save`).
    */
   onWrite: (name: string, categoryId: string | null, save: boolean) => void;
+  /** "Pizza familiare", at the top of the pizzas. */
+  onFamily: () => void;
 }) {
   const sections = useMemo(() => menu.categories.filter((c) => c.products.length > 0), [menu.categories]);
+  /** The first section of pizzas opens with "Pizza familiare". */
+  const familyIn = sections.find(isPizzaSection)?.id ?? null;
   const [categoryId, setCategoryId] = useState(sections[0]?.id ?? "");
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -853,9 +884,14 @@ function MenuBrowser({
         ),
       )
     : [];
+  const familyFound = !!familyIn && !!q && ("pizza familiare".includes(q) || q.includes("famil"));
+  // A familiare counts on its own row, not on the pizzas it is made of.
   const inComanda = new Map<string, number>();
+  let families = 0;
   for (const l of draft.lines)
-    if (l.productId) inComanda.set(l.productId, (inComanda.get(l.productId) ?? 0) + l.quantity);
+    if (l.family) families += l.quantity;
+    else if (l.productId) inComanda.set(l.productId, (inComanda.get(l.productId) ?? 0) + l.quantity);
+  const familyRow = <FamilyRow key="pizza-familiare" count={families} onClick={onFamily} />;
   const write = (save: boolean) => {
     onWrite(query.trim(), query.trim() ? null : categoryId || null, save);
     setQuery("");
@@ -983,7 +1019,8 @@ function MenuBrowser({
         // As tall as the screen: the search can stay at the top, above the keyboard.
         <div className="min-h-dvh">
           <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-            {found.length === 0 ? (
+            {familyFound ? familyRow : null}
+            {found.length === 0 && !familyFound ? (
               <li className="space-y-3 px-4 py-8 text-center text-body-sm text-fg-muted">
                 <p>Nessun prodotto trovato.</p>
                 <div className="flex flex-col items-center gap-2">
@@ -1034,6 +1071,7 @@ function MenuBrowser({
                   {c.name}
                 </h3>
                 <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+                  {c.id === familyIn ? familyRow : null}
                   {c.products.map(row)}
                 </ul>
               </section>
