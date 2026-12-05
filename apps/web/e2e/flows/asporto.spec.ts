@@ -38,6 +38,13 @@ test("asporto: prima le pizze, poi nome, ritiro e telefono", async ({ page }) =>
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText("1× Cuddiruni rosso")).toBeVisible();
   await expect(sheet.getByText("Rosso o Bianco")).toHaveCount(0);
+  // Every field inside the black "Chi ritira" box: the time one used to run out of it on the right.
+  const box = (await sheet.getByRole("region", { name: "Chi ritira" }).boundingBox())!;
+  for (const label of ["Nome e cognome", "Ritiro alle", "Telefono"]) {
+    const field = (await sheet.getByLabel(label).boundingBox())!;
+    expect(field.x, label).toBeGreaterThanOrEqual(box.x);
+    expect(field.x + field.width, label).toBeLessThanOrEqual(box.x + box.width - 8);
+  }
   const name = `Asporto E2E ${Date.now() % 100000}`;
   await sheet.getByLabel("Nome e cognome").fill(name);
   await sheet.getByLabel("Telefono").fill("333 765 4321");

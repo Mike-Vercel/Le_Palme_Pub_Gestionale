@@ -288,6 +288,22 @@
     touch-action: manipulation;
   }
 
+  /*
+   * Time and date fields: on iPhone the native control keeps a width of its own and runs out of its
+   * box on the right ("Ritiro alle"). Plain fields instead: as wide as the box, the time on the left.
+   */
+  :where(input[type="time"], input[type="date"], input[type="datetime-local"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    min-width: 0;
+  }
+
   :where(input, textarea, select) {
     font-size: max(16px, 1em); /* prevents iOS zoom on focus */
   }

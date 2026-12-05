@@ -33,7 +33,8 @@ export function Field({ label, hint, error, optional, className, children }: Fie
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    // min-w-0: in a grid or a row the field shrinks to its box, never pushes out of it.
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <Label htmlFor={id}>
         {label}
         {optional ? <span className="ml-1 font-normal text-fg-subtle">(facoltativo)</span> : null}
