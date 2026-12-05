@@ -47,6 +47,7 @@ import {
   MAX_QUANTITY,
   addFamily,
   addFreeLine,
+  addLines,
   addProduct,
   baseCents,
   dropOne,
@@ -81,6 +82,8 @@ import {
   type DraftExtra,
 } from "./draft";
 import { FamilyDialog, FamilyRow } from "./family";
+import type { QuickDraftLine, QuickOrder } from "./quick";
+import { QuickBar, QuickDialog, tableOf } from "./quick-dialog";
 
 const NOTE_SHORTCUTS = ["Ben cotta", "Poco cotta", "Tagliata", "Senza ghiaccio", "Da portare dopo"];
 
@@ -143,6 +146,9 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
   const [asking, setAsking] = useState<{ key: string; name: string } | null>(null);
   /** "Pizza familiare" open: which pizza (or two halves) and the additions on each. */
   const [familyOpen, setFamilyOpen] = useState(false);
+  /** "Scrivi la comanda": open, and what is written (what was not understood stays, to correct). */
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickText, setQuickText] = useState("");
 
   // "Aggiungi" from Conti aperti: /admin/comanda?conto=<id> opens the comanda on that tab;
   // "Cambia" (&cambia=1) also carries the lines this comanda takes the place of.
@@ -414,6 +420,54 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
       description: extras ? `+ ${extras}` : "in comanda",
     });
   };
+  /** Prices of the comanda once these lines are in (drinks "servito" at a table with a pizza). */
+  const pricesFor = (lines: QuickDraftLine[], takeaway: boolean) =>
+    indexProducts(
+      menuFor(
+        base,
+        !takeaway &&
+          draft.mode === "TABLE" &&
+          (!!tableTab?.served ||
+            hasMeal({ lines: [...draft.lines, ...lines.map((l) => ({ ...l, key: "" }))] }, base)),
+      ),
+    );
+  /** "Metti in comanda": the dishes read, and the table, guests, takeaway, notes written. */
+  const addQuick = (order: QuickOrder) => {
+    const lines = order.lines.flatMap((l) => (l.line ? [l.line] : []));
+    haptics.success();
+    setDraft((d) => {
+      let next = addLines(d, lines);
+      if (order.takeaway)
+        next = {
+          ...next,
+          mode: "TAKEAWAY",
+          tabId: d.mode === "TAKEAWAY" ? d.tabId : null,
+          customerName: order.takeaway.name || next.customerName,
+          pickupTime: order.takeaway.pickupTime || next.pickupTime,
+        };
+      else if (order.table) {
+        const t = tableOf(base.rooms, order.table, d.roomId);
+        if (t) next = { ...next, mode: "TABLE", roomId: t.roomId, tableId: t.id };
+      }
+      if (order.covers !== null) next = { ...next, covers: Math.min(99, order.covers), coversTouched: true };
+      if (order.notes.length)
+        next = {
+          ...next,
+          notes: [next.notes.trim(), ...order.notes].filter(Boolean).join(" · ").slice(0, 500),
+        };
+      return next;
+    });
+    const left = order.lines.filter((l) => !l.line).map((l) => l.text);
+    setQuickText(left.join("\n"));
+    setQuickOpen(false);
+    const count = lines.reduce((n, l) => n + l.quantity, 0);
+    toast.success(count ? `${count} ${count === 1 ? "piatto" : "piatti"} in comanda` : "Fatto", {
+      id: "added",
+      description: left.length ? `${left.length} da correggere: riapri «Scrivi la comanda»` : undefined,
+    });
+    // On the phone straight to the summary, to send it.
+    if (count && !window.matchMedia("(min-width: 1024px)").matches) setReviewOpen(true);
+  };
   const addingLine = draft.lines.find((l) => l.key === adding) ?? null;
   const title = destination
     ? draft.change
@@ -456,6 +510,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
             takeawayTab={takeawayTab}
             setDraft={setDraft}
           />
+          <QuickBar pending={!!quickText.trim()} onOpen={() => setQuickOpen(true)} />
           <MenuBrowser
             menu={menu}
             draft={draft}
@@ -549,6 +604,18 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           onChange={changeAsked}
           onAdditions={() => additionsForLast(asking.key)}
           onClose={() => setAsking(null)}
+        />
+      ) : null}
+
+      {quickOpen ? (
+        <QuickDialog
+          menu={menu}
+          text={quickText}
+          roomId={draft.roomId}
+          onText={setQuickText}
+          pricesFor={pricesFor}
+          onAdd={addQuick}
+          onClose={() => setQuickOpen(false)}
         />
       ) : null}
 

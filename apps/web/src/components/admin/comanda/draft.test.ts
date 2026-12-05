@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addFamily,
   addFreeLine,
+  addLines,
   addProduct,
   draftFrom,
   dropOne,
@@ -275,6 +276,24 @@ describe("pizze e prezzi d'asporto", () => {
     expect(d.lines).toHaveLength(3);
     expect(lastLineOf(d, "p-margherita")!.family).toBeFalsy();
     expect(dropOne(dropOne(d, "p-margherita"), "p-margherita").lines).toHaveLength(2);
+  });
+
+  it("«Scrivi la comanda»: la stessa pizza semplice si somma, quella cambiata va sotto", () => {
+    let d = addProduct(emptyDraft(full), margherita, null).draft;
+    const plain = {
+      productId: "p-margherita",
+      variantId: null,
+      quantity: 2,
+      removed: [],
+      extras: [],
+      notes: "",
+    };
+    d = addLines(d, [plain, { ...plain, quantity: 1, removed: ["Pomodoro"] }]);
+    expect(d.lines.map((l) => [l.quantity, l.removed])).toEqual([
+      [3, []],
+      [1, ["Pomodoro"]],
+    ]);
+    expect(new Set(d.lines.map((l) => l.key)).size).toBe(2);
   });
 
   it("«Cuddiruni (Rosso o Bianco)» fatto rosso si legge «Cuddiruni rosso», come sulla comanda", () => {

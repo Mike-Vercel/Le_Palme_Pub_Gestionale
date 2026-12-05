@@ -405,6 +405,35 @@ export function addFamily(
   return { draft: { ...draft, lines: [...draft.lines, line] }, key: line.key };
 }
 
+/**
+ * Lines read from a comanda written as a message ("Scrivi la comanda"): a plain dish already in the
+ * comanda grows by as many, as it does from the menu; the others go below.
+ */
+export function addLines(draft: Draft, lines: Omit<DraftLine, "key">[]): Draft {
+  let next = draft;
+  for (const line of lines) {
+    const plain = isPlain({ ...line, key: "" });
+    const same = plain
+      ? next.lines.find(
+          (l) =>
+            l.productId === line.productId &&
+            l.variantId === line.variantId &&
+            isPlain(l) &&
+            l.quantity + line.quantity <= MAX_QUANTITY,
+        )
+      : undefined;
+    next = same
+      ? {
+          ...next,
+          lines: next.lines.map((l) =>
+            l.key === same.key ? { ...l, quantity: l.quantity + line.quantity } : l,
+          ),
+        }
+      : { ...next, lines: [...next.lines, { ...line, key: newKey() }] };
+  }
+  return next;
+}
+
 export function duplicateLine(draft: Draft, key: string): Draft {
   const index = draft.lines.findIndex((l) => l.key === key);
   if (index < 0) return draft;
