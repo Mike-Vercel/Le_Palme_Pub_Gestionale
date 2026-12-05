@@ -399,7 +399,11 @@ export const staffOrderInput = z
   })
   .superRefine((v, ctx) => {
     if (v.replaces.length && !v.tabId)
-      ctx.addIssue({ code: "custom", path: ["tabId"], message: "Cambio senza conto: riaprilo da Conti aperti." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["tabId"],
+        message: "Cambio senza conto: riaprilo da Conti aperti.",
+      });
     if (new Set(v.replaces.map((r) => r.itemId)).size !== v.replaces.length)
       ctx.addIssue({ code: "custom", path: ["replaces"], message: "Ogni riga una volta sola." });
     // Takeaway: the name is optional (we choose whether to ask it).
@@ -480,6 +484,8 @@ export const tabPrintInput = z.object({
   orderIds: z.array(uuid).min(1, { error: "Scegli almeno una comanda." }),
   /** Always the one printer chosen: a reprint comes out once, there. */
   printerId: uuid,
+  /** Several comande as one ticket ("unisci"): the same dish of two comande reads "2x". */
+  merge: z.boolean().default(false),
 });
 export type TabPrintInput = z.infer<typeof tabPrintInput>;
 

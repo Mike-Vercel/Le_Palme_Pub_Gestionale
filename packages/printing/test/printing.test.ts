@@ -5,6 +5,7 @@ import {
   dayCloseTicket,
   encodeText,
   layout,
+  mergeTicketOrders,
   orderTicket,
   printerModel,
   renderEscPos,
@@ -16,6 +17,7 @@ import {
   toPrintable,
   wrap,
   type TicketDocument,
+  type TicketItem,
   type TicketOrder,
 } from "../src";
 import { highTable } from "../src/codepages";
@@ -467,6 +469,56 @@ describe("comanda del pub (tavolo e asporto)", () => {
     expect(bar).toMatch(/TOTALE ORDINE CORRETTO +\d/);
     const total = capricciosa.lineTotalCents + beer.lineTotalCents + diavola.lineTotalCents;
     expect(bar).toContain(`${(total / 100).toFixed(2).replace(".", ",")} €`);
+  });
+
+  it("ristampa unita: due comande del tavolo su un biglietto solo", () => {
+    const [margherita, beer] = table.items as [TicketItem, TicketItem];
+    const fries = {
+      ...beer,
+      name: "Patatine",
+      quantity: 1,
+      unitPriceCents: 350,
+      lineTotalCents: 350,
+      categoryId: "cat-antipasti",
+    };
+    const first = { ...table, number: "LP-0012", sequence: 1, items: [margherita, beer] };
+    const second = {
+      ...table,
+      number: "LP-0015",
+      sequence: 2,
+      covers: null,
+      kitchenNotes: null,
+      placedAt: new Date("2026-12-01T19:10:00Z"),
+      items: [{ ...margherita, quantity: 1, lineTotalCents: 650 }, fries],
+      subtotalCents: 1000,
+      serviceFeeCents: 0,
+      totalCents: 1000,
+    };
+    const together = mergeTicketOrders([first, second]);
+    expect(together.items.map((i) => [i.name, i.quantity, i.lineTotalCents])).toEqual([
+      ["Margherita", 3, 1950],
+      ["Moretti 66cl", 3, 1200],
+      ["Patatine", 1, 350],
+    ]);
+    expect(together.totalCents).toBe(first.totalCents + 1000);
+    expect(together.placedAt).toEqual(first.placedAt);
+
+    const ctxMerged = { ...ctx, reprint: true, merged: ["LP-0012", "LP-0015"] };
+    const bar = renderText(orderTicket(together, { ...ctxMerged, showPrices: true })!, opts);
+    for (const part of ["*** RISTAMPA ***", "C O M A N D E   U N I T E", "#LP-0012, #LP-0015", "Coperti: 4"])
+      expect(bar).toContain(part);
+    expect(bar).not.toContain("A G G I U N T A");
+    expect(bar).toMatch(/TOTALE +\d/);
+    expect(bar).toContain(`${((first.totalCents + 1000) / 100).toFixed(2).replace(".", ",")} €`);
+    // The pizzeria: the pizzas of both, the patatine with them (they go with pizzas).
+    const sides = { categoryIds: ["cat-antipasti"], withCategoryIds: ["cat-pizze"] };
+    const pizzeria = renderText(
+      orderTicket(together, { ...ctxMerged, showPrices: false, categoryIds: ["cat-pizze"], sides })!,
+      opts,
+    );
+    expect(pizzeria).toContain("P a t a t i n e");
+    expect(pizzeria).toContain("Articoli: 4");
+    expect(pizzeria).not.toContain("M o r e t t i");
   });
 
   it("antipasti in pizzeria solo insieme alle pizze", () => {

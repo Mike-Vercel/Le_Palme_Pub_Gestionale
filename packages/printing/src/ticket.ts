@@ -102,6 +102,11 @@ export interface TicketContext {
    * comande `from`. Without it (tickets queued before) only this comanda's dishes, as "FAI INVECE".
    */
   replaced?: { from: string[]; items: TicketItem[]; kept?: TicketItem[] | null } | null;
+  /**
+   * "Ristampa" of several comande as one ticket ("unisci"): their numbers. The order printed is
+   * `mergeTicketOrders` of them.
+   */
+  merged?: string[] | null;
 }
 
 export function euro(cents: number): string {
@@ -186,7 +191,14 @@ function header(order: TicketOrder, ctx: TicketContext, title: string): Block[] 
   if (ctx.reprint) blocks.push({ kind: "text", text: "*** RISTAMPA ***", align: "center", bold: true });
   blocks.push(
     { kind: "text", text: title, align: "center", bold: true, size: "tall" },
-    { kind: "text", text: `#${order.number}`, align: "center", bold: true, size: "big", invert: true },
+    ...(ctx.merged?.length
+      ? ([
+          { kind: "text", text: "COMANDE UNITE", align: "center", bold: true, size: "big", invert: true },
+          { kind: "text", text: numbers(ctx.merged), align: "center", bold: true, size: "tall" },
+        ] satisfies Block[])
+      : ([
+          { kind: "text", text: `#${order.number}`, align: "center", bold: true, size: "big", invert: true },
+        ] satisfies Block[])),
     { kind: "feed", lines: 1 },
     { kind: "text", text: where(order), align: "center", bold: true, size: "big" },
   );
@@ -443,7 +455,63 @@ function totals(order: TicketOrder): Block[] {
 }
 
 /** "#LP1020" / "#LP1019, #LP1020". */
-const numbers = (from: string[]) => `#${from.join(", #")}`;
+function numbers(from: string[]) {
+  return `#${from.join(", #")}`;
+}
+
+/** Same dish, same changes, same price: one line when comande are put together. */
+const sameItem = (i: TicketItem) =>
+  JSON.stringify([
+    i.name,
+    i.code,
+    i.variant,
+    i.notes ?? "",
+    i.categoryId,
+    i.section?.name ?? null,
+    i.unitPriceCents,
+    i.modifiers.map((m) => `${m.removed ? "-" : "+"}${m.quantity}×${m.name}×${m.unitPriceCents}`).sort(),
+  ]);
+
+/**
+ * Several comande of a table (or takeaway) as one, for a reprint "unite": the same dish ordered in
+ * two of them reads "2x", totals add up. Where it goes and who it is for come from the latest one
+ * (the customers may have moved), the time from the first.
+ */
+export function mergeTicketOrders(orders: readonly TicketOrder[]): TicketOrder {
+  const first = orders[0]!;
+  const last = orders.at(-1)!;
+  const items = new Map<string, TicketItem>();
+  for (const o of orders)
+    for (const i of o.items) {
+      const key = sameItem(i);
+      const known = items.get(key);
+      if (known) {
+        known.quantity += i.quantity;
+        known.lineTotalCents += i.lineTotalCents;
+      } else items.set(key, { ...i, modifiers: [...i.modifiers] });
+    }
+  const sum = (pick: (o: TicketOrder) => number) => orders.reduce((s, o) => s + pick(o), 0);
+  const notes = [...new Set(orders.flatMap((o) => (o.kitchenNotes?.trim() ? [o.kitchenNotes.trim()] : [])))];
+  const covers = Math.max(0, ...orders.map((o) => o.covers ?? 0));
+  return {
+    ...last,
+    number: first.number,
+    covers: covers || null,
+    sequence: null,
+    tabTotalCents: null,
+    placedAt: first.placedAt,
+    confirmedAt: first.confirmedAt,
+    kitchenNotes: notes.length ? notes.join(" · ") : null,
+    items: [...items.values()],
+    toCollectCents: orders.some((o) => o.toCollectCents === null) ? null : sum((o) => o.toCollectCents ?? 0),
+    subtotalCents: sum((o) => o.subtotalCents),
+    discountCents: sum((o) => o.discountCents),
+    deliveryFeeCents: sum((o) => o.deliveryFeeCents),
+    serviceFeeCents: sum((o) => o.serviceFeeCents),
+    tipCents: sum((o) => o.tipCents),
+    totalCents: sum((o) => o.totalCents),
+  };
+}
 
 /**
  * "Cambia": what the station must not make any more, above what it makes instead: the whole

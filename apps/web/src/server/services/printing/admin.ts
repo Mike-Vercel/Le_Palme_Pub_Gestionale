@@ -30,7 +30,7 @@ import {
   isServiceTime,
   newAgentToken,
 } from "./agent";
-import { nudgeAgents, queueReprint, queueTest } from "./queue";
+import { nudgeAgents, queueMergedReprint, queueReprint, queueTest } from "./queue";
 import { previewText, printerProfile } from "./render";
 
 export const AGENT_SCRIPT_PATH = "/stampa/lepalme-stampa.mjs";
@@ -535,17 +535,32 @@ export async function reprintTab(
       })
     : null;
   if (input.printerId && !printer)
-    throw new AppError("VALIDATION_FAILED", "Stampante spenta o senza computer di stampa: scegline un'altra.");
+    throw new AppError(
+      "VALIDATION_FAILED",
+      "Stampante spenta o senza computer di stampa: scegline un'altra.",
+    );
   let comande = 0;
   let tickets = 0;
   const agentIds = new Set<string>();
-  for (const o of orders) {
-    const r = await queueReprint(o.id, input.printerId, actor.userId, { onlyItsPart: true });
-    if (r.printers === 0) continue;
-    comande += 1;
-    tickets += r.printers;
+  const merge = input.merge && orders.length > 1;
+  if (merge) {
+    // "Unisci": one ticket with all of them.
+    const r = await queueMergedReprint(
+      orders.map((o) => o.id),
+      input.printerId,
+      actor.userId,
+    );
+    if (r.printers > 0) comande = orders.length;
+    tickets = r.printers;
     for (const a of r.agentIds) agentIds.add(a);
-  }
+  } else
+    for (const o of orders) {
+      const r = await queueReprint(o.id, input.printerId, actor.userId, { onlyItsPart: true });
+      if (r.printers === 0) continue;
+      comande += 1;
+      tickets += r.printers;
+      for (const a of r.agentIds) agentIds.add(a);
+    }
   if (tickets === 0)
     throw new AppError(
       "VALIDATION_FAILED",
@@ -559,7 +574,7 @@ export async function reprintTab(
     action: "printing.tab_reprinted",
     entityType: "Tab",
     entityId: tabId,
-    after: { orderIds: orders.map((o) => o.id), printerId: input.printerId, printers: tickets },
+    after: { orderIds: orders.map((o) => o.id), printerId: input.printerId, printers: tickets, merge },
   });
   return { comande, printers: tickets };
 }

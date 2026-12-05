@@ -989,13 +989,21 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
     else next.add(id);
     setPicked(next);
   };
+  // Two or more: one ticket each, or all on one ticket ("unite").
+  const [together, setTogether] = useState<"apart" | "merged">("apart");
+  const merge = chosen.size > 1 && together === "merged";
   const print = useMutation({
-    mutationFn: () => api.admin.tabs.print(tab.id, { orderIds: [...chosen], printerId }),
+    mutationFn: () => api.admin.tabs.print(tab.id, { orderIds: [...chosen], printerId, merge }),
     onSuccess: (r) => {
       haptics.success();
-      toast.success(r.comande === 1 ? "Ristampa inviata" : `${r.comande} comande ristampate`, {
-        description: r.printers === 1 ? "1 biglietto" : `${r.printers} biglietti`,
-      });
+      if (merge)
+        toast.success("Comande unite ristampate", {
+          description: `${r.comande} comande su un biglietto solo`,
+        });
+      else
+        toast.success(r.comande === 1 ? "Ristampa inviata" : `${r.comande} comande ristampate`, {
+          description: r.printers === 1 ? "1 biglietto" : `${r.printers} biglietti`,
+        });
       onBack();
     },
     onError: (e) => {
@@ -1073,6 +1081,26 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
           </p>
         </div>
       )}
+      {chosen.size > 1 ? (
+        <div className="space-y-2">
+          <p className="text-body-sm font-semibold">Come le stampo?</p>
+          <Segmented
+            ariaLabel="Comande separate o unite"
+            tone="ink"
+            value={together}
+            onChange={(v) => setTogether(v as "apart" | "merged")}
+            options={[
+              { value: "apart", label: "Una per comanda" },
+              { value: "merged", label: "Unite in una" },
+            ]}
+          />
+          <p className="text-caption text-fg-muted">
+            {merge
+              ? "Un biglietto solo con tutto: i piatti uguali si sommano (es. 2× Margherita)."
+              : `${chosen.size} biglietti, uno per comanda.`}
+          </p>
+        </div>
+      ) : null}
       <div className="flex gap-2">
         <Button variant="ghost" onClick={onBack}>
           Indietro
@@ -1092,7 +1120,9 @@ function PrintPanel({ tab, onBack }: { tab: TabDetailDTO; onBack: () => void }) 
               ? "Scegli la stampante"
               : chosen.size === 1
                 ? "Ristampa la comanda"
-                : `Ristampa ${chosen.size} comande`}
+                : merge
+                  ? `Ristampa unite · ${chosen.size} comande`
+                  : `Ristampa ${chosen.size} comande`}
         </Button>
       </div>
     </div>

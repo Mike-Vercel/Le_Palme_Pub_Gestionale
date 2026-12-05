@@ -230,6 +230,29 @@ test.describe("Conti aperti e chiusura di giornata", () => {
     expect(tab8).toMatchObject({ kind: "TABLE", comande: 2, covers: 3 });
     expect(tab8.totalCents).toBe(first.totalCents + addition.totalCents);
 
+    // "Ristampa" of both comande on one ticket ("unite") at the bancone: one ticket, all together.
+    const merged = await ok<{ comande: number; printers: number }>(
+      await waiter.post(`/api/v1/admin/tabs/${first.tabId}/print`, {
+        data: { orderIds: [addition.orderId, first.orderId], printerId: barPrinter.id, merge: true },
+        headers: json,
+      }),
+    );
+    expect(merged).toEqual({ comande: 2, printers: 1 });
+    await expect.poll(atBar, { timeout: 20_000 }).toContain("COMANDE UNITE");
+    const barMerged = atBar().slice(atBar().lastIndexOf("RISTAMPA"));
+    for (const part of [
+      `#${first.number}, #${addition.number}`,
+      "Margherita",
+      "Moretti",
+      "Napoli",
+      "Coca Cola",
+      "Coperti: 3",
+    ])
+      expect(barMerged).toContain(part);
+    // The whole table's total (the € sign is in the printer's code page).
+    expect(barMerged).toMatch(new RegExp(`TOTALE +${(tab8.totalCents / 100).toFixed(2).replace(".", ",")}`));
+    expect(barMerged).not.toContain("AGGIUNTA");
+
     // ---- A takeaway without a name: the first comanda prints; a drink added later does not; a pizza does.
     const takeaway = await send({ mode: "TAKEAWAY", lines: [{ productId: margherita.id, quantity: 1 }] });
     expect(takeaway).toMatchObject({
@@ -400,11 +423,19 @@ test.describe("Conti aperti e chiusura di giornata", () => {
       expect(text).not.toContain("ORDINE ANNULLATO");
     }
 
-    // "Ristampa" from the bill: how it printed, then again at the pizzeria only.
-    const prints = await ok<{ printers: { id: string }[]; orders: { orderId: string; status: string }[] }>(
-      await waiter.get(`/api/v1/admin/tabs/${tabId}/print`),
-    );
-    expect(prints.orders).toEqual([{ orderId: withPizza.orderId, status: "PRINTED" }]);
+    // "Ristampa" from the bill: how it printed (once the printers are done), then again at the
+    // pizzeria only.
+    await expect
+      .poll(
+        async () =>
+          (
+            await ok<{ orders: { orderId: string; status: string }[] }>(
+              await waiter.get(`/api/v1/admin/tabs/${tabId}/print`),
+            )
+          ).orders,
+        { timeout: 20_000 },
+      )
+      .toEqual([{ orderId: withPizza.orderId, status: "PRINTED" }]);
     const reprinted = await ok<{ comande: number; printers: number }>(
       await waiter.post(`/api/v1/admin/tabs/${tabId}/print`, {
         data: { orderIds: [withPizza.orderId], printerId: pizzaPrinter.id },

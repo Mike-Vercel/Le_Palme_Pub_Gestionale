@@ -412,6 +412,67 @@ export async function queueReprint(
   });
 }
 
+/** A merged reprint's job: the comande it prints together, in their order. */
+export function readMerged(detail: string | null | undefined): string[] | null {
+  if (!detail?.startsWith("{")) return null;
+  try {
+    const merged = (JSON.parse(detail) as { merged?: unknown }).merged;
+    return Array.isArray(merged) && merged.every((id) => typeof id === "string") && merged.length > 1
+      ? (merged as string[])
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * "Ristampa" of several comande of a bill as one ticket ("unisci"), on the printer chosen, if it
+ * makes something of them together (antipasti of one comanda go to the pizzeria with the pizzas of
+ * another). The ticket reads them as one: see `ticketFor`.
+ */
+export async function queueMergedReprint(
+  orderIds: string[],
+  printerId: string,
+  requestedById: string | null,
+): Promise<{ printers: number; agentIds: string[] }> {
+  return db.$transaction(async (tx) => {
+    const printer = await tx.printer.findFirst({
+      where: { id: printerId, isEnabled: true, agentId: { not: null } },
+      select: routingSelect,
+    });
+    if (!printer) return { printers: 0, agentIds: [] };
+    const shapes: OrderShape[] = [];
+    // One query at a time: a transaction runs on one connection.
+    for (const id of orderIds) {
+      const shape = await orderShape(tx, id);
+      if (shape) shapes.push(shape);
+    }
+    if (shapes.length === 0) return { printers: 0, agentIds: [] };
+    const together = {
+      fulfillmentType: shapes.at(-1)!.fulfillmentType,
+      categoryIds: new Set(shapes.flatMap((s) => [...s.categoryIds])),
+    };
+    if (!takesOrder(printer, together)) return { printers: 0, agentIds: [] };
+    const last = orderIds.at(-1)!;
+    await tx.printJob.create({
+      data: {
+        printerId,
+        orderId: last,
+        kind: "ORDER_REPRINT",
+        dedupeKey: `reprint:merged:${last}:${printerId}:${crypto.randomUUID()}`,
+        copies: printer.copies,
+        requestedById,
+        detail: JSON.stringify({ merged: orderIds }),
+      },
+    });
+    await tx.printAgent.updateMany({
+      where: { id: printer.agentId! },
+      data: { wakeUntil: new Date(Date.now() + WAKE_MS) },
+    });
+    return { printers: 1, agentIds: [printer.agentId!] };
+  });
+}
+
 export async function queueTest(printerId: string, agentId: string, requestedById: string | null) {
   const [job] = await db.$transaction([
     db.printJob.create({

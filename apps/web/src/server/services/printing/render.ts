@@ -14,6 +14,7 @@ import {
   testTicket,
   type CodePage,
   type DayCloseTicketReport,
+  mergeTicketOrders,
   type TicketDocument,
   type TicketItem,
   type TicketOrder,
@@ -22,7 +23,7 @@ import type { Printer, PrintJobKind, Prisma } from "@lepalme/db";
 import { db } from "../../db";
 import { shownLine } from "../orders/staff-extras";
 import { getRestaurantConfig } from "../restaurant";
-import { readReplaced } from "./queue";
+import { readMerged, readReplaced } from "./queue";
 
 /** Paper and character settings of a printer (model defaults unless overridden). */
 export function printerProfile(p: Pick<Printer, "model" | "paperWidthMm" | "columns" | "codePage">) {
@@ -201,8 +202,6 @@ export async function ticketFor(
     );
   }
   if (!job.orderId) return null;
-  const order = await loadOrder(job.orderId);
-  if (!order) return null;
   const ctx = {
     restaurantName: config.name,
     station: printer.name,
@@ -215,6 +214,20 @@ export async function ticketFor(
     printedAt: now,
     reprint: job.kind === "ORDER_REPRINT",
   };
+  // "Ristampa" with "Unisci": several comande on one ticket (those cancelled since are left out).
+  const merged = job.kind === "ORDER_REPRINT" ? readMerged(job.detail) : null;
+  if (merged) {
+    const orders = (await Promise.all(merged.map(loadOrder))).filter(
+      (o): o is LoadedOrder => !!o && !o.cancelledAt,
+    );
+    if (orders.length === 0) return null;
+    return orderTicket(mergeTicketOrders(orders.map(toTicketOrder)), {
+      ...ctx,
+      merged: orders.map((o) => o.displayNumber),
+    });
+  }
+  const order = await loadOrder(job.orderId);
+  if (!order) return null;
   const ticket = toTicketOrder(order);
   if (job.kind === "ORDER_CANCELLED") {
     return cancellationTicket(ticket, ctx, order.cancellationReason ?? order.statusHistory[0]?.note ?? null);
