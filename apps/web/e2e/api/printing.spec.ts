@@ -207,14 +207,14 @@ test.describe("Stampa delle comande", () => {
       "PIZZERIA",
       "TAVOLO 5",
       "2x  Margherita",
-      "- SENZA POMODORO",
-      "+ Mozzarella fior di",
+      "(+ Mozzarella fior",
+      "(- POMODORO)",
       "! ben cotta",
       "NOTE ALLA COMANDA",
       "Prima le birre",
     ])
       expect(pizzaTicket).toContain(part);
-    for (const absent of ["Moretti", "TOTALE", "Documento non fiscale", "DA INCASSARE"])
+    for (const absent of ["Moretti", "TOTALE", "Documento non fiscale", "DA INCASSARE", "SENZA"])
       expect(pizzaTicket).not.toContain(absent);
     await expect
       .poll(async () => {
@@ -306,7 +306,7 @@ test.describe("Stampa delle comande", () => {
     expect(copies(atBar(), order.number)).toBe(3);
 
     // "Scrivi qui" and a corrected price: a pizza not on the menu goes to the pizzeria under PIZZE, a
-    // drink written by hand to the bar; the Moretti at the price the waiter typed, lemon on top.
+    // drink written by hand to the bar; the Moretti at the price the waiter typed, a free lemon on top.
     const pizze = menu.categories.find((c) => c.name === "Pizze classiche")!;
     const aperitivi = menu.categories.find((c) => c.name === "Aperitivi")!;
     const table6 = sala1.tables.find((t) => t.label === "6")!;
@@ -329,14 +329,14 @@ test.describe("Stampa delle comande", () => {
               productId: moretti.id,
               priceCents: 450,
               quantity: 1,
-              extras: [{ name: "Limone", priceCents: 50 }],
+              extras: [{ name: "Limone", priceCents: 0 }],
             },
           ],
         },
         headers: json,
       }),
     );
-    expect(written.totalCents).toBe(1500 + 2 * 300 + 500);
+    expect(written.totalCents).toBe(1500 + 2 * 300 + 450);
     expect(written.printers).toBe(2);
     await expect.poll(atPizzeria, { timeout: 15_000 }).toContain(`#${written.number}`);
     await expect.poll(atBar, { timeout: 15_000 }).toContain(`#${written.number}`);
@@ -346,8 +346,8 @@ test.describe("Stampa delle comande", () => {
     expect(pizzaPart).not.toContain("Amaro della casa");
     const barPart = atBar().slice(atBar().lastIndexOf(`#${written.number}`) - 400);
     expect(barPart).toContain("Amaro della casa");
-    expect(barPart).toMatch(/1x +5,00 Moretti 66cl +5,00/);
-    expect(barPart).toContain("+ Limone");
+    // What goes on beside the name when it fits there; the lemon is free, so no price.
+    expect(barPart).toMatch(/1x +4,50 Moretti 66cl \(\+ Limone\) +4,50/);
     expect(barPart).not.toContain("Pizza al metro");
 
     // A hand-written line needs a name and a price.

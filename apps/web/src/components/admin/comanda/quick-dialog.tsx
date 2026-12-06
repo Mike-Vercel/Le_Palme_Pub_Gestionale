@@ -137,6 +137,10 @@ export function QuickDialog({
                 <b className="text-fg">senza …</b> o <b className="text-fg">- …</b> si toglie.
               </li>
               <li>
+                <b className="text-fg">capricciosa + 3 wurstel interi - mozzarella (in metà pizza)</b>: quanti
+                e come, scritto così sulla comanda. Sulle bevande il limone è gratis.
+              </li>
+              <li>
                 <b className="text-fg">familiare</b>, <b className="text-fg">1/2 margherita e 1/2 diavola</b>,{" "}
                 <b className="text-fg">margherita/diavola</b> (metà e metà),{" "}
                 <b className="text-fg">come antipasto</b>, <b className="text-fg">bianca</b>.

@@ -9,7 +9,7 @@ export interface TicketModifier {
   name: string;
   quantity: number;
   unitPriceCents: number;
-  /** An ingredient left out ("senza cipolla"): printed as "- SENZA …". */
+  /** An ingredient left out ("senza cipolla"): printed as "(- CIPOLLA)", never "SENZA". */
   removed?: boolean;
 }
 
@@ -371,20 +371,28 @@ function sectionItems(
 ): Block[] {
   const qty = (i: TicketItem) => `${i.quantity}x`;
   const blocks: Block[] = [];
-  /** "1/2 Capricciosa (- OLIVE, + Carciofi)": never broken between "1/2" and the pizza, "-" and what. */
-  const half = (h: NonNullable<TicketItem["halves"]>[number]) => {
-    const changes = [
-      ...h.modifiers.filter((m) => m.removed).map((m) => `-${GLUE}${m.name.toUpperCase()}`),
-      ...h.modifiers
+  /**
+   * "(+ 3x Wurstel interi) (- MOZZARELLA IN METÀ PIZZA)": what goes on, then what is left out (never
+   * "SENZA"), each sign kept with its first word. The price of an addition is already in the dish's.
+   */
+  const groups = (mods: TicketModifier[]) =>
+    [
+      mods
         .filter((m) => !m.removed)
         .map(
           (m) =>
             `+${GLUE}${m.quantity > 1 ? `${m.quantity}x${GLUE}` : ""}${m.name}` +
-            (showPrices && m.unitPriceCents > 0 ? ` +${amount(m.unitPriceCents * m.quantity)}` : ""),
+            // The price stays with what it is for.
+            (showPrices && m.unitPriceCents > 0 ? `${GLUE}+${amount(m.unitPriceCents * m.quantity)}` : ""),
         ),
-    ];
-    return `1/2${GLUE}${h.name}${changes.length ? ` (${changes.join(", ")})` : ""}`;
-  };
+      mods.filter((m) => m.removed).map((m) => `-${GLUE}${m.name.toUpperCase()}`),
+    ]
+      .filter((group) => group.length)
+      .map((group) => `(${group.join(", ")})`);
+  const changes = (mods: TicketModifier[]) => groups(mods).join(" ");
+  /** "1/2 Capricciosa (+ Carciofi) (- OLIVE)": never broken between "1/2" and the pizza. */
+  const half = (h: NonNullable<TicketItem["halves"]>[number]) =>
+    [`1/2${GLUE}${h.name}`, ...groups(h.modifiers)].join(" ");
   for (const item of items) {
     const halves = item.halves?.length === 2 ? item.halves : null;
     // "FAMILIARE -> 1/2 Capricciosa (- OLIVE)" with "1/2 Cuddiruni bianco (+ Carciofi)" under it.
@@ -392,38 +400,20 @@ function sectionItems(
     blocks.push({
       kind: "row",
       cells: cells(qty(item), amount(item.unitPriceCents)),
+      // "Capricciosa (+ 3x Wurstel interi) (- MOZZARELLA IN METÀ PIZZA)": on the dish's line when they
+      // fit there, otherwise each bracket under it.
       ...(halves
         ? { text: halves.map(half), hang: 4, ...(lead ? { lead } : {}) }
-        : { text: itemLabel(item) }),
+        : { text: [itemLabel(item), ...groups(item.modifiers)], together: true }),
       ...(showPrices ? { right: amount(item.lineTotalCents) } : {}),
       bold: true,
       size,
     });
     if (item.isNew) blocks.push({ kind: "text", text: ">> NUOVO", bold: true, indent, hang: 2, size });
     if (item.variant) blocks.push({ kind: "text", text: item.variant, indent, hang: 2, size });
-    // What is left out first, in bold: the mistake the kitchen must not make.
-    for (const m of item.modifiers.filter((x) => x.removed)) {
-      blocks.push({
-        kind: "text",
-        text: `- SENZA ${m.name.toUpperCase()}`,
-        bold: true,
-        indent,
-        hang: 2,
-        size,
-      });
-    }
-    for (const m of item.modifiers.filter((x) => !x.removed)) {
-      // Already in the unit price: shown for reference, not added again.
-      const extra = showPrices && m.unitPriceCents > 0 ? ` (+${amount(m.unitPriceCents * m.quantity)})` : "";
-      blocks.push({
-        kind: "text",
-        text: `+ ${m.quantity > 1 ? `${m.quantity}x ` : ""}${m.name}${extra}`,
-        bold: true,
-        indent,
-        hang: 2,
-        size,
-      });
-    }
+    // On the whole pizza of two halves: under them.
+    if (halves && item.modifiers.length)
+      blocks.push({ kind: "text", text: changes(item.modifiers), bold: true, indent, hang: 1, size });
     if (item.notes) blocks.push({ kind: "text", text: `! ${item.notes}`, bold: true, indent, hang: 2, size });
   }
   return blocks;

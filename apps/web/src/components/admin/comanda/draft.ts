@@ -345,6 +345,13 @@ export function isPizzaSection(category: { name: string; ticketSection: string |
   return /pizz/i.test(category.ticketSection ?? category.name);
 }
 
+/** Bibite, birre, aperitivi, cocktail, alcool: what is added to a drink ("+ limone") is free. */
+export function isDrinkSection(category: { name: string; ticketSection: string | null }): boolean {
+  return /bibit|birr|\bvin[io]\b|aperitiv|cocktail|alcool|alcol|amar[oi]\b|liquor|caff|bevand|drink/i.test(
+    `${category.ticketSection ?? ""} ${category.name}`,
+  );
+}
+
 /** One more of a dish: the same plain line grows, otherwise a new line. Returns the line's key. */
 export function addProduct(
   draft: Draft,

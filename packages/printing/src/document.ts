@@ -72,6 +72,11 @@ export type Block =
       lead?: string;
       /** Continuation lines of an entry start this many further columns in. */
       hang?: number;
+      /**
+       * The entries on one line when they all fit ("Capricciosa (+ Wurstel) (- OLIVE)"), otherwise
+       * each from the start of a line.
+       */
+      together?: boolean;
       right?: string;
       bold?: boolean;
       size?: TextSize;
@@ -198,7 +203,10 @@ export function layout(doc: TicketDocument, options: LayoutOptions): LaidOut[] {
         );
         const lead = block.lead ? printable(block.lead, codePage).trim() : "";
         const hang = block.hang ?? 0;
-        const entries = (w: number) => texts.flatMap((t) => wrap(t, w, hang));
+        const entries = (w: number) => {
+          const all = texts.map((t) => t.trim()).join(" ");
+          return (block.together && all.length <= w ? [all] : texts).flatMap((t) => wrap(t, w, hang));
+        };
         const withRight = (l: string) =>
           right ? l + " ".repeat(Math.max(1, width - l.length - right.length)) + right : l;
         let lines: string[];

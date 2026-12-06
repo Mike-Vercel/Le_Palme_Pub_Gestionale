@@ -1,6 +1,13 @@
 import { onHalfName } from "@lepalme/domain";
 import type { StaffMenuDTO, StaffMenuProductDTO } from "@lepalme/types";
-import { DEFAULT_EXTRA_CENTS, MAX_QUANTITY, isPizzaSection, type DraftExtra, type DraftLine } from "./draft";
+import {
+  DEFAULT_EXTRA_CENTS,
+  MAX_QUANTITY,
+  isDrinkSection,
+  isPizzaSection,
+  type DraftExtra,
+  type DraftLine,
+} from "./draft";
 
 /**
  * "Scrivi la comanda": the order typed as a phone message, one dish per line —
@@ -108,6 +115,8 @@ const MINUS = new Set(["senza", "-", "no", "niente", "togli", "meno", "tranne"])
 /** The words of a line: "1/2" is one word (½), a lone dash means "senza", punctuation goes. */
 function words(text: string): string[] {
   return fold(text)
+    // "moretti 66 cl" is the Moretti 66cl.
+    .replace(/\b(\d+)\s+(cl|ml|lt|gr|pz)\b/g, "$1$2")
     .replace(/\b1\s*\/\s*2\b/g, " ½ ")
     .replace(/½/g, " ½ ")
     .replace(/([a-z0-9])-(?=[a-z0-9])/g, "$1 ")
@@ -195,13 +204,65 @@ function bestOf<T>(
   for (const item of items) {
     const s = Math.max(...namesOf(name(item)).map((n) => score(content(typed), n)));
     if (!best || s > best.score + 1e-9) best = { item, score: s, tie: null };
-    else if (Math.abs(s - best.score) < 1e-9 && name(item) !== name(best.item)) best.tie ??= item;
+    // "Wurstel" and "Würstel" are the same.
+    else if (Math.abs(s - best.score) < 1e-9 && fold(name(item)) !== fold(name(best.item))) best.tie ??= item;
   }
   return best;
 }
 
+/** The one whose whole name is among the words, said with more around it ("wurstel interi"). */
+function wholeIn<T>(typed: string[], items: T[], name: (t: T) => string) {
+  const said = content(typed);
+  const whole = items.filter((item) => namesOf(name(item)).some((n) => overlap(said, n) / n.length >= 0.8));
+  return whole.length ? bestOf(typed, whole, name) : null;
+}
+
 function capitalize(text: string): string {
   return text ? text[0]!.toUpperCase() + text.slice(1) : text;
+}
+
+/** Typed without the accent: said back with it. */
+const ACCENTS: Record<string, string> = { meta: "metà", piu: "più", cosi: "così", gia: "già" };
+
+/** Each word of a line as typed, accents included: "meta" → "metà". */
+function spellingOf(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const w of text.toLowerCase().split(/[^\p{L}\p{N}]+/u)) if (w) out.set(fold(w), w);
+  return out;
+}
+
+/**
+ * The menu's name for the words that said it, the words around it kept as typed: "wurstel interi"
+ * → "Wurstel interi", "mozzarella in meta pizza" → "Mozzarella in metà pizza".
+ */
+function phrase(ws: string[], name: string, m: Menu): string {
+  let used: number[] = [];
+  for (const n of namesOf(name)) {
+    const mine = ws.flatMap((w, i) => (!STOP.has(w) && n.some((x) => like(w, x) > 0) ? [i] : []));
+    if (mine.length > used.length) used = mine;
+  }
+  if (!used.length) return name;
+  let before = ws.slice(0, used[0]);
+  let after = ws.slice(used.at(-1)! + 1);
+  while (before.length && STOP.has(before[0]!)) before = before.slice(1);
+  while (after.length && STOP.has(after.at(-1)!)) after = after.slice(0, -1);
+  if (!before.length && !after.length) return name;
+  const own = before.length ? name[0]!.toLowerCase() + name.slice(1) : name;
+  return capitalize([...asTyped(before, m), own, ...asTyped(after, m)].join(" "));
+}
+
+const asTyped = (ws: string[], m: Menu) =>
+  ws.map((w) => {
+    const typed = m.spelled.get(w);
+    return typed && typed !== w ? typed : (ACCENTS[w] ?? w);
+  });
+
+/** "3 wurstel", "3x wurstel", "una mozzarella": how many, and the words after. */
+function countOf(ws: string[]): { count: number; rest: string[] } {
+  if (ws.length < 2) return { count: 1, rest: ws };
+  const n = /^(?:(\d{1,2})x?|x(\d{1,2}))$/.exec(ws[0]!);
+  if (n) return { count: Math.max(1, Number(n[1] ?? n[2])), rest: ws.slice(1) };
+  return { count: 1, rest: ONE.has(ws[0]!) ? ws.slice(1) : ws };
 }
 
 /* ------------------------------------------------------------------ the menu */
@@ -210,10 +271,14 @@ interface Menu {
   products: { product: Product; names: string[][] }[];
   pizzas: { product: Product; names: string[][] }[];
   pizzaIds: Set<string>;
+  /** Drinks: "+ limone", "+ ghiaccio" cost nothing. */
+  drinkIds: Set<string>;
   byId: Map<string, Product>;
   toppings: StaffMenuDTO["pizzaExtras"];
   /** Every addition and ingredient: a word after a comma that is one of these is not a new dish. */
   onTop: string[][];
+  /** The line being read, its words as typed ("meta" → "metà"). */
+  spelled: Map<string, string>;
 }
 
 function menuOf(menu: StaffMenuDTO): Menu {
@@ -222,7 +287,7 @@ function menuOf(menu: StaffMenuDTO): Menu {
       const names = namesOf(product.name);
       // Also with its size: "cestino patatine" is the Patatine fritte, Cestino.
       const sized = product.variants.map((v) => [...names.at(-1)!, ...content(words(v.name))]);
-      return { product, names: [...names, ...sized], pizza: isPizzaSection(c) };
+      return { product, names: [...names, ...sized], pizza: isPizzaSection(c), drink: isDrinkSection(c) };
     }),
   );
   const pizzas = all.filter((p) => p.pizza && p.product.variants.length === 0);
@@ -230,6 +295,7 @@ function menuOf(menu: StaffMenuDTO): Menu {
     products: all,
     pizzas,
     pizzaIds: new Set(pizzas.map((p) => p.product.id)),
+    drinkIds: new Set(all.filter((p) => p.drink).map((p) => p.product.id)),
     byId: new Map(all.map((p) => [p.product.id, p.product])),
     toppings: menu.pizzaExtras,
     onTop: [
@@ -239,6 +305,7 @@ function menuOf(menu: StaffMenuDTO): Menu {
         ...p.product.options.flatMap((g) => g.options.map((o) => o.name)),
       ]),
     ].flatMap(namesOf),
+    spelled: new Map(),
   };
 }
 
@@ -377,13 +444,20 @@ function parseItem(ws: string[], pool: Menu["products"]): Item | null {
   return { found, said, rest, mods, next };
 }
 
-/** What goes on top: a choice of the dish, a topping, an option, an ingredient doubled, or written new. */
+/**
+ * What goes on top: a choice of the dish, a topping, an option, an ingredient doubled, or written
+ * new. "3 wurstel interi": three, the würstel's price, called as written.
+ */
 function extraFor(
-  ws: string[],
+  typed: string[],
   product: Product,
   m: Menu,
-): { extra: DraftExtra; choice: boolean; doubt: string | null } {
+): { extra: DraftExtra; choice: boolean; doubts: string[] } {
+  const { count, rest: ws } = countOf(typed);
+  const quantity = Math.min(5, count);
   const pizza = m.pizzaIds.has(product.id);
+  // On a drink the lemon or the ice is free; on a dish an addition is € 1.
+  const free = m.drinkIds.has(product.id);
   const own = product.options.flatMap((g) =>
     g.options.map((o) => ({ name: o.name, priceCents: o.priceCents, choice: g.minSelect > 0 })),
   );
@@ -396,36 +470,51 @@ function extraFor(
           choice: false,
         }))
       : []),
-    ...product.ingredients.map((name) => ({ name, priceCents: DEFAULT_EXTRA_CENTS, choice: false })),
+    ...product.ingredients.map((name) => ({
+      name,
+      priceCents: free ? 0 : DEFAULT_EXTRA_CENTS,
+      choice: false,
+    })),
   ];
   // The dish's own options first, at their price (the schiacciata's ripieni: Salsiccia € 2), then
-  // the toppings every pizza has.
-  const mine = bestOf(ws, own, (c) => c.name);
-  const best = mine && mine.score >= SURE ? mine : bestOf(ws, candidates, (c) => c.name);
-  if (best && best.score >= SURE) {
-    const { name, priceCents, choice } = best.item;
+  // the toppings every pizza has; then a name said with more words around it.
+  const sure = (list: typeof own) => {
+    const best = bestOf(ws, list, (c) => c.name);
+    return best && best.score >= SURE ? best : null;
+  };
+  const best =
+    sure(own) ??
+    sure(candidates) ??
+    wholeIn(ws, own, (c) => c.name) ??
+    wholeIn(ws, candidates, (c) => c.name);
+  const many = (name: string) => (count > 5 ? [`+ ${name}: al massimo 5`] : []);
+  if (best) {
+    const { priceCents, choice } = best.item;
+    // A choice keeps its name: it is one of the dish's.
+    const name = choice ? best.item.name : phrase(ws, best.item.name, m).slice(0, 40);
     return {
-      extra: { name, priceCents, quantity: 1 },
+      extra: { name, priceCents, quantity: choice ? 1 : quantity },
       choice,
-      doubt: best.tie ? `+ ${name}: o forse ${best.tie.name}?` : null,
+      doubts: [...(best.tie ? [`+ ${name}: o forse ${best.tie.name}?`] : []), ...many(name)],
     };
   }
-  const name = capitalize(ws.join(" ")).slice(0, 40);
+  const name = capitalize(asTyped(ws, m).join(" ")).slice(0, 40);
   return {
-    extra: { name, priceCents: DEFAULT_EXTRA_CENTS, quantity: 1 },
+    extra: { name, priceCents: free ? 0 : DEFAULT_EXTRA_CENTS, quantity },
     choice: false,
-    doubt: `+ ${name}: aggiunta nuova, a € 1,00`,
+    doubts: [`+ ${name}: aggiunta nuova, ${free ? "gratis" : "a € 1,00"}`, ...many(name)],
   };
 }
 
-/** What is left out: one of its ingredients, or as written. */
-function removedFor(ws: string[], products: Product[]): string {
-  const best = bestOf(
-    ws,
-    products.flatMap((p) => p.ingredients),
-    (i) => i,
-  );
-  return best && best.score >= MAYBE ? best.item : capitalize(ws.join(" ")).slice(0, 40);
+/** What is left out: one of its ingredients ("mozzarella in metà pizza": said so), or as written. */
+function removedFor(ws: string[], products: Product[], m: Menu): string {
+  const ingredients = products.flatMap((p) => p.ingredients);
+  const best = bestOf(ws, ingredients, (i) => i);
+  const found =
+    (best && best.score >= SURE ? best : null) ??
+    wholeIn(ws, ingredients, (i) => i) ??
+    (best && best.score >= MAYBE ? best : null);
+  return found ? phrase(ws, found.item, m).slice(0, 40) : capitalize(asTyped(ws, m).join(" ")).slice(0, 40);
 }
 
 /* ------------------------------------------------------------------ one line */
@@ -460,7 +549,7 @@ function withChanges(line: QuickDraftLine, read: QuickDraftLine): QuickDraftLine
   const extras = line.extras.map((e) => ({ ...e }));
   for (const e of read.extras) {
     const same = extras.find((x) => x.name.toLowerCase() === e.name.toLowerCase());
-    if (same) same.quantity = Math.min(5, same.quantity + 1);
+    if (same) same.quantity = Math.min(5, same.quantity + e.quantity);
     else extras.push({ ...e });
   }
   return {
@@ -504,9 +593,10 @@ function entries(ws: string[], m: Menu): string[][] {
       current = [];
       mods = false;
     }
+    // Among the additions "e 2 wurstel" is two more würstel, "e 2 coca" two cokes.
     const split =
       current.length > 0 &&
-      (((w === "," || w === "e" || w === "ed") && startsDish(i + 1)) ||
+      (((w === "," || w === "e" || w === "ed") && startsDish(i + 1) && (!mods || newDish(i + 2))) ||
         (w === "," && (!mods || newDish(i + 1))));
     if (split) {
       out.push(current);
@@ -530,13 +620,18 @@ function parseEntry(tokens: string[], text: string, m: Menu): QuickLine[] {
     else if (isStarter(w)) {
       starter = true;
       if (["come", "x", "per", "da"].includes(ws.at(-1) ?? "")) ws.pop();
-    } else if (!isIgnored(w)) ws.push(w);
+      // "Pizza intera" is not half and half; "+ 3 wurstel interi" says how they go on.
+    } else if (!isIgnored(w) || ws.some((x) => signOf(x))) ws.push(w);
   }
 
-  // How many: "2 …", "due …", "una …", "… x2".
+  // How many: "2 …", "due …", "una …", "… x2"; "+ 3x wurstel" is how many würstel.
   let quantity = 1;
-  const times = ws.findIndex((w) => /^(x\d{1,2}|\d{1,2}x)$/.test(w));
-  const spaced = ws.findIndex((w, i) => w === "x" && /^\d{1,2}$/.test(ws[i + 1] ?? ""));
+  const counted = (i: number) =>
+    i > 0 &&
+    (!!signOf(ws[i - 1]!) ||
+      (["e", "ed", ","].includes(ws[i - 1]!) && ws.slice(0, i).some((x) => signOf(x))));
+  const times = ws.findIndex((w, i) => /^(x\d{1,2}|\d{1,2}x)$/.test(w) && !counted(i));
+  const spaced = ws.findIndex((w, i) => w === "x" && /^\d{1,2}$/.test(ws[i + 1] ?? "") && !counted(i));
   if (times >= 0) {
     quantity = Number(ws[times]!.replace("x", ""));
     ws.splice(times, 1);
@@ -567,7 +662,20 @@ function parseEntry(tokens: string[], text: string, m: Menu): QuickLine[] {
   /** Additions written after the second pizza, with no "1/2": on the whole pizza. */
   let whole: Item["mods"] = [];
   const more: QuickLine[] = [];
-  const marks = ws.flatMap((w, i) => (HALF.has(w) ? [i] : []));
+  // "1/2 margherita con wurstel e 1/2 capricciosa"; but "- mozzarella in metà pizza" is half of
+  // the mozzarella: after a "+" or a "-" it is half a pizza only when a pizza is named.
+  const marks: number[] = [];
+  let signed = false;
+  ws.forEach((w, i) => {
+    if (signOf(w)) signed = true;
+    else if (HALF.has(w)) {
+      const after = ws.slice(i + 1);
+      const to = after.findIndex((x) => HALF.has(x) || x === "," || x === "/" || x === "&" || !!signOf(x));
+      if (signed && !findProduct(after.slice(0, to < 0 ? after.length : to), m.pizzas)) return;
+      marks.push(i);
+      signed = false;
+    }
+  });
   if (marks.length) {
     // "1/2 margherita con wurstel e 1/2 capricciosa - carciofi"
     const parts = marks
@@ -642,7 +750,7 @@ function parseEntry(tokens: string[], text: string, m: Menu): QuickLine[] {
   const two = !!b;
   const add = (extra: DraftExtra) => {
     const same = extras.find((e) => e.name.toLowerCase() === extra.name.toLowerCase());
-    if (same) same.quantity = Math.min(5, same.quantity + 1);
+    if (same) same.quantity = Math.min(5, same.quantity + extra.quantity);
     else extras.push({ ...extra });
   };
   /** Size, choice ("rossa"), "bianca", notes: the words after the name. */
@@ -668,9 +776,9 @@ function parseEntry(tokens: string[], text: string, m: Menu): QuickLine[] {
       if (mod.sign === "+") {
         const r = extraFor(mod.words, on, m);
         add(r.choice || !half ? r.extra : { ...r.extra, name: onHalfName(r.extra.name, half) });
-        if (r.doubt) doubts.push(r.doubt);
+        doubts.push(...r.doubts);
       } else {
-        const name = removedFor(mod.words, item ? [on] : [product, ...(b ? [b.found.product] : [])]);
+        const name = removedFor(mod.words, item ? [on] : [product, ...(b ? [b.found.product] : [])], m);
         removed.push(half ? onHalfName(name, half) : name);
       }
     }
@@ -783,9 +891,10 @@ export function parseQuick(text: string, menu: StaffMenuDTO): QuickOrder {
     }
 
     const ws = words(line);
+    const ml: Menu = { ...m, spelled: spellingOf(line) };
     // "+ patatine", "senza cipolla" on a line of their own: on the dish before.
     if (last?.line && ws.length > 1 && signOf(ws[0]!)) {
-      const read = changesOn(last.line, ws, m);
+      const read = changesOn(last.line, ws, ml);
       if (read?.line) {
         last.line = withChanges(last.line, read.line);
         last.doubts.push(...read.doubts);
@@ -794,12 +903,12 @@ export function parseQuick(text: string, menu: StaffMenuDTO): QuickOrder {
       }
     }
 
-    const parts = entries(ws, m);
+    const parts = entries(ws, ml);
     for (const part of parts) {
       const text = parts.length > 1 ? part.join(" ") : line;
       // "2 capricciose (1 senza pomodoro)": one capricciosa, and one without tomato.
       const split = splitOf(part);
-      const read = split && dish?.line ? changesOn(dish.line, split.mods, m) : null;
+      const read = split && dish?.line ? changesOn(dish.line, split.mods, ml) : null;
       if (split && dish?.line && read?.line) {
         if (split.count >= dish.line.quantity) {
           // "1 capricciosa (1 senza pomodoro)": that same one.
@@ -819,7 +928,7 @@ export function parseQuick(text: string, menu: StaffMenuDTO): QuickOrder {
         }
         continue;
       }
-      const lines = parseEntry(part, text, m);
+      const lines = parseEntry(part, text, ml);
       order.lines.push(...lines);
       last = lines.at(-1) ?? last;
       dish = last;

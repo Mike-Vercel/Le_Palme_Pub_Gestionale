@@ -58,6 +58,7 @@ import {
   draftFrom,
   hasMeal,
   indexProducts,
+  isDrinkSection,
   isPizzaSection,
   lastLineOf,
   lineKind,
@@ -636,6 +637,7 @@ export function NewOrder({ initial }: { initial: StaffMenuDTO }) {
           product={productOf(products, addingLine)}
           products={products}
           toppings={isPizza(menu.categories, productOf(products, addingLine)) ? menu.pizzaExtras : null}
+          drink={isDrink(menu.categories, addingLine)}
           setDraft={setDraft}
           onClose={() => setAdding(null)}
         />
@@ -1434,6 +1436,15 @@ function ComandaPanel({
 type MenuCategory = StaffMenuDTO["categories"][number];
 
 /** A pizza (its section prints as PIZZE): familiare, half and half, "come antipasto". */
+/** A drink: the lemon or the ice added to it costs nothing, unless a price is written. */
+function isDrink(categories: MenuCategory[], line: DraftLine): boolean {
+  return categories.some(
+    (c) =>
+      isDrinkSection(c) &&
+      (line.productId ? c.products.some((p) => p.id === line.productId) : c.id === line.categoryId),
+  );
+}
+
 function isPizza(categories: MenuCategory[], product: StaffMenuProductDTO | undefined): boolean {
   return (
     !!product &&
@@ -2533,6 +2544,7 @@ function AdditionsDialog({
   product,
   products,
   toppings,
+  drink,
   setDraft,
   onClose,
 }: {
@@ -2541,12 +2553,14 @@ function AdditionsDialog({
   products: ProductIndex;
   /** A pizza: the salumi and the rest that go on top, instead of the bar's optional additions. */
   toppings: StaffMenuDTO["pizzaExtras"] | null;
+  /** A drink: what is written in starts free ("+ limone"). */
+  drink: boolean;
   setDraft: SetDraft;
   onClose: () => void;
 }) {
   const [extras, setExtras] = useState<DraftExtra[]>(line.extras);
   const [name, setName] = useState("");
-  const [price, setPrice] = useState(euroInput(DEFAULT_EXTRA_CENTS));
+  const [price, setPrice] = useState(euroInput(drink ? 0 : DEFAULT_EXTRA_CENTS));
   // On a pizza all its own options ("Rosso o Bianco", the schiacciata's ripieni at their prices),
   // never the bar's additions (Disaronno, vodka).
   const groups = (product?.options ?? []).filter((g) => !toppings || !g.bar || g.minSelect > 0);
@@ -2711,7 +2725,9 @@ function AdditionsDialog({
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={toppings ? "Es. Nduja, Patatine" : "Es. Disaronno, Panna"}
+              placeholder={
+                toppings ? "Es. Nduja, Patatine" : drink ? "Es. Limone, Ghiaccio" : "Es. Disaronno, Panna"
+              }
               maxLength={60}
               className="min-w-0 flex-1"
               aria-label="Cosa aggiungere"

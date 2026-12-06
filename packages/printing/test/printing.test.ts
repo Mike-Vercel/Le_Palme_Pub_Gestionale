@@ -190,8 +190,8 @@ describe("order ticket", () => {
       // Large print: the dish wraps at 24 characters.
       "2x  D12 - Ravioli di",
       "    gamberi al vapore",
+      "(+ Salsa piccante)",
       "6 pezzi",
-      "+ Salsa piccante",
       "! senza cipolla",
       "1x  Birra Tsingtao",
       "NOTE PER LA CUCINA",
@@ -211,7 +211,7 @@ describe("order ticket", () => {
     expect(text).toMatch(/Qtà Prezzo Descrizione +Euro\n/);
     expect(text).toMatch(/2x {4}7,00 D12 - Ravioli di gamberi al +14,00\n {11}vapore con erba cipollina\n/);
     expect(text).toMatch(/1x {4}4,50 Birra Tsingtao +4,50\n/);
-    expect(text).toContain("+ Salsa piccante (+0,50)");
+    expect(text).toContain("(+ Salsa piccante +0,50)");
     expect(text).toMatch(/Consegna\s+3,00 €/);
     expect(text).toMatch(/Mancia rider\s+2,00 €/);
     expect(text).toMatch(/TOTALE\s+23,50 €/);
@@ -319,8 +319,8 @@ describe("comanda del pub (tavolo e asporto)", () => {
       "T A V O L O",
       "Coperti: 4 · Cameriere: Marco",
       "2x  Margherita",
-      "- SENZA POMODORO",
-      "+ Mozzarella fior di",
+      "(+ Mozzarella fior",
+      "(- POMODORO)",
       "! ben cotta",
       "NOTE ALLA COMANDA",
       "Prima le birre",
@@ -345,7 +345,11 @@ describe("comanda del pub (tavolo e asporto)", () => {
 
   it("tutta la comanda con i prezzi: coperto per persona", () => {
     const text = renderText(orderTicket(table, { ...ctx, station: "Cassa", showPrices: true })!, opts);
-    expect(text).toContain("+ Mozzarella fior di latte (+1,00)");
+    // Too long for the dish line: what goes on, then what is left out, each bracket on its line.
+    expect(text).toMatch(
+      /2x {4}6,50 Margherita +13,00\n {11}\(\+ Mozzarella fior di\n {11}latte \+1,00\)\n {11}\(- POMODORO\)\n/,
+    );
+    expect(text).not.toContain("SENZA");
     expect(text).toMatch(/Coperto \(4\)\s+6,00 €/);
     expect(text).toMatch(/TOTALE\s+31,00 €/);
   });
@@ -840,9 +844,40 @@ describe("pizza familiare e metà e metà", () => {
       "        (- OLIVE)",
       "    1/2 Cuddiruni bianco",
       "        (+ Carciofi)",
-      "    + Patatine",
+      "    (+ Patatine)",
     ]);
     expect(text.join("\n")).not.toMatch(/metà|Rosso o Bianco|SENZA/);
+  });
+
+  it("«1 Capricciosa (+ 3x Wurstel interi) (- MOZZARELLA IN METÀ PIZZA)»: mai «SENZA»", () => {
+    const capricciosa = pizza({
+      name: "Capricciosa",
+      unitPriceCents: 1100,
+      lineTotalCents: 1100,
+      modifiers: [
+        { name: "Wurstel interi", quantity: 3, unitPriceCents: 100 },
+        { name: "Mozzarella in metà pizza", quantity: 1, unitPriceCents: 0, removed: true },
+      ],
+    });
+    const kitchen = lines([capricciosa], false);
+    const at = kitchen.indexOf("1x  Capricciosa");
+    expect(kitchen.slice(at, at + 5)).toEqual([
+      "1x  Capricciosa",
+      "    (+ 3x Wurstel",
+      "    interi)",
+      "    (- MOZZARELLA IN",
+      "    METÀ PIZZA)",
+    ]);
+    expect(lines([capricciosa], true).join("\n")).toMatch(
+      /1x +11,00 Capricciosa +11,00\n {11}\(\+ 3x Wurstel interi \+3,00\)\n {11}\(- MOZZARELLA IN METÀ PIZZA\)\n/,
+    );
+    // When it fits, all on the dish line.
+    const short = pizza({
+      name: "Margherita",
+      modifiers: [{ name: "Olive", quantity: 1, unitPriceCents: 0, removed: true }],
+    });
+    expect(lines([short], false)).toContain("1x  Margherita (- OLIVE)");
+    expect([...kitchen, ...lines([short], true)].join("\n")).not.toContain("SENZA");
   });
 
   it("al bancone col prezzo; le metà accanto a FAMILIARE -> quando ci stanno", () => {

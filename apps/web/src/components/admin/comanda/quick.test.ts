@@ -273,11 +273,49 @@ describe("scrivi la comanda come un messaggio", () => {
     expect(ownPriceOf(products.get(id("Gin Tonic")), "Disaronno")).toBeNull();
   });
 
+  it("«+ 3 wurstel interi - mozzarella (in metà pizza)»: quanti, e detto come è scritto", () => {
+    const { line, doubts } = only("1 capricciosa + 3 wurstel interi - mozzarella (in metà pizza)");
+    expect(line).toMatchObject({
+      productId: id("Capricciosa"),
+      quantity: 1,
+      half: null,
+      extras: [{ name: "Wurstel interi", priceCents: 100, quantity: 3 }],
+      removed: ["Mozzarella in metà pizza"],
+      notes: "",
+    });
+    expect(doubts).toEqual([]);
+    // Without the accent, with "3x", or "e 2 …" among the additions: still how many of them.
+    expect(only("capricciosa - mozzarella in meta pizza").line!.removed).toEqual([
+      "Mozzarella in metà pizza",
+    ]);
+    expect(only("1 margherita + 3x wurstel").line).toMatchObject({
+      quantity: 1,
+      extras: [{ name: "Wurstel", priceCents: 100, quantity: 3 }],
+    });
+    expect(only("margherita con funghi e 2 wurstel").line!.extras).toEqual([
+      { name: "Funghi", priceCents: 100, quantity: 1 },
+      { name: "Wurstel", priceCents: 100, quantity: 2 },
+    ]);
+    expect(only("margherita + wurstel x2").line!.quantity).toBe(2);
+    // A pizza named after "metà" is still half and half.
+    expect(only("1/2 margherita + wurstel e metà capricciosa").line).toMatchObject({
+      productId: id("Margherita"),
+      half: id("Capricciosa"),
+    });
+  });
+
   it("i dubbi si dicono, quello che non c'è resta fuori", () => {
     expect(only("una birra moretti").doubts.join()).toMatch(/Moretti 66cl/);
     expect(only("pizza al cioccolato").line).toBeNull();
     expect(only("xyz qualcosa").line).toBeNull();
-    expect(only("margherita con nduja").doubts.join()).toMatch(/Nduja: aggiunta nuova/);
+    expect(only("margherita con nduja").doubts.join()).toMatch(/Nduja: aggiunta nuova, a € 1,00/);
+    // On a drink the lemon is free.
+    const beer = only("moretti 66 cl + limone");
+    expect(beer.line).toMatchObject({
+      productId: id("Moretti 66cl"),
+      extras: [{ name: "Limone", priceCents: 0, quantity: 1 }],
+    });
+    expect(beer.doubts.join()).toMatch(/Limone: aggiunta nuova, gratis/);
   });
 
   it("coperti, tavolo, asporto e note", () => {
